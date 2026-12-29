@@ -59,7 +59,9 @@ const publisher = () => state.group?.role === 'publisher';
 const mayAdd = () => !group.ready || publisher(); // members only read lists
 const mayEdit = l => !group.ready || publisher() || l.dirty || !l.rev;
 const waiting = () => state.removed.length + state.lists.filter(l => l.dirty).length;
-const keep = () => saveState(state);
+const member = () => state.group?.role === 'user';
+const keep = () => { $('update').textContent = heading(); return saveState(state); };
+const heading = () => member() ? 'About' : group.ready && !state.group ? 'Sign in' : 'Settings';
 function openList(id) { facet = 'lists'; listId = id; target = null; $('q').value = ''; update(); go(''); }
 function change(l, f) { f(l); l.dirty = true; keep(); update(); }
 function toggle(l, s) {
@@ -258,16 +260,17 @@ const say = (text, part) => { $('say').textContent = text; $('bar').hidden = par
 function openBook() {
   const g = state.group;
   const have = book ? `This device has the ${book.edition} book, ${book.songs.length.toLocaleString()} songs. It works offline.` : '';
-  $('have').textContent = g ? `${have || 'No songbook has been published yet.'}${publisher() ? ' You’re signed in as the publisher.' : g.guest ? ' You came in with a satsang QR code. To stay in after it changes, type the group passcode.' : ''}${publisher() && !g.hasPasscode ? ' Set a group passcode below so others can join.' : ''}${publisher() && !g.sees ? ' Your Google script is an older version, so members see the whole book. Copy the newer script into your Google project and deploy a new version.' : ''}`
+  $('book-title').textContent = heading();
+  $('have').textContent = member() ? 'Kirtan Search helps you find songs for satsang by title, lyrics or page number.' : g ? `${have || 'No songbook has been published yet.'}${publisher() ? ' You’re signed in as the publisher.' : ''}${publisher() && !g.hasPasscode ? ' Set a group passcode below so others can join.' : ''}${publisher() && !g.sees ? ' Your Google script is an older version, so members see the whole book. Copy the newer script into your Google project and deploy a new version.' : ''}`
     : group.ready ? (have || 'Type the passcode from your group. You only need to do this once on this device.') : (have || 'Choose the English songbook PDF once. After that it stays on this device.');
-  $('join').hidden = !group.ready || (!!g && !g.guest);
+  $('join').hidden = !group.ready || !!g;
   $('qr').hidden = $('sees-box').hidden = !publisher();
   $('sees').value = g?.sees || 'all';
-  $('check').hidden = !g;
+  $('check').hidden = !publisher();
   $('pubbook').hidden = !(publisher() && book && book.from !== 'group');
   $('pubbook').textContent = `Publish the ${book?.edition || 'new'} book to everyone`;
-  $('pick').hidden = !!g && !publisher();
-  $('pick-text').textContent = publisher() ? 'Publish a newer book (choose the PDF)' : book ? 'Choose a newer PDF from this device' : group.ready ? 'I have the PDF on this device' : 'Choose the PDF from this device';
+  $('pick').hidden = group.ready && !publisher();
+  $('pick-text').textContent = publisher() ? 'Publish a newer book (choose the PDF)' : book ? 'Choose a newer PDF from this device' : 'Choose the PDF from this device';
   $('recode').hidden = !publisher();
   $('leave').hidden = !g;
   if (!busy) say('');
@@ -374,6 +377,7 @@ $('update').onclick = openBook;
 $('close').onclick = () => $('book').close();
 
 state = { ...state, ...await loadState() };
+$('update').textContent = heading();
 const saved = await loadBook(), invite = group.inviteCode(location.hash);
 if (saved) useBook(saved);
 if (invite && await scanned(invite)) { /* refreshed already */ }
