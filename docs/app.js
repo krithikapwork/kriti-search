@@ -387,7 +387,7 @@ async function look() {
   catch (e) {
     if (e.code !== 'wrong-code') return;
     await leave(); openBook();
-    say(guest ? 'The satsang QR code has changed. Scan the newest one, or type the group passcode.' : 'The group passcode has changed. Ask your publisher for the new one.');
+    say(guest ? 'The satsang QR code has changed. Scan the newest one, or type the group passcode.' : 'The passcode has changed. Ask your group for the new one.');
   }
 }
 if (!invite) look();
