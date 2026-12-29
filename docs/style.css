@@ -98,3 +98,5 @@ header{padding-top:calc(14px + var(--top))}#left{padding-bottom:var(--foot)}
 dialog{inset:auto 0;top:calc(var(--vt,0px) + var(--top) + 12px);margin:0 auto;max-height:calc(var(--vh,100dvh) - var(--top) - var(--foot) - 24px);overscroll-behavior:contain}
 #ver{color:var(--soft);font-size:14px;margin:-4px 0 10px}
 @media(max-width:760px){.reading main{padding-top:var(--top)}}
+#more{border:0;background:none;color:#fff;font-size:15px;text-decoration:underline;text-underline-offset:3px;padding:0 4px;margin:4px 0 -8px;display:block}
+#tabs{margin:12px 0 4px}

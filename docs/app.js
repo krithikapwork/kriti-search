@@ -10,6 +10,7 @@ const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.crea
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 let groups, ix, byId, titlesOnly = '', found = { hits: [], sounds: [] }, shown = 0, open = null;
 let picks = [], facet = null; // chosen group keys, and the browse list that is open ('lists' for song lists)
+let advanced = false; // whether the browse buttons are showing
 let listId = null, target = null; // the song list being viewed, and the one songs are being added to
 let state = { lists: [], removed: [], group: null }; // kept on this device
 
@@ -33,7 +34,7 @@ const count = (n, one, many = one + 's') => `${n.toLocaleString()} ${n === 1 ? o
 const label = g => `${FACETS[g.facet]}: ${g.name}`;
 function pick(g, alone) {
   picks = [...(alone ? [] : picks.filter(k => groups.byKey.get(k).facet !== g.facet)), g.key];
-  facet = listId = null; $('q').value = ''; update(); go('');
+  facet = listId = null; advanced = false; $('q').value = ''; update(); go('');
 }
 function update() {
   if (!ix) return;
@@ -43,6 +44,8 @@ function update() {
   if (!goal) target = null;
   $('adding').hidden = !goal;
   if (goal) $('adding').replaceChildren(el('span', { textContent: `Adding to ${goal.name}: ${count(goal.songs.length, 'song')}` }), el('button', { textContent: 'Done', onclick() { openList(goal.id); } }));
+  if (facet) advanced = facet !== 'lists';
+  $('tabs').hidden = !advanced; $('more').setAttribute('aria-expanded', advanced); $('more').textContent = advanced ? 'Close advanced search' : 'Advanced search';
   $('lists').setAttribute('aria-pressed', facet === 'lists');
   const coming = !q && !picks.length && !facet && !target && L.next(state.lists);
   $('next').hidden = !coming;
@@ -89,12 +92,12 @@ function showLists() {
   if (l) return showList(l);
   listId = null;
   const { coming, past } = L.sorted(state.lists);
-  $('count').replaceChildren(el('span', { textContent: state.lists.length ? count(state.lists.length, 'song list') : 'No song lists yet.' }), ...publishBar());
+  $('count').replaceChildren(el('span', { textContent: state.lists.length ? count(state.lists.length, 'event') : 'No event songs yet.' }), ...publishBar());
   const row = l => { const b = el('button', {}, el('b', { textContent: l.name }), el('span', { textContent: [l.date && L.day(l.date), count(l.songs.length, 'song'), status(l)].filter(Boolean).join(' · ') })); b.dataset.list = l.id; return el('li', {}, b); };
-  if (mayAdd()) $('list').append(el('li', {}, el('button', { className: 'new', textContent: '+ New song list', onclick: () => editList() })), ...(book ? [el('li', {}, el('button', { className: 'new', textContent: '+ New custom song', onclick: () => editSong() }))] : []));
+  if (mayAdd()) $('list').append(el('li', {}, el('button', { className: 'new', textContent: '+ New event', onclick: () => editList() })), ...(book ? [el('li', {}, el('button', { className: 'new', textContent: '+ New custom song', onclick: () => editSong() }))] : []));
   $('list').append(...coming.map(row));
-  if (publisher() && state.group.sees === 'lists') $('list').prepend(el('li', { className: 'hint', textContent: 'Members can see only the songs in your published lists.' }));
-  if (past.length) $('list').append(el('li', { className: 'head', textContent: 'Past lists' }), ...past.map(row));
+  if (publisher() && state.group.sees === 'lists') $('list').prepend(el('li', { className: 'hint', textContent: 'Members can see only the songs in your published events.' }));
+  if (past.length) $('list').append(el('li', { className: 'head', textContent: 'Past events' }), ...past.map(row));
 }
 function showList(l) {
   const edit = mayEdit(l), have = l.songs.map(s => byId.get(s.id)).filter(Boolean);
@@ -110,7 +113,7 @@ function showList(l) {
       if (e.target.dataset.sure) { state.lists = state.lists.filter(x => x !== l); if (l.rev) state.removed.push({ id: l.id, rev: l.rev }); keep(); listId = null; update(); }
       else { e.target.dataset.sure = 1; e.target.textContent = 'Tap again to delete'; }
     } }));
-  $('count').replaceChildren(el('button', { id: 'reset', textContent: 'All song lists', onclick() { listId = null; update(); } }));
+  $('count').replaceChildren(el('button', { id: 'reset', textContent: 'All events', onclick() { listId = null; update(); } }));
   $('list').append(el('li', { className: 'listhead' }, el('h2', { textContent: l.name }), el('p', { textContent: [l.date && L.day(l.date), count(l.songs.length, 'song'), status(l)].filter(Boolean).join(' · ') }), ...(l.note ? [el('p', { textContent: l.note })] : []), acts));
   l.songs.forEach((x, i) => {
     const s = byId.get(x.id);
@@ -119,7 +122,7 @@ function showList(l) {
     const li = el('li', { className: 'row' }, b);
     if (edit) {
       const move = d => () => { const top = $('left').scrollTop; change(l, l => { l.songs.splice(i + d, 0, ...l.songs.splice(i, 1)); }); $('left').scrollTop = top; };
-      li.append(el('div', { className: 'tools' }, el('button', { textContent: '↑', ariaLabel: 'Move up', disabled: !i, onclick: move(-1) }), el('button', { textContent: '↓', ariaLabel: 'Move down', disabled: i === l.songs.length - 1, onclick: move(1) }), el('button', { textContent: '×', ariaLabel: 'Remove from list', onclick() { const top = $('left').scrollTop; change(l, l => { l.songs.splice(i, 1); }); $('left').scrollTop = top; } })));
+      li.append(el('div', { className: 'tools' }, el('button', { textContent: '↑', ariaLabel: 'Move up', disabled: !i, onclick: move(-1) }), el('button', { textContent: '↓', ariaLabel: 'Move down', disabled: i === l.songs.length - 1, onclick: move(1) }), el('button', { textContent: '×', ariaLabel: 'Remove from event', onclick() { const top = $('left').scrollTop; change(l, l => { l.songs.splice(i, 1); }); $('left').scrollTop = top; } })));
     }
     $('list').append(li);
   });
@@ -127,7 +130,7 @@ function showList(l) {
 let editing = null;
 function editList(l) {
   editing = l || null;
-  $('edit-title').textContent = l ? 'Name and date' : 'New song list';
+  $('edit-title').textContent = l ? 'Name and date' : 'New event';
   $('l-name').value = l?.name || ''; $('l-date').value = l?.date || ''; $('l-note').value = l?.note || '';
   $('edit').showModal();
 }
@@ -153,7 +156,7 @@ async function publishLists(e) {
         // Changes made while this was being sent stay unpublished.
         if (sent === JSON.stringify([state.lists, state.removed])) { state.lists = lists; state.removed = []; }
         g.listsVersion = r.version; await keep(); update();
-        if (copies) $('count').prepend(el('span', { textContent: 'Someone else had changed the same list, so both copies are here. ' }));
+        if (copies) $('count').prepend(el('span', { textContent: 'Someone else had changed the same event, so both copies are here. ' }));
         return;
       } catch (err) { if (err.code !== 'changed' || tries > 2) throw err; published = err.reply.lists || []; base = err.reply.listsVersion; }
     }
@@ -200,7 +203,7 @@ function show() {
   if (!s) {
     const tries = ['krsna', 'enna solli alaithal', 'utsavam kirtanai', 'canto 10', 'pancha stuti', 'desh ragam', 'hindi songs', 'கண்ணன்', 'page 611'];
     read.replaceChildren(el('div', { className: 'empty' }, el('h2', { textContent: 'Spell it the way you hear it' }),
-      'Search by title, any line of the lyrics, or a page number. Or pick a category, ragam, deity, composer, language or album above.',
+      'Search by title, any line of the lyrics, or a page number. To browse by ragam, deity, composer and more, tap Advanced search.',
       el('div', { className: 'try' }, ...tries.map(t => el('button', { textContent: t, onclick: () => setQuery(t) })))));
     return;
   }
@@ -235,7 +238,7 @@ function show() {
   if (/^https:\/\/(www\.youtube\.com|youtu\.be)\//.test(s.video)) read.append(el('a', { className: 'watch', href: s.video, target: '_blank', rel: 'noopener', textContent: 'Listen on YouTube' }));
   if (kinds.length > 1) read.append(el('div', { id: 'script', role: 'group', ariaLabel: 'Letters' }, ...kinds.map(([k, name]) => { const b = el('button', { textContent: name, onclick() { store.set('kirtan-script', k); show(); } }); b.setAttribute('aria-pressed', k === kind); return b; })));
   if (s.mine && mayAdd()) read.append(el('div', { className: 'own' }, el('button', { textContent: 'Edit song', onclick: () => editSong(s) }),
-    ...(state.group?.sees === 'lists' && !state.lists.some(l => !l.dirty && l.songs.some(x => x.id === s.id)) ? [el('p', { textContent: 'Members can’t see this yet. Add it to a song list and publish the list.' })] : [])));
+    ...(state.group?.sees === 'lists' && !state.lists.some(l => !l.dirty && l.songs.some(x => x.id === s.id)) ? [el('p', { textContent: 'Members can’t see this yet. Add it to an event and publish it.' })] : [])));
   read.append(lyrics, ...(s.photos || []).filter(own.isPhoto).map((p, i) => el('img', { className: 'photo', src: p, alt: `Lyrics of ${s.title}, photo ${i + 1}` })));
   const cats = mine.filter(g => g.facet === 'category' || g.facet === 'album');
   if (cats.length) read.append(el('div', { className: 'gap' }), el('p', { className: 'facts', textContent: 'Found in' }), el('div', { className: 'cats' }, ...cats.map(g => el('button', { textContent: g.name, onclick: () => pick(g, true) }))));
@@ -247,6 +250,7 @@ $('q').addEventListener('input', () => { if (facet === 'lists') facet = listId =
 $('q').addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (facet && facet !== 'lists') { $('list').querySelector('button')?.click(); return; } if (found.hits[0]) { go(found.hits[0].s.id); e.target.blur(); } });
 $('clear').onclick = () => { setQuery(''); $('q').focus(); };
 $('list').onclick = e => { const d = e.target.closest('button')?.dataset; if (d?.group) pick(groups.byKey.get(d.group)); else if (d?.list) openList(d.list); else if (d?.id) go(d.id); };
+$('more').onclick = () => { advanced = !advanced; facet = listId = null; update(); };
 $('lists').onclick = () => { const on = facet === 'lists'; facet = on ? null : 'lists'; listId = target = null; $('q').value = ''; go(''); update(); };
 $('left').addEventListener('scroll', e => { const t = e.target; if (!facet && shown < found.hits.length && t.scrollTop + t.clientHeight > t.scrollHeight - 600) more(); });
 addEventListener('hashchange', () => { const code = group.inviteCode(location.hash); if (code) scanned(code); else show(); });
@@ -310,7 +314,7 @@ async function shareBook() {
   const r = await group.ask('book', state.group.pass, { data: { edition: book.edition, scripts: book.scripts || '', name: book.name, songs: book.songs } });
   book.from = 'group'; state.group.bookVersion = r.version;
   await saveBook(book); await keep();
-  return `Published: ${book.songs.length.toLocaleString()} songs from ${book.edition}${book.scripts ? ', with Tamil and Sanskrit' : ''}. ${state.group.sees === 'lists' ? 'Members see the songs you add to your lists.' : 'Everyone gets it the next time they open the app.'}`;
+  return `Published: ${book.songs.length.toLocaleString()} songs from ${book.edition}${book.scripts ? ', with Tamil and Sanskrit' : ''}. ${state.group.sees === 'lists' ? 'Members see the songs you add to your events.' : 'Everyone gets it the next time they open the app.'}`;
 }
 $('file').onchange = e => {
   const files = [...e.target.files]; e.target.value = '';
@@ -358,8 +362,8 @@ async function leave() {
   await keep();
 }
 $('join').onsubmit = e => { e.preventDefault(); const pass = $('pass').value; if (pass.trim()) job(async () => { say('Opening…'); await refresh(pass); $('pass').value = ''; if (state.group.role === 'user' && book) { $('book').close(); } return ''; }); };
-$('check').onclick = () => job(async () => { say('Checking…'); return await refresh(state.group.pass) ? 'Updated.' : 'You have the latest book and song lists.'; });
-$('sees').onchange = e => { const sees = e.target.value; job(async () => { await group.ask('sees', state.group.pass, { sees }); state.group.sees = sees; await keep(); return sees === 'all' ? 'Members can now see the whole book.' : 'Members now see only the songs in your published lists.'; }); };
+$('check').onclick = () => job(async () => { say('Checking…'); return await refresh(state.group.pass) ? 'Updated.' : 'You have the latest book and event songs.'; });
+$('sees').onchange = e => { const sees = e.target.value; job(async () => { await group.ask('sees', state.group.pass, { sees }); state.group.sees = sees; await keep(); return sees === 'all' ? 'Members can now see the whole book.' : 'Members now see only the songs in your published events.'; }); };
 $('pubbook').onclick = () => job(shareBook);
 $('recode').onsubmit = e => { e.preventDefault(); job(async () => { await group.ask('passcode', state.group.pass, { passcode: $('newpass').value }); state.group.hasPasscode = true; await keep(); return `The group passcode is now: ${$('newpass').value.trim()}. Everyone will need to type it the next time they’re online. The old QR code has stopped too.`; }); };
 // ---- Songs added by hand ----

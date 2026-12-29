@@ -1,6 +1,6 @@
 # Kirtan search
 
-Finds songs in the English kirtan songbook by title, lyric line, ragam or page number, however you spell them. A publisher can share the book and song lists with a group that uses one passcode.
+Finds songs in the English kirtan songbook by title, lyric line, ragam or page number, however you spell them. A publisher can share the book and event songs with a group that uses one passcode.
 
 The songbook is **not** in this repository: its lyrics are copyright Global Organization for Divinity.
 
@@ -30,7 +30,7 @@ The publisher can add songs that aren't in the PDF, as text, photos or both, fro
 
 ## What members can see
 
-Only the songs in the published song lists. The script leaves the rest out, so other lyrics never reach members' phones. Adding or removing a song and publishing changes what they see the next time they open the app online. The publisher can open up the whole book in **Settings > Members can see**.
+Only the songs in the published events. The script leaves the rest out, so other lyrics never reach members' phones. Adding or removing a song and publishing changes what they see the next time they open the app online. The publisher can open up the whole book in **Settings > Members can see**.
 
 ## Satsang QR code
 
@@ -47,5 +47,5 @@ The script checks it before sending anything. Members are asked once per device,
   - `vendor/` PDF.js 4.10.38 (Apache 2.0) and qrcode-generator 2.0.4 (MIT)
 - `google/Code.gs`: the publisher's script
 
-Run it with `python3 -m http.server -d docs`, then open http://localhost:8000. Without an address in `docs/config.js`, people choose the PDF themselves and song lists stay on their device.
+Run it with `python3 -m http.server -d docs`, then open http://localhost:8000. Without an address in `docs/config.js`, people choose the PDF themselves and events stay on their device.
 Test it with `npm install`, `npm run build -- path/to/book.pdf` and `npm test`. The converted songs go in `private/`, which git ignores.

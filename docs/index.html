@@ -14,9 +14,10 @@
 </head>
 <body>
 <header>
-<div class="top"><h1><img src="./icons/icon-192.png" alt="" width="40" height="40">Kirtan Search</h1><button id="lists">Song lists</button><button id="update">Settings</button></div>
+<div class="top"><h1><img src="./icons/icon-192.png" alt="" width="40" height="40">Kirtan Search</h1><button id="lists">Event songs</button><button id="update">Settings</button></div>
 <div class="box"><input id="q" type="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Title, lyrics or page number" aria-label="Search songs"><button id="clear" aria-label="Clear search" hidden>×</button></div>
-<nav id="tabs" aria-label="Browse by"></nav>
+<button id="more" aria-controls="tabs" aria-expanded="false">Advanced search</button>
+<nav id="tabs" aria-label="Browse by" hidden></nav>
 </header>
 <main>
 <section id="left" aria-label="Songs"><button id="next" hidden></button><div id="adding" hidden></div><div id="picks" hidden></div><p id="count" aria-live="polite">Opening the songbook…</p><div id="also" hidden></div><ul id="list"></ul></section>
@@ -24,7 +25,7 @@
 </main>
 <dialog id="book" aria-labelledby="book-title">
 <h2 id="book-title">Settings</h2>
-<p id="ver">App version 17</p>
+<p id="ver">App version 18</p>
 <p id="have"></p>
 <form id="join"><label for="pass">Passcode</label><input id="pass" type="password" autocomplete="current-password" autocapitalize="off"><button class="main">Open the songbook</button></form>
 <button id="check" class="main">Check for updates</button>
@@ -32,7 +33,7 @@
 <button id="newsong">Add a custom song</button>
 <label class="pick" id="pick"><span id="pick-text"></span><input id="file" type="file" accept="application/pdf,.pdf" multiple></label>
 <form id="recode"><label for="newpass">New group passcode</label><input id="newpass" type="text" autocomplete="off" autocapitalize="off" minlength="8"><button>Change the passcode</button></form>
-<div id="sees-box"><label for="sees">Members can see</label><select id="sees"><option value="lists">Only the songs in my lists</option><option value="all">The whole book</option></select></div>
+<div id="sees-box"><label for="sees">Members can see</label><select id="sees"><option value="lists">Only my event songs</option><option value="all">The whole book</option></select></div>
 <button id="qr">QR code for satsang</button>
 <button id="fresh">Reload the app</button>
 <button id="leave">Sign out on this device</button>
@@ -41,7 +42,7 @@
 <button id="close">Close</button>
 </dialog>
 <dialog id="edit" aria-labelledby="edit-title">
-<form id="edit-form"><h2 id="edit-title">New song list</h2>
+<form id="edit-form"><h2 id="edit-title">New event</h2>
 <label for="l-name">Name</label><input id="l-name" required maxlength="80" placeholder="Wednesday satsang">
 <label for="l-date">Date</label><input id="l-date" type="date">
 <label for="l-note">Note for everyone (optional)</label><input id="l-note" maxlength="300">
