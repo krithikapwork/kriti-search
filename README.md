@@ -18,6 +18,12 @@ The book and lists are kept in a "Kirtan App" folder in that account's Drive. Do
 
 If you change the script later, use **Deploy > Manage deployments > Edit > New version** so the address stays the same.
 
+## English, Tamil and Sanskrit
+
+The songbook comes as two PDFs: one in English letters, and one in Tamil and Devanagari letters. Choose both together in **Settings > Publish the books**. Songs are matched by number, and each song then has a switch between the letters it is printed in. Search works in any of the three.
+
+Word mislabels some letters in the second PDF, so its copied text is scrambled. `docs/glyphs.js` puts them right by glyph number. If a future edition uses different fonts, those tables need redoing.
+
 ## What members can see
 
 Only the songs in the published song lists. The script leaves the rest out, so other lyrics never reach members' phones. Adding or removing a song and publishing changes what they see the next time they open the app online. The publisher can open up the whole book in **Settings > Members can see**.

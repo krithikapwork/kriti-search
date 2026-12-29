@@ -3,7 +3,7 @@
 [hidden]{display:none!important}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Mukta Malar",system-ui,sans-serif;font-variant-numeric:lining-nums;display:flex;flex-direction:column}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Mukta Malar',Mukta,system-ui,sans-serif;font-variant-numeric:lining-nums;display:flex;flex-direction:column}
 button,input,select{font:inherit;color:inherit}
 button,select{min-height:44px;cursor:pointer}
 :focus-visible{outline:3px solid var(--hit);outline-offset:2px}
@@ -82,3 +82,6 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto}
 dialog select{width:100%;height:48px;border:1px solid var(--soft);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink);font:inherit;margin:4px 0 8px}
 #list .hint{padding:10px 16px;color:var(--soft)}
 #about{border-top:1px solid var(--line);margin-top:16px;padding-top:12px;font-size:15px;color:var(--soft)}#about p{margin:0 0 4px}
+#script{display:flex;gap:0;margin:14px 0 4px;border:1px solid var(--soft);border-radius:10px;overflow:hidden;width:max-content;max-width:100%}
+#script button{border:0;border-radius:0;background:none;padding:0 18px;min-height:46px;font-size:17px}#script button+button{border-left:1px solid var(--soft)}
+#script button[aria-pressed=true]{background:var(--band);color:#fff;font-weight:700}

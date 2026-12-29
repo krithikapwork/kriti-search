@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kirtan Search</title>
 <meta name="claude:search" content="A searchable kirtan songbook. Type any spelling of a title, a lyric line or a page number, or browse by category, ragam, deity, composer, language and album, and combine them. Tap a song to read its lyrics. Kumkum red header, white reading page. Also a bhajan lyrics finder.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta+Malar:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta+Malar:wght@400;500;700&family=Mukta:wght@400;700&display=swap">
 <link rel="icon" href="./icons/icon-48.png" type="image/png">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <link rel="manifest" href="./manifest.webmanifest">
@@ -28,7 +28,7 @@
 <form id="join"><label for="pass">Passcode</label><input id="pass" type="password" autocomplete="current-password" autocapitalize="off"><button class="main">Open the songbook</button></form>
 <button id="check" class="main">Check for updates</button>
 <button id="pubbook">Publish this device’s book</button>
-<label class="pick" id="pick"><span id="pick-text"></span><input id="file" type="file" accept="application/pdf,.pdf"></label>
+<label class="pick" id="pick"><span id="pick-text"></span><input id="file" type="file" accept="application/pdf,.pdf" multiple></label>
 <form id="recode"><label for="newpass">New group passcode</label><input id="newpass" type="text" autocomplete="off" autocapitalize="off" minlength="8"><button>Change the passcode</button></form>
 <div id="sees-box"><label for="sees">Members can see</label><select id="sees"><option value="lists">Only the songs in my lists</option><option value="all">The whole book</option></select></div>
 <button id="qr">QR code for satsang</button>

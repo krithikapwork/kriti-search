@@ -1,6 +1,6 @@
 import { prepare, search, mark, words, sound } from './search.js';
 import { makeGroups, findGroups, FACETS } from './groups.js';
-import { loadBook, saveBook, dropBook, loadState, saveState, convert } from './book.js';
+import { loadBook, saveBook, dropBook, loadState, saveState, convert, addScripts } from './book.js';
 import * as group from './group.js';
 import { poster } from './qr.js';
 import * as L from './lists.js';
@@ -181,6 +181,7 @@ function results(q) {
   $('also').replaceChildren(...also.map(g => el('button', { textContent: `${g.facet === 'category' ? g.name : label(g)} (${g.songs.size})`, onclick: () => pick(g) })));
   shown = 0; more();
 }
+const SCRIPTS = [['lyrics', 'English'], ['tamil', 'தமிழ்'], ['sanskrit', 'संस्कृत']];
 const go = id => { location.hash = id ? 'song-' + id : 'songs'; };
 const setQuery = q => { facet = listId = null; picks = []; $('q').value = q; update(); };
 
@@ -205,15 +206,17 @@ function show() {
   const mine = groups.all.filter(g => !g.main && g.songs.has(s.id));
   for (const k of ['deity', 'ragam', 'composer', 'language']) for (const g of mine.filter(g => g.facet === k)) facts.append(el('button', { textContent: g.name, title: 'Show all songs: ' + label(g), onclick: () => pick(g, true) }), ' · ');
   facts.append(`page ${s.page} · song ${s.id}`);
-  const lyrics = el('div', { id: 'lyrics' });
+  // Lyrics open in the letters last chosen, or English if this song isn't written in those.
+  const kinds = SCRIPTS.filter(([k]) => s[k]), want = store.get('kirtan-script'), kind = kinds.some(([k]) => k === want) ? want : 'lyrics';
+  const lyrics = el('div', { id: 'lyrics', lang: { tamil: 'ta', sanskrit: 'sa' }[kind] || '' });
   let first = null;
   // Only words of real length are marked in the lyrics, so short ones don't speckle the page.
-  const sounds = found.sounds.filter(x => x.length > 2);
-  for (const l of s.lyrics.split('\n')) {
+  const sounds = kind === 'lyrics' ? found.sounds.filter(x => x.length > 2) : [];
+  for (const l of s[kind].split('\n')) {
     if (!l.trim()) { lyrics.append(el('div', { className: 'gap' })); continue; }
     const p = el('p', {}, ...marked(l.trim(), sounds));
     p.style.setProperty('--in', l.length - l.trimStart().length);
-    if (/^\s*(pallavi|anupallavi|charaNam|nAmAvaLi|shlOkam|\(.*kAlam\))\s*$/i.test(l)) p.className = 'part';
+    if (/^\s*(pallavi|anupallavi|charaNam|nAmAvaLi|shlOkam|பல்லவி|அனுபல்லவி|சரணம்|நாமாவளி|ஶ்லோகம்|पल्लवि|अनुपल्लवि|चरणम्|नामावलि|श्लोकम्|\(.*kAlam\))\s*$/i.test(l)) p.className = 'part';
     lyrics.append(p);
     if (!first && at >= 0 && found.hits[at].line === l.trim()) first = p;
   }
@@ -225,6 +228,7 @@ function show() {
       el('button', { textContent: 'A−', ariaLabel: 'Smaller text', onclick: size(-2) }), el('button', { textContent: 'A+', ariaLabel: 'Larger text', onclick: size(2) })),
     el('h2', { textContent: s.title }), facts);
   if (/^https:\/\/(www\.youtube\.com|youtu\.be)\//.test(s.video)) read.append(el('a', { className: 'watch', href: s.video, target: '_blank', rel: 'noopener', textContent: 'Listen on YouTube' }));
+  if (kinds.length > 1) read.append(el('div', { id: 'script', role: 'group', ariaLabel: 'Letters' }, ...kinds.map(([k, name]) => { const b = el('button', { textContent: name, onclick() { store.set('kirtan-script', k); show(); } }); b.setAttribute('aria-pressed', k === kind); return b; })));
   read.append(lyrics);
   const cats = mine.filter(g => g.facet === 'category' || g.facet === 'album');
   if (cats.length) read.append(el('div', { className: 'gap' }), el('p', { className: 'facts', textContent: 'Found in' }), el('div', { className: 'cats' }, ...cats.map(g => el('button', { textContent: g.name, onclick: () => pick(g, true) }))));
@@ -261,7 +265,7 @@ function openBook() {
   const g = state.group;
   const have = book ? `This device has the ${book.edition} book, ${book.songs.length.toLocaleString()} songs. It works offline.` : '';
   $('book-title').textContent = heading();
-  $('have').textContent = member() ? 'Kirtan Search helps you find songs for satsang by title, lyrics or page number.' : g ? `${have || 'No songbook has been published yet.'}${publisher() ? ' You’re signed in as the publisher.' : ''}${publisher() && !g.hasPasscode ? ' Set a group passcode below so others can join.' : ''}${publisher() && !g.sees ? ' Your Google script is an older version, so members see the whole book. Copy the newer script into your Google project and deploy a new version.' : ''}`
+  $('have').textContent = member() ? 'Kirtan Search helps you find songs for satsang by title, lyrics or page number.' : g ? `${have || 'No songbook has been published yet.'}${publisher() ? ' You’re signed in as the publisher.' : ''}${publisher() && book && !book.scripts ? ' To add Tamil and Sanskrit, tap “Publish the books” and choose the Tamil/Sanskrit PDF.' : ''}${publisher() && !g.hasPasscode ? ' Set a group passcode below so others can join.' : ''}${publisher() && !g.sees ? ' Your Google script is an older version, so members see the whole book. Copy the newer script into your Google project and deploy a new version.' : ''}`
     : group.ready ? (have || 'Type the passcode from your group. You only need to do this once on this device.') : (have || 'Choose the English songbook PDF once. After that it stays on this device.');
   $('join').hidden = !group.ready || !!g;
   $('qr').hidden = $('sees-box').hidden = !publisher();
@@ -270,7 +274,7 @@ function openBook() {
   $('pubbook').hidden = !(publisher() && book && book.from !== 'group');
   $('pubbook').textContent = `Publish the ${book?.edition || 'new'} book to everyone`;
   $('pick').hidden = group.ready && !publisher();
-  $('pick-text').textContent = publisher() ? 'Publish a newer book (choose the PDF)' : book ? 'Choose a newer PDF from this device' : 'Choose the PDF from this device';
+  $('pick-text').textContent = publisher() ? 'Publish the books (choose the PDFs)' : book ? 'Choose a newer PDF from this device' : 'Choose the PDF from this device';
   $('recode').hidden = !publisher();
   $('leave').hidden = !g;
   if (!busy) say('');
@@ -288,20 +292,30 @@ async function job(f) {
 }
 async function shareBook() {
   say('Publishing the book…');
-  const r = await group.ask('book', state.group.pass, { data: { edition: book.edition, name: book.name, songs: book.songs } });
+  const r = await group.ask('book', state.group.pass, { data: { edition: book.edition, scripts: book.scripts || '', name: book.name, songs: book.songs } });
   book.from = 'group'; state.group.bookVersion = r.version;
   await saveBook(book); await keep();
-  return `Published: ${book.songs.length.toLocaleString()} songs from ${book.edition}. ${state.group.sees === 'lists' ? 'Members see the songs you add to your lists.' : 'Everyone gets it the next time they open the app.'}`;
+  return `Published: ${book.songs.length.toLocaleString()} songs from ${book.edition}${book.scripts ? ', with Tamil and Sanskrit' : ''}. ${state.group.sees === 'lists' ? 'Members see the songs you add to your lists.' : 'Everyone gets it the next time they open the app.'}`;
 }
 $('file').onchange = e => {
-  const f = e.target.files[0]; e.target.value = '';
-  if (f) job(async () => {
-    say('Reading the songs…', 0);
-    const b = await convert(await f.arrayBuffer(), f.name, p => say('Reading the songs…', p));
+  const files = [...e.target.files]; e.target.value = '';
+  if (files.length) job(async () => {
+    const got = [];
+    for (const [i, f] of files.entries()) {
+      const what = files.length > 1 ? `Reading book ${i + 1} of ${files.length}…` : 'Reading the songs…';
+      say(what, 0);
+      got.push(await convert(await f.arrayBuffer(), f.name, p => say(what, p)));
+    }
+    const english = got.find(g => g.songs), second = got.find(g => g.scripts);
+    if (!english && !book) return 'That’s the Tamil and Sanskrit book. Choose the English PDF too: you can pick both together.';
+    let b = english || book;
+    if (second) b = { ...addScripts(b, second.scripts, second.edition), from: undefined };
+    // A new English book keeps the Tamil and Sanskrit it already had.
+    else if (book?.scripts) b = addScripts(b, new Map(book.songs.map(s => [s.id, s])), book.scripts);
     useBook(b);
     const kept = await saveBook(b);
     if (publisher()) return shareBook();
-    return `Ready: ${b.songs.length.toLocaleString()} songs from ${b.edition || b.name}.` + (kept ? '' : ' This browser wouldn’t save it, so you’ll need to choose it again next time.');
+    return `Ready: ${b.songs.length.toLocaleString()} songs from ${b.edition || b.name}${b.scripts ? ', with Tamil and Sanskrit' : ''}.` + (kept ? '' : ' This browser wouldn’t save it, so you’ll need to choose it again next time.');
   });
 };
 // Fetch whatever is newer than this device has. True if anything changed.
