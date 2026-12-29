@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Kirtan Search</title>
 <meta name="claude:search" content="A searchable kirtan songbook. Type any spelling of a title, a lyric line or a page number, or browse by category, ragam, deity, composer, language and album, and combine them. Tap a song to read its lyrics. Kumkum red header, white reading page. Also a bhajan lyrics finder.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta+Malar:wght@400;500;700&family=Mukta:wght@400;700&display=swap">
@@ -24,6 +24,7 @@
 </main>
 <dialog id="book" aria-labelledby="book-title">
 <h2 id="book-title">Settings</h2>
+<p id="ver">App version 17</p>
 <p id="have"></p>
 <form id="join"><label for="pass">Passcode</label><input id="pass" type="password" autocomplete="current-password" autocapitalize="off"><button class="main">Open the songbook</button></form>
 <button id="check" class="main">Check for updates</button>
@@ -36,7 +37,7 @@
 <button id="fresh">Reload the app</button>
 <button id="leave">Sign out on this device</button>
 <p id="say" role="status"></p><progress id="bar" max="1" hidden></progress>
-<div id="about"><p>App © 2026 Krithika Prakash · version 16</p><p>Songs and lyrics © their owners, including Global Organization for Divinity.</p></div>
+<div id="about"><p>App © 2026 Krithika Prakash</p><p>Songs and lyrics © their owners, including Global Organization for Divinity.</p></div>
 <button id="close">Close</button>
 </dialog>
 <dialog id="edit" aria-labelledby="edit-title">

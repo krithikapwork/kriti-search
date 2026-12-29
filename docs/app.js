@@ -491,6 +491,13 @@ async function look() {
 }
 if (!invite) look();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); });
+// ---- iPhone keyboard ----
+// The keyboard slides the page up and can leave it there with the top out of reach, so put it back,
+// and fit open windows into the space the keyboard leaves.
+const view = window.visualViewport;
+const fit = () => { root.style.setProperty('--vt', Math.max(0, view.offsetTop) + 'px'); root.style.setProperty('--vh', view.height + 'px'); };
+if (view) { view.addEventListener('resize', fit); view.addEventListener('scroll', fit); fit(); }
+document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement?.matches('input,textarea,select')) scrollTo(0, 0); }, 60));
 // ---- New versions of the app ----
 // Fetches the app's own files again. Songs, lists and sign-in are kept separately and aren't touched.
 $('fresh').onclick = () => job(async () => {

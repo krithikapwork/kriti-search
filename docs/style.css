@@ -91,3 +91,10 @@ dialog textarea{width:100%;border:1px solid var(--soft);border-radius:8px;paddin
 #s-more{margin-top:14px}#s-more summary{cursor:pointer;min-height:44px;display:flex;align-items:center;text-decoration:underline}#s-say:not(:empty){margin:12px 0 0}
 .photo{display:block;width:100%;height:auto;margin-top:16px;border-radius:8px}#read .own{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}#read .own p{margin:0;flex:1 1 220px;color:var(--soft)}
 #tabs #custom{grid-column:1/-1}#tabs [hidden]{display:none}#read .own button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:none}
+/* Keeps clear of the iPhone's clock, camera and home bar, and of the on-screen keyboard (--vt and --vh come from app.js). */
+:root{--top:env(safe-area-inset-top,0px);--foot:env(safe-area-inset-bottom,0px)}
+html,body{overflow:hidden}body{height:100dvh;padding:0 env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)}
+header{padding-top:calc(14px + var(--top))}#left{padding-bottom:var(--foot)}
+dialog{inset:auto 0;top:calc(var(--vt,0px) + var(--top) + 12px);margin:0 auto;max-height:calc(var(--vh,100dvh) - var(--top) - var(--foot) - 24px);overscroll-behavior:contain}
+#ver{color:var(--soft);font-size:14px;margin:-4px 0 10px}
+@media(max-width:760px){.reading main{padding-top:var(--top)}}
