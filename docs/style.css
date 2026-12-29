@@ -107,3 +107,4 @@ dialog{inset:auto 0;top:calc(var(--vt,0px) + var(--top) + 12px);margin:0 auto;ma
 #book .row{position:relative;display:block;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;margin:0;padding:12px 28px 12px 2px}
 #book .row b{display:block;font-size:18px}#book .row span{color:var(--soft);font-size:15px}#book .row::after{content:'›';position:absolute;right:6px;top:50%;transform:translateY(-50%);font-size:24px;color:var(--red)}
 #about{margin-top:16px}
+#qr-end{margin:10px 0 4px;font-size:18px}

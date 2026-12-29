@@ -1,6 +1,6 @@
 # Kirtan search
 
-Finds songs in the English kirtan songbook by title, lyric line, ragam or page number, however you spell them. A publisher can share the book and event songs with a group that uses one passcode.
+Finds songs in the English kirtan songbook by title, lyric line, ragam or page number, however you spell them. A publisher can share the book and event songs with a group through one QR code or link.
 
 The songbook is **not** in this repository: its lyrics are copyright Global Organization for Divinity.
 
@@ -11,10 +11,10 @@ The songbook is **not** in this repository: its lyrics are copyright Global Orga
 3. Change `change-me` near the top to your own publisher password, 10 characters or more. Save.
 4. Choose **Deploy > New deployment**, then the gear and **Web app**. Set **Execute as** to **Me** and **Who has access** to **Anyone**. Deploy.
 5. Google asks you to authorise it. It is your own script, so on the "hasn't verified this app" page choose **Advanced**, then **Go to (project)**.
-6. Copy the web app address, which ends in `/exec`, into `docs/config.js`. The address can be public; the password and passcode must not be.
-7. In the app, sign in with the publisher password, publish the PDFs from **☰ > Add songs**, and set the group passcode in **☰ > Members**.
+6. Copy the web app address, which ends in `/exec`, into `docs/config.js`. The address can be public; the password and the QR link must not be.
+7. In the app, sign in with the publisher password, publish the PDFs from **☰ > Add songs**, and share **☰ > QR code and link**.
 
-The book and lists are kept in a "Kirtan App" folder in that account's Drive. Don't share that folder: the script reads it for people who have the passcode.
+The book and lists are kept in a "Kirtan App" folder in that account's Drive. Don't share that folder: the script reads it for people who have the link.
 
 If you change the script later, use **Deploy > Manage deployments > Edit > New version** so the address stays the same.
 
@@ -34,9 +34,9 @@ Only the songs in the published events. The script leaves the rest out, so other
 
 ## Satsang QR code
 
-The publisher can open **☰ > QR code and link**. Whoever scans it, or taps the link from **Copy link**, gets in without typing. It works until the publisher makes a new one or changes the passcode; then people who came in with it are locked out the next time they are online. It gives member access only.
+The publisher can open **☰ > QR code and link**. Whoever scans it, or taps the link from **Copy link**, gets in without typing. It works until the publisher makes a new one; then everyone who came in before is locked out the next time they are online. The last four characters show which one is current. It gives member access only.
 
-## What the passcode does
+## What the link does
 
 The script checks it before sending anything. Members are asked once per device, and the app then works offline. Changing it locks each device the next time it is online. It can't take back what someone has already copied.
 

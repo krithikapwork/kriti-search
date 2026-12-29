@@ -2,7 +2,7 @@
 import { GROUP_URL } from './config.js';
 export const ready = /^https?:\/\//.test(GROUP_URL);
 const SAY = {
-  'wrong-code': 'That passcode isn’t right. Check it and try again.',
+  'wrong-code': 'That didn’t work. Check what you typed, or ask for the newest link or QR code.',
   'not-set-up': 'The group script still has its starting password. Change it in the script, then deploy a new version.',
   'not-allowed': 'Only the publisher can do that.',
   'old-script': 'This needs the newer group script. Copy it into your Google project again, then deploy a new version.',
@@ -11,6 +11,10 @@ const SAY = {
 // The satsang QR code opens the app with a code in the address.
 export const inviteLink = (code, base) => `${base}#join=${code}`;
 export const inviteCode = hash => /^#join=([\w-]{8,64})$/.exec(hash)?.[1] || '';
+// People can paste the whole link where a passcode is asked for, as an iPhone Home Screen icon may need.
+export const typedCode = text => /#join=([\w-]{8,64})/.exec(text)?.[1] || text;
+// How to tell one link from another.
+export const ending = code => code.slice(-4).toUpperCase();
 export async function ask(action, pass, more = {}) {
   let r;
   try {

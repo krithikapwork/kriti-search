@@ -25,7 +25,7 @@
 </main>
 <dialog id="book" aria-labelledby="book-title">
 <div class="head"><h2 id="book-title">Menu</h2><button id="close">Close</button></div>
-<p id="ver" data-page="about join local">App version 21</p>
+<p id="ver" data-page="about join local">App version 22</p>
 <p id="have"></p>
 <nav data-page="menu" aria-label="Menu">
 <button class="row" data-to="songs"><b>Add songs</b><span id="row-songs"></span></button>
@@ -33,7 +33,7 @@
 <button class="row" data-to="members"><b>Members</b><span id="row-members"></span></button>
 <button class="row" data-to="about"><b>About</b><span id="row-about"></span></button>
 </nav>
-<form id="join" data-page="join"><label for="pass">Passcode</label><input id="pass" type="password" autocomplete="current-password" autocapitalize="off"><button class="main">Open the songbook</button></form>
+<form id="join" data-page="join"><label for="pass">Link or passcode</label><input id="pass" type="password" autocomplete="current-password" autocapitalize="off"><button class="main">Open the songbook</button></form>
 <div data-page="songs local">
 <button id="pubbook" class="main">Publish this device’s book</button>
 <h3 class="pub">One song</h3>
@@ -43,7 +43,6 @@
 </div>
 <div data-page="members">
 <div id="sees-box"><label for="sees">Members can see</label><select id="sees"><option value="lists">Only my event songs</option><option value="all">The whole book</option></select></div>
-<form id="recode"><label for="newpass">New group passcode</label><input id="newpass" type="text" autocomplete="off" autocapitalize="off" minlength="8"><button>Change the passcode</button></form>
 </div>
 <div data-page="about">
 <button id="check">Check for new songs</button>
@@ -78,6 +77,7 @@
 <dialog id="qrbox" aria-labelledby="qr-title">
 <div class="head"><h2 id="qr-title">Satsang QR code</h2><button id="qr-close">Close</button></div>
 <img id="qr-img" alt="QR code that opens the songbook" hidden>
+<p id="qr-end" hidden></p>
 <p id="qr-say" role="status"></p>
 <button id="qr-share" class="main">Share or save</button>
 <button id="qr-copy">Copy link</button>
