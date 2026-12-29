@@ -66,8 +66,9 @@ const mayAdd = () => !group.ready || publisher(); // members only read lists
 const mayEdit = l => !group.ready || publisher() || l.dirty || !l.rev;
 const waiting = () => state.removed.length + state.lists.filter(l => l.dirty).length;
 const member = () => state.group?.role === 'user';
-const keep = () => { $('update').textContent = heading(); return saveState(state); };
-const heading = () => member() ? 'About' : group.ready && !state.group ? 'Sign in' : 'Settings';
+const keep = () => { nameMenu(); return saveState(state); };
+// Members only have About, so their button says so. The publisher gets a menu.
+const nameMenu = () => { const t = member() ? 'About' : group.ready && !state.group ? 'Sign in' : '☰', b = $('update'); b.textContent = t; b.classList.toggle('burger', t === '☰'); t === '☰' ? b.setAttribute('aria-label', 'Menu') : b.removeAttribute('aria-label'); };
 function openList(id) { facet = 'lists'; listId = id; target = null; $('q').value = ''; update(); go(''); }
 // Syncing replaces the events with fresh copies, so always change the current one, not the copy a button or form was opened with.
 function change(l, f) {
@@ -286,26 +287,40 @@ function useBook(b) {
   update(); show();
 }
 const say = (text, part) => { $('say').textContent = text; $('bar').hidden = part === undefined; if (part !== undefined) $('bar').value = part; };
-function openBook() {
+const PAGES = { menu: 'Menu', songs: 'Add songs', members: 'Members', about: 'About', join: 'Sign in', local: 'Songbook' };
+let page = 'menu';
+function openBook(to = page) {
   const g = state.group;
+  page = publisher() ? (['songs', 'members', 'about'].includes(to) ? to : 'menu') : member() ? 'about' : group.ready ? 'join' : 'local';
+  for (const e of $('book').querySelectorAll('[data-page]')) e.hidden = !e.dataset.page.split(' ').includes(page);
+  for (const e of $('book').querySelectorAll('.pub')) e.hidden = !publisher();
+  $('to-menu').hidden = !publisher() || page === 'menu';
+  $('book-title').textContent = PAGES[page];
   const have = book ? `This device has the ${book.edition} book, ${book.songs.length.toLocaleString()} songs. It works offline.` : '';
-  $('book-title').textContent = heading();
-  $('have').textContent = member() ? 'Kirtan Search helps you find songs for satsang by title, lyrics or page number.' : g ? `${have || 'No songbook has been published yet.'}${publisher() ? ' You’re signed in as the publisher.' : ''}${publisher() && book && !book.scripts ? ' To add Tamil and Sanskrit, tap “Publish the books” and choose the Tamil/Sanskrit PDF.' : ''}${publisher() && !g.hasPasscode ? ' Set a group passcode below so others can join.' : ''}${publisher() && !g.sees ? ' Your Google script is an older version, so members see the whole book. Copy the newer script into your Google project and deploy a new version.' : ''}`
-    : group.ready ? (have || 'Type the passcode from your group. You only need to do this once on this device.') : (have || 'Choose the English songbook PDF once. After that it stays on this device.');
-  $('join').hidden = !group.ready || !!g;
-  $('qr').hidden = $('sees-box').hidden = !publisher();
+  const old = publisher() && !g.sees ? 'Your Google script is an older version, so members see the whole book. Copy the newer script into your Google project and deploy a new version.' : '';
+  $('have').textContent = {
+    menu: old,
+    songs: `${have || 'No songbook has been published yet.'}${book && !book.scripts ? ' To add Tamil and Sanskrit, choose the Tamil/Sanskrit PDF below.' : ''}`,
+    members: old || (publisher() && !g.hasPasscode ? 'Set a group passcode so others can join.' : ''),
+    about: 'Kirtan Search helps you find songs for satsang by title, lyrics or page number.' + (publisher() ? ' You’re signed in as the publisher.' : ''),
+    join: have || 'Type the passcode from your group. You only need to do this once on this device.',
+    local: have || 'Choose the English songbook PDF once. After that it stays on this device.',
+  }[page];
+  $('have').hidden = !$('have').textContent;
+  $('row-songs').textContent = !book ? 'Start here: publish the songbook PDFs' : book && book.from !== 'group' ? 'A book is waiting to be published' : 'Your own song, or a new book PDF';
+  $('row-members').textContent = publisher() && !g.hasPasscode ? 'Set a passcode so others can join' : `They see ${g?.sees === 'lists' ? 'only your event songs' : 'the whole book'}`;
+  $('row-about').textContent = `${$('ver').textContent.replace('App version', 'Version')}, updates and sign out`;
   $('sees').value = g?.sees || 'all';
   $('check').hidden = $('fresh').hidden = !publisher();
   $('pubbook').hidden = !(publisher() && book && book.from !== 'group');
   $('pubbook').textContent = `Publish the ${book?.edition || 'new'} book to everyone`;
   $('newsong').hidden = !(book && mayAdd());
-  $('pick').hidden = group.ready && !publisher();
-  $('pick-text').textContent = publisher() ? 'Publish the books (choose the PDFs)' : book ? 'Choose a newer PDF from this device' : 'Choose the PDF from this device';
-  $('recode').hidden = !publisher();
-  $('leave').hidden = !g;
+  $('pick-text').textContent = publisher() ? 'Publish a new book (choose the PDFs)' : book ? 'Choose a newer PDF from this device' : 'Choose the PDF from this device';
   if (!busy) say('');
   if (!$('book').open) $('book').showModal();
 }
+for (const b of document.querySelectorAll('[data-to]')) b.onclick = () => { openBook(b.dataset.to); $('book').scrollTop = 0; $('to-menu').focus(); };
+$('to-menu').onclick = () => { const from = page; openBook('menu'); $('book').querySelector(`[data-to=${from}]`)?.focus(); };
 // One job at a time; problems are shown in the dialog.
 async function job(f) {
   if (busy) return;
@@ -373,7 +388,7 @@ async function leave() {
   } else update();
   await keep();
 }
-$('join').onsubmit = e => { e.preventDefault(); const pass = $('pass').value; if (pass.trim()) job(async () => { say('Opening…'); await refresh(pass); $('pass').value = ''; if (state.group.role === 'user' && book) { $('book').close(); } return ''; }); };
+$('join').onsubmit = e => { e.preventDefault(); const pass = $('pass').value; if (pass.trim()) job(async () => { say('Opening…'); await refresh(pass); page = 'menu'; $('pass').value = ''; if (state.group.role === 'user' && book) { $('book').close(); } return ''; }); };
 $('check').onclick = () => job(async () => { say('Checking…'); return await refresh(state.group.pass) ? 'Updated.' : 'You have the latest book and event songs.'; });
 $('sees').onchange = e => { const sees = e.target.value; job(async () => { await group.ask('sees', state.group.pass, { sees }); state.group.sees = sees; await keep(); return sees === 'all' ? 'Members can now see the whole book.' : 'Members now see only the songs in your published events.'; }); };
 $('pubbook').onclick = () => job(shareBook);
@@ -387,7 +402,7 @@ function drawPhotos() {
   $('s-photos').replaceChildren(...draft.photos.map((p, i) => el('div', {}, el('img', { src: p, alt: `Photo ${i + 1}` }), el('button', { type: 'button', textContent: '×', ariaLabel: `Remove photo ${i + 1}`, onclick() { draft.photos.splice(i, 1); drawPhotos(); } }))));
 }
 function editSong(s) {
-  if (publisher() && book.from !== 'group') { openBook(); say('Publish this device’s book first. Then you can add songs to it.'); return; }
+  if (publisher() && book.from !== 'group') { openBook('songs'); say('Publish this device’s book first. Then you can add songs to it.'); return; }
   if ($('book').open) $('book').close();
   draft = { id: s?.id || own.newSongId(), photos: [...(s?.photos || [])] };
   $('song-title').textContent = s ? 'Edit custom song' : 'New custom song';
@@ -482,11 +497,11 @@ async function scanned(code) {
   return true;
 }
 $('leave').onclick = () => job(async () => { await leave(); return 'Signed out.'; });
-$('update').onclick = openBook;
+$('update').onclick = () => openBook('menu');
 $('close').onclick = () => $('book').close();
 
 state = { ...state, ...await loadState() };
-$('update').textContent = heading();
+nameMenu();
 const saved = await loadBook(), invite = group.inviteCode(location.hash);
 if (saved) useBook(saved);
 if (invite && await scanned(invite)) { /* refreshed already */ }

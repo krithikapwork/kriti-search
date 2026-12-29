@@ -12,7 +12,7 @@ The songbook is **not** in this repository: its lyrics are copyright Global Orga
 4. Choose **Deploy > New deployment**, then the gear and **Web app**. Set **Execute as** to **Me** and **Who has access** to **Anyone**. Deploy.
 5. Google asks you to authorise it. It is your own script, so on the "hasn't verified this app" page choose **Advanced**, then **Go to (project)**.
 6. Copy the web app address, which ends in `/exec`, into `docs/config.js`. The address can be public; the password and passcode must not be.
-7. In the app, open **Settings**, enter the publisher password, choose the PDF to publish it, and set the group passcode.
+7. In the app, sign in with the publisher password, publish the PDFs from **☰ > Add songs**, and set the group passcode in **☰ > Members**.
 
 The book and lists are kept in a "Kirtan App" folder in that account's Drive. Don't share that folder: the script reads it for people who have the passcode.
 
@@ -20,21 +20,21 @@ If you change the script later, use **Deploy > Manage deployments > Edit > New v
 
 ## English, Tamil and Sanskrit
 
-The songbook comes as two PDFs: one in English letters, and one in Tamil and Devanagari letters. Choose both together in **Settings > Publish the books**. Songs are matched by number, and each song then has a switch between the letters it is printed in. Search works in any of the three.
+The songbook comes as two PDFs: one in English letters, and one in Tamil and Devanagari letters. Choose both together in **☰ > Add songs**. Songs are matched by number, and each song then has a switch between the letters it is printed in. Search works in any of the three.
 
 Word mislabels some letters in the second PDF, so its copied text is scrambled. `docs/glyphs.js` puts them right by glyph number. If a future edition uses different fonts, those tables need redoing.
 
 ## Custom songs
 
-The publisher can add songs that aren't in the PDF, as text, photos or both, from **Settings > Add a custom song**. They are saved in the same `songbook.json`, marked `mine`, and have their own **Custom songs** button. Lyrics pasted in more than one alphabet, one version after another, get the same letter switch as the book's songs. Publishing a newer PDF keeps them.
+The publisher can add songs that aren't in the PDF, as text, photos or both, from **☰ > Add songs**. They are saved in the same `songbook.json`, marked `mine`, and have their own **Custom songs** button. Lyrics pasted in more than one alphabet, one version after another, get the same letter switch as the book's songs. Publishing a newer PDF keeps them.
 
 ## What members can see
 
-Only the songs in the published events. The script leaves the rest out, so other lyrics never reach members' phones. Adding or removing a song and publishing changes what they see the next time they open the app online. The publisher can open up the whole book in **Settings > Members can see**.
+Only the songs in the published events. The script leaves the rest out, so other lyrics never reach members' phones. Adding or removing a song and publishing changes what they see the next time they open the app online. The publisher can open up the whole book in **☰ > Members**.
 
 ## Satsang QR code
 
-In **Settings**, the publisher can open **QR code for satsang**. Whoever scans it, or taps the link from **Copy link**, gets in without typing. It works until the publisher makes a new one or changes the passcode; then people who came in with it are locked out the next time they are online. It gives member access only.
+The publisher can open **☰ > QR code and link**. Whoever scans it, or taps the link from **Copy link**, gets in without typing. It works until the publisher makes a new one or changes the passcode; then people who came in with it are locked out the next time they are online. It gives member access only.
 
 ## What the passcode does
 

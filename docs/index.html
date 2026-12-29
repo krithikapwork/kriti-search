@@ -14,7 +14,7 @@
 </head>
 <body>
 <header>
-<div class="top"><h1><img src="./icons/icon-192.png" alt="" width="40" height="40">Kirtan Search</h1><button id="lists">Event songs</button><button id="update">Settings</button></div>
+<div class="top"><h1><img src="./icons/icon-192.png" alt="" width="40" height="40">Kirtan Search</h1><button id="lists">Event songs</button><button id="update">☰</button></div>
 <div class="box"><input id="q" type="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Title, lyrics or page number" aria-label="Search songs"><button id="clear" aria-label="Clear search" hidden>×</button></div>
 <button id="more" aria-controls="tabs" aria-expanded="false">Advanced search</button>
 <nav id="tabs" aria-label="Browse by" hidden></nav>
@@ -24,21 +24,35 @@
 <article id="read" tabindex="-1"></article>
 </main>
 <dialog id="book" aria-labelledby="book-title">
-<h2 id="book-title">Settings</h2>
-<p id="ver">App version 19</p>
+<button id="to-menu" hidden>‹ Menu</button>
+<h2 id="book-title">Menu</h2>
+<p id="ver" data-page="about join local">App version 20</p>
 <p id="have"></p>
-<form id="join"><label for="pass">Passcode</label><input id="pass" type="password" autocomplete="current-password" autocapitalize="off"><button class="main">Open the songbook</button></form>
-<button id="check" class="main">Check for updates</button>
-<button id="pubbook">Publish this device’s book</button>
+<nav data-page="menu" aria-label="Menu">
+<button class="row" data-to="songs"><b>Add songs</b><span id="row-songs"></span></button>
+<button class="row" id="qr"><b>QR code and link</b><span>Let people in at a satsang or by message</span></button>
+<button class="row" data-to="members"><b>Members</b><span id="row-members"></span></button>
+<button class="row" data-to="about"><b>About</b><span id="row-about"></span></button>
+</nav>
+<form id="join" data-page="join"><label for="pass">Passcode</label><input id="pass" type="password" autocomplete="current-password" autocapitalize="off"><button class="main">Open the songbook</button></form>
+<div data-page="songs local">
+<button id="pubbook" class="main">Publish this device’s book</button>
+<h3 class="pub">One song</h3>
 <button id="newsong">Add a custom song</button>
+<h3 class="pub">The whole book</h3>
 <label class="pick" id="pick"><span id="pick-text"></span><input id="file" type="file" accept="application/pdf,.pdf" multiple></label>
-<form id="recode"><label for="newpass">New group passcode</label><input id="newpass" type="text" autocomplete="off" autocapitalize="off" minlength="8"><button>Change the passcode</button></form>
+</div>
+<div data-page="members">
 <div id="sees-box"><label for="sees">Members can see</label><select id="sees"><option value="lists">Only my event songs</option><option value="all">The whole book</option></select></div>
-<button id="qr">QR code for satsang</button>
+<form id="recode"><label for="newpass">New group passcode</label><input id="newpass" type="text" autocomplete="off" autocapitalize="off" minlength="8"><button>Change the passcode</button></form>
+</div>
+<div data-page="about">
+<button id="check">Check for new songs</button>
 <button id="fresh">Reload the app</button>
 <button id="leave">Sign out on this device</button>
+</div>
 <p id="say" role="status"></p><progress id="bar" max="1" hidden></progress>
-<div id="about"><p>App © 2026 Krithika Prakash</p><p>Songs and lyrics © their owners, including Global Organization for Divinity.</p></div>
+<div id="about" data-page="about join local"><p>App © 2026 Krithika Prakash</p><p>Songs and lyrics © their owners, including Global Organization for Divinity.</p></div>
 <button id="close">Close</button>
 </dialog>
 <dialog id="edit" aria-labelledby="edit-title">
