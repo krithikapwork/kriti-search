@@ -24,9 +24,8 @@
 <article id="read" tabindex="-1"></article>
 </main>
 <dialog id="book" aria-labelledby="book-title">
-<button id="to-menu" hidden>‹ Menu</button>
-<h2 id="book-title">Menu</h2>
-<p id="ver" data-page="about join local">App version 20</p>
+<div class="head"><h2 id="book-title">Menu</h2><button id="close">Close</button></div>
+<p id="ver" data-page="about join local">App version 21</p>
 <p id="have"></p>
 <nav data-page="menu" aria-label="Menu">
 <button class="row" data-to="songs"><b>Add songs</b><span id="row-songs"></span></button>
@@ -53,7 +52,7 @@
 </div>
 <p id="say" role="status"></p><progress id="bar" max="1" hidden></progress>
 <div id="about" data-page="about join local"><p>App © 2026 Krithika Prakash</p><p>Songs and lyrics © their owners, including Global Organization for Divinity.</p></div>
-<button id="close">Close</button>
+<button id="to-menu" hidden>‹ Menu</button>
 </dialog>
 <dialog id="edit" aria-labelledby="edit-title">
 <form id="edit-form"><h2 id="edit-title">New event</h2>
@@ -77,13 +76,13 @@
 <button class="main" id="s-save">Save song</button><button type="button" id="s-delete">Delete this song</button><button type="button" id="s-close">Cancel</button></form>
 </dialog>
 <dialog id="qrbox" aria-labelledby="qr-title">
-<h2 id="qr-title">Satsang QR code</h2>
+<div class="head"><h2 id="qr-title">Satsang QR code</h2><button id="qr-close">Close</button></div>
 <img id="qr-img" alt="QR code that opens the songbook" hidden>
 <p id="qr-say" role="status"></p>
 <button id="qr-share" class="main">Share or save</button>
 <button id="qr-copy">Copy link</button>
 <button id="qr-new">Make a new one</button>
-<button id="qr-close">Close</button>
+<button id="qr-menu">‹ Menu</button>
 </dialog>
 <script type="module" src="./app.js"></script>
 </body>

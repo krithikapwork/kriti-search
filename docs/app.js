@@ -319,7 +319,7 @@ function openBook(to = page) {
   if (!busy) say('');
   if (!$('book').open) $('book').showModal();
 }
-for (const b of document.querySelectorAll('[data-to]')) b.onclick = () => { openBook(b.dataset.to); $('book').scrollTop = 0; $('to-menu').focus(); };
+for (const b of document.querySelectorAll('[data-to]')) b.onclick = () => { openBook(b.dataset.to); $('book').scrollTop = 0; $('close').focus({ focusVisible: false }); };
 $('to-menu').onclick = () => { const from = page; openBook('menu'); $('book').querySelector(`[data-to=${from}]`)?.focus(); };
 // One job at a time; problems are shown in the dialog.
 async function job(f) {
@@ -473,6 +473,7 @@ async function showQr(fresh) {
 $('qr').onclick = () => { $('book').close(); qrFile = null; $('qr-img').hidden = true; $('qrbox').showModal(); showQr(false); };
 $('qr-copy').onclick = async e => { try { await navigator.clipboard.writeText(qrLink); e.target.textContent = 'Copied. Paste it in your message.'; } catch { e.target.textContent = 'Couldn’t copy'; } };
 $('qr-close').onclick = () => $('qrbox').close();
+$('qr-menu').onclick = () => { $('qrbox').close(); openBook('menu'); };
 $('qr-new').onclick = e => {
   const b = e.target;
   if (b.dataset.sure) { delete b.dataset.sure; b.textContent = 'Make a new one'; showQr(true); }
