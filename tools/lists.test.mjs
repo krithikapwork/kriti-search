@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sorted, next, receive, combine, asText } from '../docs/lists.js';
@@ -74,4 +75,9 @@ test('script', async t => {
     ask({ action: 'sees', pass: P, sees: 'lists' }); assert.equal(ids(ask({ action: 'get', pass: M, book: 1 })).length, 2);
   });
   await t.test('refuses to run with the starting password', () => assert.equal(JSON.parse(fakeGoogle('change-me').post({ action: 'get', pass: 'change-me' })).error, 'not-set-up'));
+});
+
+test('the version people see matches the saved copy', () => {
+  const read = f => fs.readFileSync(new URL('../docs/' + f, import.meta.url), 'utf8');
+  assert.equal(read('index.html').match(/version (\d+)/)[1], read('sw.js').match(/kirtan-app-(\d+)/)[1]);
 });

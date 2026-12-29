@@ -270,7 +270,7 @@ function openBook() {
   $('join').hidden = !group.ready || !!g;
   $('qr').hidden = $('sees-box').hidden = !publisher();
   $('sees').value = g?.sees || 'all';
-  $('check').hidden = !publisher();
+  $('check').hidden = $('fresh').hidden = !publisher();
   $('pubbook').hidden = !(publisher() && book && book.from !== 'group');
   $('pubbook').textContent = `Publish the ${book?.edition || 'new'} book to everyone`;
   $('pick').hidden = group.ready && !publisher();
@@ -414,4 +414,24 @@ async function look() {
 }
 if (!invite) look();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); });
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+// ---- New versions of the app ----
+// Fetches the app's own files again. Songs, lists and sign-in are kept separately and aren't touched.
+$('fresh').onclick = () => job(async () => {
+  say('Getting the latest version…');
+  const files = new Set(['./', ...performance.getEntriesByType('resource').map(r => r.name).filter(u => u.startsWith(location.origin) && !u.includes('/exec'))]);
+  try { if (!navigator.onLine) throw new Error('offline'); await Promise.all([...files].map(async f => { if (!(await fetch(f, { cache: 'reload' })).ok) throw new Error(f); })); }
+  catch (e) { throw Object.assign(e, { friendly: 'Couldn’t reach the latest version. Check your connection and try again.' }); }
+  await (await navigator.serviceWorker?.getRegistration())?.update().catch(() => {});
+  location.reload();
+  return 'Reloading…';
+});
+// A newer version loads by itself once nobody is in the middle of something.
+let newer = false;
+const swap = () => { if (newer && !busy && !document.querySelector('dialog[open]') && !$('q').value) location.reload(); };
+if ('serviceWorker' in navigator) {
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { newer = true; swap(); } });
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { swap(); reg.update().catch(() => {}); } });
+  }).catch(() => {});
+}

@@ -1,10 +1,11 @@
 // Keeps the app itself available offline: newest version when online, saved copy when not.
-const CACHE = 'kirtan-app-12';
+const CACHE = 'kirtan-app-13';
 const FILES = ['./', 'app.js', 'style.css', 'lists.js', 'group.js', 'search.js', 'groups.js', 'parse.js', 'scripts.js', 'glyphs.js', 'book.js', 'config.js', 'manifest.webmanifest', 'icons/icon-48.png', 'icons/icon-192.png', 'qr.js', 'vendor/qrcode.mjs', 'vendor/pdf.min.mjs', 'vendor/pdf.worker.min.mjs'];
-self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => skipWaiting())));
+self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => clients.claim())));
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(fetch(e.request).then(r => { if (r.ok) { const copy = r.clone(); e.waitUntil(caches.open(CACHE).then(c => c.put(e.request, copy))); } return r; })
+  // Always asks whether there is a newer copy, so old and new files are never mixed.
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => { if (r.ok) { const copy = r.clone(); e.waitUntil(caches.open(CACHE).then(c => c.put(e.request, copy))); } return r; })
     .catch(async () => (await caches.match(e.request)) || Response.error()));
 });
