@@ -55,7 +55,7 @@ export function near(a, b, max) {
 export function prepare(songs) {
   const vocab = new Set();
   const rows = songs.map(s => {
-    const t = line(s.title), lines = (s.mine ? [s.lyrics, s.tamil, s.sanskrit].filter(Boolean).join('\n') : s.lyrics).split('\n').filter(l => l.trim()).map(raw => ({ raw: raw.trim(), w: line(raw) }));
+    const t = line(s.title), lines = [s.lyrics, ...(s.mine ? [s.tamil, s.sanskrit] : []), s.note].filter(Boolean).join('\n').split('\n').filter(l => l.trim()).map(raw => ({ raw: raw.trim(), w: line(raw) }));
     for (const l of [{ w: t }, ...lines]) for (const w of l.w) if (w.length > 3) vocab.add(w);
     const title = ' ' + t.join(' ');
     return { s, title, titleRun: t.join(''), lines: lines.map(l => ({ raw: l.raw, text: ' ' + l.w.join(' '), run: l.w.join('') })),

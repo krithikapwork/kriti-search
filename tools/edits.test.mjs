@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { plain, edit, withNote, carry, settle, diff, combine } from '../docs/edits.js';
+const a = { id: '1', title: 'one', lyrics: 'l1\nl2\nl3\nl4\nl5', tamil: 'அ', tags: [], page: 3 }, b = { id: '2', title: 'two', lyrics: 'x', tags: [] };
+test('an edit remembers the book, and undoing it leaves nothing behind', () => {
+  const e = edit(a, { lyrics: 'l1\nL2\nl3\nl4\nl5', note: ' slow ' });
+  assert.equal(e.note, 'slow'); assert.deepEqual(e.was, { lyrics: a.lyrics }); assert.deepEqual(plain(e), a);
+  assert.deepEqual(withNote(edit(e, { lyrics: a.lyrics + '  \n' }), ''), a);
+  assert.deepEqual(edit(edit(a, { title: 'x' }), { title: 'y' }).was, { title: 'one' }, 'the first original is kept');
+});
+test('a new book that left the song alone keeps the edit and note, and takes other changes', () => {
+  const e = edit(a, { lyrics: 'mine', note: 'n' }), r = carry([{ ...a, tamil: 'ஆ', page: 9 }, b], [e, b]);
+  assert.equal(r.clashes.length, 0); assert.equal(r.kept, 1);
+  assert.deepEqual([r.songs[0].lyrics, r.songs[0].tamil, r.songs[0].page, r.songs[0].note], ['mine', 'ஆ', 9, 'n']);
+});
+test('an edit the book has now made itself is dropped', () => {
+  const r = carry([{ ...a, title: 'fixed' }], [edit(a, { title: 'fixed' })]);
+  assert.equal(r.clashes.length, 0); assert.equal(r.songs[0].was, undefined);
+});
+test('when both changed the same song the publisher chooses', () => {
+  const newer = { ...a, lyrics: 'l1\nl2\nl3\nl4\nL5' }, r = carry([newer], [edit(a, { lyrics: 'L1\nl2\nl3\nl4\nl5', note: 'n' })]);
+  assert.equal(r.clashes.length, 1); assert.equal(r.songs[0].note, 'n');
+  const pick = c => settle(r.songs, r.clashes, new Map([['1', c]]))[0];
+  assert.equal(pick('book').lyrics, newer.lyrics); assert.equal(pick('book').was, undefined);
+  assert.equal(pick('mine').lyrics, 'L1\nl2\nl3\nl4\nl5'); assert.equal(pick('mine').was.lyrics, newer.lyrics);
+  const p = r.clashes[0].parts[0], both = combine(p.was, p.mine, p.book);
+  assert.equal(both, 'L1\nl2\nl3\nl4\nL5'); assert.equal(pick({ lyrics: both }).lyrics, both);
+  assert.equal(carry([newer], [pick('mine')]).clashes.length, 0, 'the same question is not asked twice');
+});
+test('changes to the same line cannot be combined for you', () => {
+  assert.equal(combine('a\nb\nc', 'a\nB\nc', 'a\nBB\nc'), null); assert.equal(combine('a\nb', 'a\nB', 'a\nB'), 'a\nB');
+  assert.deepEqual(diff('a\nb\nc', 'a\nX\nc'), [{ from: 1, to: 2, cut: ['b'], add: ['X'] }]);
+});
+test('a song missing from the new book can be kept as a custom song; custom songs carry over', () => {
+  const r = carry([b], [edit(a, { title: 'z' }), { id: 'n1', mine: true, title: 'own' }]);
+  assert.ok(r.clashes[0].gone); assert.deepEqual(r.songs.map(s => s.id), ['2', 'n1']);
+  const s = settle(r.songs, r.clashes, new Map([['1', 'mine']])).at(-1); assert.ok(s.mine); assert.equal(s.title, 'z'); assert.equal(s.was, undefined);
+  assert.equal(settle(r.songs, r.clashes, new Map([['1', 'book']])).length, 2);
+});

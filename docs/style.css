@@ -98,3 +98,8 @@ header{padding-top:calc(14px + var(--top))}#left{padding-bottom:var(--foot)}
 dialog{inset:auto 0;top:calc(var(--vt,0px) + var(--top) + 12px);margin:0 auto;max-height:calc(var(--vh,100dvh) - var(--top) - var(--foot) - 24px);overscroll-behavior:contain}
 #ver{color:var(--soft);font-size:14px;margin:-4px 0 10px}
 @media(max-width:760px){.reading main{padding-top:var(--top)}}
+.only-note .words,.only-note #s-delete{display:none}
+.note{margin-top:14px;padding:10px 14px;border-radius:8px;background:light-dark(#fdf3f4,#2c181d);white-space:pre-line;overflow-wrap:anywhere}.note b{display:block;font-size:14px;color:var(--soft)}
+#c-count{color:var(--soft);font-size:14px;margin:0 0 4px}#c-parts h3{margin:16px 0 0;font-size:16px}#c-parts h4{margin:10px 0 2px;font-size:14px;color:var(--soft)}
+#c-parts div.lines{border:1px solid var(--line);border-radius:8px;padding:8px 12px;overflow-wrap:anywhere}#c-parts del,#c-parts ins{display:block;text-decoration:none}#c-parts del{color:var(--soft);text-decoration:line-through}#c-parts ins{font-weight:700}#c-parts hr{border:0;border-top:1px solid var(--line);margin:8px 0}
+#c-parts+button{margin-top:16px}

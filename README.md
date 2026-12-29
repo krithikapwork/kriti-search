@@ -28,6 +28,12 @@ Word mislabels some letters in the second PDF, so its copied text is scrambled. 
 
 The publisher can add songs that aren't in the PDF, as text, photos or both, from **Settings > Add a custom song**. They are saved in the same `songbook.json`, marked `mine`, and have their own **Custom songs** button. Lyrics pasted in more than one alphabet, one version after another, get the same letter switch as the book's songs. Publishing a newer PDF keeps them.
 
+## Edits and notes
+
+The publisher can edit any song or put a note on it, from the buttons on the song. Members see the edited words and the note. The book's own words are kept in `was` on that song in `songbook.json`, so an edit can be undone.
+
+When a newer PDF is published, each edit is compared with the old and new book (`docs/edits.js`). Edits to parts the new book left alone are kept. Where both changed the same part, or an edited song is gone, the publisher chooses before anything is published.
+
 ## What members can see
 
 Only the songs in the published song lists. The script leaves the rest out, so other lyrics never reach members' phones. Adding or removing a song and publishing changes what they see the next time they open the app online. The publisher can open up the whole book in **Settings > Members can see**.
