@@ -26,7 +26,7 @@ Word mislabels some letters in the second PDF, so its copied text is scrambled. 
 
 ## Custom songs
 
-The publisher can add songs that aren't in the PDF, as text, photos or both, from **Settings > Add a custom song**. They are saved in the same `songbook.json`, marked `mine`, and have their own **Custom songs** button. Publishing a newer PDF keeps them.
+The publisher can add songs that aren't in the PDF, as text, photos or both, from **Settings > Add a custom song**. They are saved in the same `songbook.json`, marked `mine`, and have their own **Custom songs** button. Lyrics pasted in more than one alphabet, one version after another, get the same letter switch as the book's songs. Publishing a newer PDF keeps them.
 
 ## What members can see
 

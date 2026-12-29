@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeSong, put, keepMine, newSongId, isPhoto, tooMany } from '../docs/own.js';
+import { split, joined, makeSong, put, keepMine, newSongId, isPhoto, tooMany } from '../docs/own.js';
 import { prepare, search } from '../docs/search.js';
 import { makeGroups } from '../docs/groups.js';
 const pdf = { id: '1', title: 'enna solli', lyrics: 'enna solli', ragam: '', deity: '', composer: '', language: '', tags: [], index: '', page: 5 };
@@ -23,4 +23,15 @@ test('saving again replaces, and a new PDF keeps added songs', () => {
 test('only real pictures are shown, and the book has a photo limit', () => {
   assert.ok(isPhoto('data:image/jpeg;base64,AAAA')); assert.ok(!isPhoto('https://example.com/x.jpg'));
   assert.ok(tooMany([{ photos: ['x'.repeat(25e6)] }])); assert.ok(!tooMany([pdf]));
+});
+test('versions pasted one after another are separated, and come back together for editing', () => {
+  const en = 'pāṭṭu onḍru\npāḍu nī\n\n01. ingu vā', ta = 'பாட்டு ஒன்று\nபாடு நீ\n\n01. இங்கு வா', sa = 'गीतं एकं\nगाय त्वं\nअत्र एहि';
+  const s = makeSong('n1', { title: 't', lyrics: `${en}\n \n\n\t\n${ta}\n\n${sa}` });
+  assert.deepEqual([s.lyrics, s.tamil, s.sanskrit], [en, ta, sa]);
+  assert.deepEqual(makeSong('n1', { title: 't', lyrics: joined(s) }), s);
+  for (const q of ['பாட்டு ஒன்று', 'pattu ondru', 'गाय त्वं']) assert.equal(search(prepare([pdf, s]), q).hits[0]?.s.id, 'n1', q);
+});
+test('lyrics that alternate between alphabets are left alone', () => {
+  const t = 'a b\nபாடு\nc d\nஇங்கு\ne f\nவா'; assert.deepEqual(split(t), { lyrics: t });
+  const u = 'பாடு\nஇங்கு\nவா'; assert.deepEqual(split(u), { lyrics: u });
 });

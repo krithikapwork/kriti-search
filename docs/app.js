@@ -376,7 +376,7 @@ function editSong(s) {
   draft = { id: s?.id || own.newSongId(), photos: [...(s?.photos || [])] };
   $('song-title').textContent = s ? 'Edit custom song' : 'New custom song';
   const lang = $('s-language'); if (s?.language && ![...lang.options].some(o => o.value === s.language)) lang.add(new Option(s.language));
-  for (const k of FIELDS) $('s-' + k).value = s?.[k] || '';
+  for (const k of FIELDS) $('s-' + k).value = (k === 'lyrics' ? own.joined(s) : s?.[k]) || '';
   $('s-more').open = !!s && !!(s.ragam || s.deity || s.composer || s.language);
   $('s-delete').hidden = !s; unsure(); drawPhotos(); songSay('');
   draft.start = JSON.stringify(written());
