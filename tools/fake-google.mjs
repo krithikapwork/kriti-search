@@ -5,8 +5,8 @@ export function fakeGoogle(password = 'publisher-secret') {
   const props = {}, files = {}; let n = 0;
   const file = id => ({ getId: () => id, isTrashed: () => false, setContent(t) { files[id].text = t; }, getBlob: () => ({ getDataAsString: () => files[id].text }) });
   const folder = id => ({ getId: () => id, createFile(name, text) { const f = 'f' + ++n; files[f] = { name, text, folder: id }; return file(f); } });
-  const box = { console, Utilities: { sleep() {} }, LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty(k, v) { props[k] = v; } }) },
+  const box = { console, Utilities: { sleep() {}, getUuid: () => crypto.randomUUID() }, LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty(k, v) { props[k] = v; }, deleteProperty(k) { delete props[k]; } }) },
     DriveApp: { getFileById: file, createFolder: () => folder('d' + ++n), getFolderById: folder },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: t => ({ t, setMimeType() { return this; } }) } };
   const code = fs.readFileSync(new URL('../google/Code.gs', import.meta.url), 'utf8').replace("'change-me'", JSON.stringify(password));

@@ -14,10 +14,11 @@ function doPost(e) {
   try {
     const props = PropertiesService.getScriptProperties();
     if (tidy(PUBLISHER_PASSWORD).length < 10) return reply({ ok: false, error: 'not-set-up' });
-    const pass = tidy(ask.pass), group = props.getProperty('passcode');
-    const role = pass === tidy(PUBLISHER_PASSWORD) ? 'publisher' : group && pass === group ? 'user' : '';
+    const pass = tidy(ask.pass), group = props.getProperty('passcode'), qr = props.getProperty('qr');
+    const guest = !!qr && pass === qr; // came in with the satsang QR code
+    const role = pass === tidy(PUBLISHER_PASSWORD) ? 'publisher' : guest || (group && pass === group) ? 'user' : '';
     if (!role) { Utilities.sleep(1500); return reply({ ok: false, error: 'wrong-code' }); }
-    if (ask.action === 'get') return get(ask, role, props);
+    if (ask.action === 'get') return get(ask, role, props, guest);
     if (role !== 'publisher') return reply({ ok: false, error: 'not-allowed' });
 
     const lock = LockService.getScriptLock();
@@ -27,7 +28,14 @@ function doPost(e) {
         const code = tidy(ask.passcode);
         if (code.length < 8 || code === tidy(PUBLISHER_PASSWORD)) return reply({ ok: false, error: 'short-code' });
         props.setProperty('passcode', code);
+        props.deleteProperty('qr'); // a new passcode shuts out everyone, so the QR code stops too
         return reply({ ok: true });
+      }
+      if (ask.action === 'qr') {
+        // One QR code works at a time. A fresh one stops the last one.
+        const code = !ask.fresh && qr || Utilities.getUuid().replace(/-/g, '').slice(0, 20);
+        props.setProperty('qr', code);
+        return reply({ ok: true, code: code });
       }
       if (ask.action === 'book' || ask.action === 'lists') {
         const now = Number(props.getProperty(ask.action + 'Version') || 0);
@@ -45,11 +53,11 @@ function doPost(e) {
   }
 }
 
-function get(ask, role, props) {
+function get(ask, role, props, guest) {
   const v = { book: Number(props.getProperty('bookVersion') || 0), lists: Number(props.getProperty('listsVersion') || 0) };
   const raw = {};
   for (const k of ['book', 'lists']) if (v[k] && v[k] !== ask[k]) raw[k] = read(k, props);
-  return reply({ ok: true, role: role, hasPasscode: !!props.getProperty('passcode'), bookVersion: v.book, listsVersion: v.lists }, raw);
+  return reply({ ok: true, role: role, guest: guest, hasPasscode: !!props.getProperty('passcode'), bookVersion: v.book, listsVersion: v.lists }, raw);
 }
 
 // Capitals and spaces don't matter, because phones like to add them.

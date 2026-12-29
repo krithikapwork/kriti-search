@@ -2,6 +2,7 @@ import { prepare, search, mark, words, sound } from './search.js';
 import { makeGroups, findGroups, FACETS } from './groups.js';
 import { loadBook, saveBook, dropBook, loadState, saveState, convert } from './book.js';
 import * as group from './group.js';
+import { poster } from './qr.js';
 import * as L from './lists.js';
 const $ = id => document.getElementById(id), root = document.documentElement;
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -232,7 +233,7 @@ $('clear').onclick = () => { setQuery(''); $('q').focus(); };
 $('list').onclick = e => { const d = e.target.closest('button')?.dataset; if (d?.group) pick(groups.byKey.get(d.group)); else if (d?.list) openList(d.list); else if (d?.id) go(d.id); };
 $('lists').onclick = () => { const on = facet === 'lists'; facet = on ? null : 'lists'; listId = target = null; $('q').value = ''; go(''); update(); };
 $('left').addEventListener('scroll', e => { const t = e.target; if (!facet && shown < found.hits.length && t.scrollTop + t.clientHeight > t.scrollHeight - 600) more(); });
-addEventListener('hashchange', show);
+addEventListener('hashchange', () => { const code = group.inviteCode(location.hash); if (code) scanned(code); else show(); });
 
 for (const [k, name] of Object.entries(FACETS)) {
   const b = el('button', { textContent: name, onclick() { facet = facet === k ? null : k; $('q').value = ''; go(''); update(); } });
@@ -254,9 +255,10 @@ const say = (text, part) => { $('say').textContent = text; $('bar').hidden = par
 function openBook() {
   const g = state.group;
   const have = book ? `This device has the ${book.edition} book, ${book.songs.length.toLocaleString()} songs. It works offline.` : '';
-  $('have').textContent = g ? `${have || 'No songbook has been published yet.'}${publisher() ? ' You’re signed in as the publisher.' : ''}${publisher() && !g.hasPasscode ? ' Set a group passcode below so others can join.' : ''}`
+  $('have').textContent = g ? `${have || 'No songbook has been published yet.'}${publisher() ? ' You’re signed in as the publisher.' : g.guest ? ' You came in with a satsang QR code. To stay in after it changes, type the group passcode.' : ''}${publisher() && !g.hasPasscode ? ' Set a group passcode below so others can join.' : ''}`
     : group.ready ? (have || 'Type the passcode from your group. You only need to do this once on this device.') : (have || 'Choose the English songbook PDF once. After that it stays on this device.');
-  $('join').hidden = !group.ready || !!g;
+  $('join').hidden = !group.ready || (!!g && !g.guest);
+  $('qr').hidden = !publisher();
   $('check').hidden = !g;
   $('pubbook').hidden = !(publisher() && book && book.from !== 'group');
   $('pubbook').textContent = `Publish the ${book?.edition || 'new'} book to everyone`;
@@ -299,7 +301,7 @@ $('file').onchange = e => {
 async function refresh(pass) {
   const g = state.group;
   const r = await group.ask('get', pass, { book: book?.from === 'group' ? g?.bookVersion : 0, lists: g?.listsVersion });
-  state.group = { pass, role: r.role, hasPasscode: r.hasPasscode, bookVersion: r.bookVersion, listsVersion: r.listsVersion };
+  state.group = { pass, role: r.role, guest: !!r.guest, hasPasscode: r.hasPasscode, bookVersion: r.bookVersion, listsVersion: r.listsVersion };
   if (r.lists) state.lists = L.receive(state.lists, state.removed, r.lists);
   // The publisher may be trying out a book that isn't published yet; don't replace it.
   const take = r.book && !(r.role === 'publisher' && book && book.from !== 'group');
@@ -321,17 +323,58 @@ async function leave() {
 $('join').onsubmit = e => { e.preventDefault(); const pass = $('pass').value; if (pass.trim()) job(async () => { say('Opening…'); await refresh(pass); $('pass').value = ''; if (state.group.role === 'user' && book) { $('book').close(); } return ''; }); };
 $('check').onclick = () => job(async () => { say('Checking…'); return await refresh(state.group.pass) ? 'Updated.' : 'You have the latest book and song lists.'; });
 $('pubbook').onclick = () => job(shareBook);
-$('recode').onsubmit = e => { e.preventDefault(); job(async () => { await group.ask('passcode', state.group.pass, { passcode: $('newpass').value }); state.group.hasPasscode = true; await keep(); return `The group passcode is now: ${$('newpass').value.trim()}. Everyone will need to type it the next time they’re online.`; }); };
+$('recode').onsubmit = e => { e.preventDefault(); job(async () => { await group.ask('passcode', state.group.pass, { passcode: $('newpass').value }); state.group.hasPasscode = true; await keep(); return `The group passcode is now: ${$('newpass').value.trim()}. Everyone will need to type it the next time they’re online. The old QR code has stopped too.`; }); };
+// ---- Satsang QR code ----
+let qrFile = null;
+async function showQr(fresh) {
+  $('qr-say').textContent = fresh ? 'Making a new one…' : 'Getting the QR code…';
+  $('qr-share').disabled = $('qr-new').disabled = true;
+  try {
+    const { code } = await group.ask('qr', state.group.pass, { fresh });
+    const blob = await poster(group.inviteLink(code, location.href.split('#')[0]));
+    URL.revokeObjectURL($('qr-img').src);
+    $('qr-img').src = URL.createObjectURL(blob); $('qr-img').hidden = false;
+    qrFile = new File([blob], 'satsang-qr.png', { type: 'image/png' });
+    $('qr-say').textContent = (fresh ? 'This is the new QR code. The old one has stopped. ' : '') + 'Anyone who scans it gets in without a passcode, until you make a new one.';
+  } catch (e) { console.error(e); $('qr-say').textContent = e.friendly || 'That didn’t work. Please try again.'; }
+  $('qr-share').disabled = !qrFile; $('qr-new').disabled = false;
+}
+$('qr').onclick = () => { $('book').close(); qrFile = null; $('qr-img').hidden = true; $('qrbox').showModal(); showQr(false); };
+$('qr-close').onclick = () => $('qrbox').close();
+$('qr-new').onclick = e => {
+  const b = e.target;
+  if (b.dataset.sure) { delete b.dataset.sure; b.textContent = 'Make a new one'; showQr(true); }
+  else { b.dataset.sure = 1; b.textContent = 'Tap again: the current one will stop'; }
+};
+$('qrbox').onclose = () => { delete $('qr-new').dataset.sure; $('qr-new').textContent = 'Make a new one'; };
+$('qr-share').onclick = async () => {
+  if (navigator.canShare?.({ files: [qrFile] })) { try { await navigator.share({ files: [qrFile] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  el('a', { href: $('qr-img').src, download: qrFile.name }).click();
+};
+// Someone scanned the QR code. Members and the publisher keep the access they already have.
+async function scanned(code) {
+  history.replaceState(null, '', location.pathname + location.search);
+  if (!group.ready || (state.group && !state.group.guest)) return false;
+  if (!book) $('count').textContent = 'Opening the songbook…';
+  try { await refresh(code); $('book').close(); }
+  catch (e) {
+    console.error(e);
+    if (!book) $('count').textContent = 'No songbook on this device yet.';
+    openBook(); say(e.code === 'wrong-code' ? 'This QR code has stopped working. Scan the newest one, or type the group passcode.' : e.friendly || 'That didn’t work. Please scan it again.');
+  }
+  return true;
+}
 $('leave').onclick = () => job(async () => { await leave(); return 'Signed out.'; });
 $('update').onclick = openBook;
 $('close').onclick = () => $('book').close();
 
 state = { ...state, ...await loadState() };
-const saved = await loadBook();
+const saved = await loadBook(), invite = group.inviteCode(location.hash);
 if (saved) useBook(saved);
-else { $('count').textContent = 'No songbook on this device yet.'; openBook(); }
+if (invite && await scanned(invite)) { /* refreshed already */ }
+else if (!saved) { $('count').textContent = 'No songbook on this device yet.'; openBook(); }
 // Quietly look for a new book or list. A changed passcode locks the group's songs; being offline doesn't.
-if (group.ready && state.group) refresh(state.group.pass).catch(async e => {
-  if (e.code === 'wrong-code') { await leave(); openBook(); say('The group passcode has changed. Ask your publisher for the new one.'); }
+if (!invite && group.ready && state.group) refresh(state.group.pass).catch(async e => {
+  if (e.code === 'wrong-code') { const guest = state.group.guest; await leave(); openBook(); say(guest ? 'The satsang QR code has changed. Scan the newest one, or type the group passcode.' : 'The group passcode has changed. Ask your publisher for the new one.'); }
 });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});

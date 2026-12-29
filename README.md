@@ -18,6 +18,10 @@ The book and lists are kept in a "Kirtan App" folder in that account's Drive. Do
 
 If you change the script later, use **Deploy > Manage deployments > Edit > New version** so the address stays the same.
 
+## Satsang QR code
+
+In **Settings**, the publisher can open **QR code for satsang**. Whoever scans it gets in without typing. It works until the publisher makes a new one or changes the passcode; then people who came in with it are locked out the next time they are online. It gives member access only.
+
 ## What the passcode does
 
 The script checks it before sending anything. Members are asked once per device, and the app then works offline. Changing it locks each device the next time it is online. It can't take back what someone has already copied.
@@ -26,7 +30,7 @@ The script checks it before sending anything. Members are asked once per device,
 
 - `docs/`: the site, served by GitHub Pages
   - `search.js` sound matching, `groups.js` categories and ragams, `lists.js` song lists, `group.js` talks to the script, `parse.js` splits the PDF into songs, `book.js` storage on the device
-  - `vendor/` PDF.js 4.10.38 (Apache 2.0)
+  - `vendor/` PDF.js 4.10.38 (Apache 2.0) and qrcode-generator 2.0.4 (MIT)
 - `google/Code.gs`: the publisher's script
 
 Run it with `python3 -m http.server -d docs`, then open http://localhost:8000. Without an address in `docs/config.js`, people choose the PDF themselves and song lists stay on their device.

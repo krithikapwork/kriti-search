@@ -30,6 +30,7 @@
 <button id="pubbook">Publish this device’s book</button>
 <label class="pick" id="pick"><span id="pick-text"></span><input id="file" type="file" accept="application/pdf,.pdf"></label>
 <form id="recode"><label for="newpass">New group passcode</label><input id="newpass" type="text" autocomplete="off" autocapitalize="off" minlength="8"><button>Change the passcode</button></form>
+<button id="qr">QR code for satsang</button>
 <button id="leave">Sign out on this device</button>
 <p id="say" role="status"></p><progress id="bar" max="1" hidden></progress>
 <button id="close">Close</button>
@@ -40,6 +41,14 @@
 <label for="l-date">Date</label><input id="l-date" type="date">
 <label for="l-note">Note for everyone (optional)</label><input id="l-note" maxlength="300">
 <button class="main">Save</button><button type="button" id="edit-close">Cancel</button></form>
+</dialog>
+<dialog id="qrbox" aria-labelledby="qr-title">
+<h2 id="qr-title">Satsang QR code</h2>
+<img id="qr-img" alt="QR code that opens the songbook" hidden>
+<p id="qr-say" role="status"></p>
+<button id="qr-share" class="main">Share or save</button>
+<button id="qr-new">Make a new one</button>
+<button id="qr-close">Close</button>
 </dialog>
 <script type="module" src="./app.js"></script>
 </body>

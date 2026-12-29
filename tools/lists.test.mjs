@@ -46,5 +46,16 @@ test('script', async t => {
     assert.equal(r.error, 'changed'); assert.equal(r.lists[0].id, 'a');
   });
   await t.test('changing the passcode shuts out the old one', () => { ask({ action: 'passcode', pass: P, passcode: 'newpasscode' }); assert.equal(ask({ action: 'get', pass: 'radhekrishna' }).error, 'wrong-code'); });
+  await t.test('the QR code works until a new one is made', () => {
+    assert.equal(ask({ action: 'qr', pass: 'newpasscode' }).error, 'not-allowed');
+    const a = ask({ action: 'qr', pass: P }).code;
+    assert.equal(ask({ action: 'qr', pass: P }).code, a);
+    const r = ask({ action: 'get', pass: a }); assert.equal(r.role, 'user'); assert.equal(r.guest, true);
+    assert.equal(ask({ action: 'lists', pass: a, base: 1, data: [] }).error, 'not-allowed');
+    const b = ask({ action: 'qr', pass: P, fresh: true }).code;
+    assert.equal(ask({ action: 'get', pass: a }).error, 'wrong-code');
+    assert.ok(ask({ action: 'get', pass: b }).ok); assert.equal(ask({ action: 'get', pass: 'newpasscode' }).guest, false);
+    ask({ action: 'passcode', pass: P, passcode: 'anotherone' }); assert.equal(ask({ action: 'get', pass: b }).error, 'wrong-code');
+  });
   await t.test('refuses to run with the starting password', () => assert.equal(JSON.parse(fakeGoogle('change-me').post({ action: 'get', pass: 'change-me' })).error, 'not-set-up'));
 });
