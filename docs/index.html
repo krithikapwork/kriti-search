@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kirtan search</title>
+<meta name="claude:search" content="A searchable kirtan songbook. Type any spelling of a title, a lyric line, a ragam or a page number and matching songs appear at once; tap one to read its lyrics. Filters for deity, ragam, language and composer. Kumkum red header, white reading page. Also a bhajan lyrics finder.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta+Malar:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1c0f13);--ink:light-dark(#2a1218,#f7e9ea);--soft:light-dark(#75525b,#c9a5ad);--line:light-dark(#ecdcdf,#3f242b);--band:light-dark(#9c1237,#6d0d27);--red:light-dark(#9c1237,#ff9db0);--hit:light-dark(#ffd84d,#8a6500);--pick:light-dark(#fdeef1,#34191f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+[hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Mukta Malar",system-ui,sans-serif;font-variant-numeric:lining-nums;display:flex;flex-direction:column}
+button,input,select{font:inherit;color:inherit}
+button,select{min-height:44px;cursor:pointer}
+:focus-visible{outline:3px solid var(--hit);outline-offset:2px}
+header{background:var(--band);color:#fff;padding:14px max(16px,3vw) 12px}
+h1{font-size:22px;line-height:1.1;margin:0 0 10px;font-weight:700}
+.box{position:relative}
+#q{width:100%;height:56px;border:0;border-radius:10px;padding:0 56px 0 18px;font-size:20px;background:var(--bg);color:var(--ink)}
+#q::placeholder{color:var(--soft)}
+#q::-webkit-search-cancel-button{display:none}
+#clear{position:absolute;right:4px;top:6px;width:44px;border:0;background:none;color:var(--ink);font-size:26px;line-height:1}
+.filters{display:flex;gap:8px;margin-top:10px;overflow-x:auto;padding:3px}
+.filters select{flex:1 0 118px;border:1px solid #ffffff80;border-radius:8px;background:transparent;color:#fff;padding:0 8px}
+.filters select.on{background:#ffd84d;color:#2a1218;border-color:#ffd84d}
+.filters option{color:#2a1218;background:#fff}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(300px,2fr) 3fr}
+#left{overflow-y:auto;border-right:1px solid var(--line)}
+#count{padding:10px 16px;margin:0;color:var(--soft);font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+#reset{border:0;background:none;color:var(--red);font-weight:700;padding:0 8px}
+#list{list-style:none;margin:0;padding:0}
+#list button{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:11px 16px}
+#list button:hover,#list [aria-current=true]{background:var(--pick)}
+#list b{display:block;font-size:17px;line-height:1.3;font-weight:700;overflow-wrap:anywhere}
+#list span{display:block;font-size:14px;color:var(--soft)}
+#list .ln{color:var(--ink);font-size:15px}
+mark{background:var(--hit);color:inherit;border-radius:2px}
+#read{overflow-y:auto;padding:0 clamp(16px,3vw,44px) 60px}
+.bar{display:flex;gap:6px;position:sticky;top:0;background:var(--bg);padding:8px 0;align-items:center;border-bottom:1px solid var(--line)}
+.bar button{border:1px solid var(--line);background:var(--bg);border-radius:8px;min-width:44px;padding:0 12px}
+.bar button:disabled{opacity:.35;cursor:default}
+.bar i{flex:1}
+#back{display:none}
+h2{font-size:clamp(24px,3vw,34px);line-height:1.15;margin:20px 0 8px;overflow-wrap:anywhere;text-wrap:balance}
+.facts{color:var(--soft);margin:0 0 4px}
+.facts button{border:0;background:none;padding:0;color:var(--red);text-decoration:underline;text-underline-offset:3px}
+.watch{display:inline-flex;align-items:center;min-height:44px;color:var(--red);font-weight:700}
+#lyrics{margin-top:16px;font-size:var(--size,20px);line-height:1.6;overflow-wrap:anywhere}
+#lyrics p{margin:0;padding-left:calc(var(--in,0)*.5em + 1em);text-indent:-1em}
+#lyrics .gap{height:.9em}
+#lyrics .part{font-weight:700;color:var(--red)}
+.empty{padding:12vh 0;color:var(--soft);max-width:34em}
+.empty h2{color:var(--ink)}
+.try{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.try button{border:1px solid var(--line);background:none;border-radius:8px;padding:0 14px;color:var(--ink)}
+@media(max-width:760px){main{display:block;position:relative}#left{height:100%;border:0}#read{display:none}
+.reading header,.reading #left{display:none}.reading #read{display:block;height:100%}#back{display:block}}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}.top h1{margin:0}
+#update{border:1px solid #ffffff80;border-radius:8px;background:none;color:#fff;padding:0 12px;font-size:14px}
+dialog{border:0;border-radius:12px;background:var(--bg);color:var(--ink);padding:22px;width:min(440px,calc(100vw - 32px))}
+dialog::backdrop{background:#1c0f13b0}dialog h2{margin:0 0 6px;font-size:26px}dialog p{margin:0 0 14px}
+dialog button,.pick{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;border-radius:8px;border:1px solid var(--line);background:none;margin-top:8px;cursor:pointer}
+dialog .main{background:var(--band);color:#fff;border-color:var(--band);font-weight:700}
+dialog button:disabled{opacity:.5}.pick:focus-within{outline:3px solid var(--hit)}.pick input{position:absolute;opacity:0;width:1px}
+#say:empty,progress[hidden]{display:none}#say{margin:14px 0 0}progress{width:100%;margin-top:10px;accent-color:var(--band)}
+</style>
+</head>
+<body>
+<header>
+<div class="top"><h1>Kirtan search</h1><button id="update">Get the book</button></div>
+<div class="box"><input id="q" type="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Title, lyrics or page number" aria-label="Search songs"><button id="clear" aria-label="Clear search" hidden>×</button></div>
+<div class="filters"><select id="deity" aria-label="Deity"></select><select id="ragam" aria-label="Ragam"></select><select id="language" aria-label="Language"></select><select id="composer" aria-label="Composer"></select></div>
+</header>
+<main>
+<section id="left" aria-label="Songs"><p id="count" aria-live="polite">Opening the songbook…</p><ul id="list"></ul></section>
+<article id="read" tabindex="-1"></article>
+</main>
+<dialog id="book" aria-labelledby="book-title">
+<h2 id="book-title">Songbook</h2>
+<p id="have"></p>
+<button id="drive" class="main">Get the latest from Google Drive</button>
+<label class="pick">Choose the PDF from this device<input id="file" type="file" accept="application/pdf,.pdf"></label>
+<p id="say" role="status"></p><progress id="bar" max="1" hidden></progress>
+<button id="close">Close</button>
+</dialog>
+<script type="module">
+import { prepare, search, mark } from './search.js';
+import { loadBook, saveBook, convert } from './book.js';
+import * as drive from './drive.js';
+const $ = id => document.getElementById(id), root = document.documentElement;
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+const FILTERS = { deity: 'Any deity', ragam: 'Any ragam', language: 'Any language', composer: 'Any composer' };
+let ix, byId, found = { hits: [], sounds: [] }, shown = 0, open = null;
+
+const marked = (text, sounds) => mark(text, sounds).map(p => p.on ? el('mark', { textContent: p.t }) : p.t);
+
+function more() {
+  const frag = document.createDocumentFragment();
+  for (const h of found.hits.slice(shown, shown + 60)) {
+    const b = el('button', {}, el('b', {}, ...marked(h.s.title, found.sounds)));
+    b.dataset.id = h.s.id;
+    if (h.s.id === open) b.setAttribute('aria-current', 'true');
+    if (h.line) b.append(el('span', { className: 'ln' }, ...marked(h.line, found.sounds)));
+    b.append(el('span', { textContent: [h.s.deity, h.s.ragam, 'p. ' + h.s.page].filter(Boolean).join(' · ') }));
+    frag.append(el('li', {}, b));
+  }
+  shown += 60; $('list').append(frag);
+}
+function update() {
+  if (!ix) return;
+  const q = $('q').value, on = Object.keys(FILTERS).filter(k => $(k).value);
+  found = q.trim() ? search(ix, q) : { hits: ix.sorted, sounds: [] };
+  if (on.length) found = { ...found, hits: found.hits.filter(h => on.every(k => h.s[k] === $(k).value)) };
+  for (const k in FILTERS) $(k).classList.toggle('on', !!$(k).value);
+  $('clear').hidden = !q;
+  const n = found.hits.length;
+  $('count').replaceChildren(el('span', { textContent: !n ? 'No songs match. Try fewer words, or just the part you remember.' : `${n.toLocaleString()} ${n === 1 ? 'song' : 'songs'}${found.fuzzy ? ', closest spellings' : ''}` }));
+  if (on.length) $('count').append(el('button', { id: 'reset', textContent: 'Clear filters', onclick() { for (const k in FILTERS) $(k).value = ''; update(); } }));
+  shown = 0; $('list').replaceChildren(); $('left').scrollTop = 0; more();
+  try { sessionStorage.setItem('kirtan-view', JSON.stringify({ q, ...Object.fromEntries(on.map(k => [k, $(k).value])) })); } catch {}
+}
+const go = id => { location.hash = id ? 'song-' + id : 'songs'; };
+const setQuery = q => { $('q').value = q; update(); };
+
+function show() {
+  if (!ix) return;
+  const s = byId.get(location.hash.replace('#song-', '')), read = $('read');
+  open = s ? s.id : null;
+  document.body.classList.toggle('reading', !!s);
+  for (const b of $('list').querySelectorAll('button')) b.dataset.id === open ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current');
+  read.scrollTop = 0;
+  if (!s) {
+    const tries = ['krsna', 'enna solli alaithal', 'radha ramana', 'vishnu sahasranamam', 'கண்ணன்', 'page 611'];
+    read.replaceChildren(el('div', { className: 'empty' }, el('h2', { textContent: 'Spell it the way you hear it' }),
+      'Search by title, any line of the lyrics, ragam or page number. Exact spelling doesn’t matter.',
+      el('div', { className: 'try' }, ...tries.map(t => el('button', { textContent: t, onclick: () => setQuery(t) })))));
+    return;
+  }
+  const at = found.hits.findIndex(h => h.s.id === s.id);
+  const step = (label, d) => el('button', { textContent: label, disabled: at < 0 || !found.hits[at + d], onclick: () => go(found.hits[at + d].s.id) });
+  const size = d => () => { const v = Math.min(36, Math.max(14, (+store.get('kirtan-size') || 20) + d)); store.set('kirtan-size', v); root.style.setProperty('--size', v + 'px'); };
+  const facts = el('p', { className: 'facts' });
+  for (const k of ['deity', 'ragam', 'composer']) if (s[k]) facts.append(el('button', { textContent: s[k], title: 'Show all with this ' + k, onclick() { $('q').value = ''; for (const f in FILTERS) $(f).value = ''; $(k).value = s[k]; update(); go(''); } }), ' · ');
+  facts.append(`${s.language} · page ${s.page} · song ${s.id}`);
+  const lyrics = el('div', { id: 'lyrics' });
+  let first = null;
+  // Only words of real length are marked in the lyrics, so short ones don't speckle the page.
+  const sounds = found.sounds.filter(x => x.length > 2);
+  for (const l of s.lyrics.split('\n')) {
+    if (!l.trim()) { lyrics.append(el('div', { className: 'gap' })); continue; }
+    const p = el('p', {}, ...marked(l.trim(), sounds));
+    p.style.setProperty('--in', l.length - l.trimStart().length);
+    if (/^\s*(pallavi|anupallavi|charaNam|nAmAvaLi|shlOkam|\(.*kAlam\))\s*$/i.test(l)) p.className = 'part';
+    lyrics.append(p);
+    if (!first && at >= 0 && found.hits[at].line === l.trim()) first = p;
+  }
+  read.replaceChildren(
+    el('div', { className: 'bar' }, el('button', { id: 'back', textContent: 'Back', onclick: () => go('') }), step('Previous', -1), step('Next', 1), el('i'),
+      el('button', { textContent: 'A−', ariaLabel: 'Smaller text', onclick: size(-2) }), el('button', { textContent: 'A+', ariaLabel: 'Larger text', onclick: size(2) })),
+    el('h2', { textContent: s.title }), facts);
+  if (/^https:\/\/(www\.youtube\.com|youtu\.be)\//.test(s.video)) read.append(el('a', { className: 'watch', href: s.video, target: '_blank', rel: 'noopener', textContent: 'Listen on YouTube' }));
+  read.append(lyrics);
+  if (first) first.scrollIntoView({ block: 'center' });
+}
+
+const size = +store.get('kirtan-size'); if (size) root.style.setProperty('--size', size + 'px');
+$('q').addEventListener('input', update);
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter' && found.hits[0]) { go(found.hits[0].s.id); e.target.blur(); } });
+$('clear').onclick = () => { setQuery(''); $('q').focus(); };
+$('list').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.id); };
+$('left').addEventListener('scroll', e => { const t = e.target; if (shown < found.hits.length && t.scrollTop + t.clientHeight > t.scrollHeight - 600) more(); });
+addEventListener('hashchange', show);
+
+for (const k in FILTERS) $(k).onchange = update;
+
+let book = null, busy = false;
+function useBook(b) {
+  const songs = b.songs, keep = Object.fromEntries(Object.keys(FILTERS).map(k => [k, $(k).value]));
+  let v = {}; try { v = JSON.parse(sessionStorage.getItem('kirtan-view')) || {}; } catch {}
+  ix = prepare(songs); byId = new Map(songs.map(s => [s.id, s]));
+  ix.sorted = [...songs].sort((a, b) => a.title.toLowerCase() < b.title.toLowerCase() ? -1 : 1).map(s => ({ s, line: '' }));
+  for (const k in FILTERS) {
+    const n = {}; for (const s of songs) if (s[k]) n[s[k]] = (n[s[k]] || 0) + 1;
+    const names = Object.keys(n).sort(k === 'ragam' ? undefined : (a, b) => n[b] - n[a]);
+    $(k).replaceChildren(el('option', { value: '', textContent: FILTERS[k] }), ...names.map(v => el('option', { value: v, textContent: `${v} (${n[v]})` })));
+    $(k).value = keep[k] || v[k] || ''; if ($(k).selectedIndex < 0) $(k).value = '';
+  }
+  if (!book) $('q').value ||= v.q || '';
+  book = b; $('update').textContent = b.edition ? 'Book: ' + b.edition : 'Update book';
+  update(); show();
+}
+const say = (text, part) => { $('say').textContent = text; $('bar').hidden = part === undefined; if (part !== undefined) $('bar').value = part; };
+function openBook() {
+  $('have').textContent = book ? `This device has the ${book.edition} book, ${book.songs.length.toLocaleString()} songs. It works without signing in.` : 'Get the English songbook once. After that it stays on this device and opens without signing in.';
+  $('drive').hidden = !drive.ready;
+  if (!busy) say('');
+  if (!$('book').open) $('book').showModal();
+}
+async function bring(get) {
+  if (busy) return;
+  busy = true; $('drive').disabled = $('file').disabled = true;
+  try {
+    const got = await get();
+    if (!got) { say('You already have the newest book.'); return; }
+    say('Reading the songs…', 0);
+    const b = await convert(got.data, got.name, p => say('Reading the songs…', p));
+    useBook(b);
+    const kept = await saveBook(b);
+    say(`Ready: ${b.songs.length.toLocaleString()} songs from ${b.edition || b.name}.` + (kept ? '' : ' This browser wouldn’t save it, so you’ll need to get it again next time.'));
+  } catch (e) { console.error(e); say(e.friendly || 'That didn’t work. Your saved book is unchanged. Please try again.'); }
+  finally { busy = false; $('drive').disabled = $('file').disabled = false; }
+}
+$('update').onclick = openBook;
+$('close').onclick = () => $('book').close();
+$('drive').onclick = () => bring(() => drive.newest(book?.name, p => say('Downloading from Drive…', p), say));
+$('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) bring(async () => ({ data: await f.arrayBuffer(), name: f.name })); };
+
+const saved = await loadBook();
+if (saved) useBook(saved);
+else { $('count').textContent = 'No songbook on this device yet.'; openBook(); }
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+</script>
+</body>
+</html>
