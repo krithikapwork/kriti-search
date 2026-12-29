@@ -2,7 +2,7 @@
 // Takes an open PDF.js document.
 export async function parseBook(doc, onProgress = () => {}) {
 const songs = [];
-let cur = null, mode = 'body', side = {}, edition = '';
+let cur = null, mode = 'body', side = {}, tail = false, edition = '';
 const add = (k, v) => { cur[k] = ((cur[k] || '') + ' ' + v).trim(); };
 const LABEL = { Composer: 'composer', Deity: 'deity', IndexedLinks: 'index', Language: 'language', Ragam: 'ragam', Tags: 'tags' };
 
@@ -34,13 +34,16 @@ for (let p = 1; p <= doc.numPages; p++) {
     text = text.trimEnd();
     if (r.h >= 14 && /^\s*Title:/.test(text)) {
       cur = { title: text.replace(/^\s*Title:\s*/, ''), page: p, body: [] };
-      songs.push(cur); mode = 'title'; side = {}; last = r.y; continue;
+      songs.push(cur); mode = 'title'; side = {}; tail = false; last = r.y; continue;
     }
     if (!cur) continue;
     if (mode === 'title' && !/^(Composer|Deity|IndexedLinks|Language|Tags|Ragam):/.test(text)) { cur.title += ' ' + text.trim(); last = r.y; continue; }
-    if (mode !== 'body') {
-      mode = 'meta';
-      for (const [name, on] of [['l', i => i.x < 285], ['r', i => i.x >= 285]]) {
+    // A long tag list can run below the Language row, still in the smaller table type.
+    const spill = tail && r.h < 12.5 && r.items.every(i => i.x >= 292);
+    if (tail && !spill) tail = false;
+    if (mode !== 'body' || spill) {
+      if (!spill) mode = 'meta';
+      for (const [name, on] of [['l', i => i.x < 292], ['r', i => i.x >= 292]]) {
         let s = r.items.filter(on).map(i => i.s).join(' ').replace(/\s+/g, ' ').replace(/ ,/g, ',').trim();
         if (!s) continue;
         const m = s.match(/^(Composer|Deity|IndexedLinks|Language|Ragam|Tags):\s*/);
@@ -48,7 +51,7 @@ for (let p = 1; p <= doc.numPages; p++) {
         if (s && side[name]) add(side[name], s);
       }
       for (const a of links) if (a.rect[1] - 4 < r.y && a.rect[3] > r.y) cur.video ||= a.url;
-      if (/^Language:/.test(text)) mode = 'body';
+      if (/^Language:/.test(text)) { mode = 'body'; tail = true; }
       last = r.y; continue;
     }
     if (last !== null && last - r.y > 22 && cur.body.length) cur.body.push('');
@@ -69,7 +72,7 @@ return { edition, songs: songs.map(s => {
     id: m?.[2], title: m ? m[1] : s.title, page: s.page, composer: s.composer || '', deity: s.deity || '',
     ragam: s.ragam || '', language: s.language || '', video: s.video || '',
     tags: (s.tags || '').split(',').map(t => t.trim()).filter(t => t && !/^\d+$/.test(t)),
-    index: (s.index || '').split(/,|(?<=Slokam) (?=Slokam)/).map(t => t.trim()).filter(Boolean), lyrics,
+    index: (s.index || '').split(',').map(t => t.trim()).filter(Boolean), lyrics,
   };
 }) };
 }

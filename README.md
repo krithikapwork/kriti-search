@@ -20,6 +20,7 @@ Google shows an "unverified app" notice while the project is in Testing. The app
 ## Code
 
 - `docs/search.js`: sound matching and ranking
+- `docs/groups.js`: categories, ragams and other lists, and searches such as "utsavam kirtanai" or "canto 10"
 - `docs/parse.js`: splits the PDF into songs
 - `docs/drive.js`: sign-in and download
 - `docs/book.js`: saves the book on the device

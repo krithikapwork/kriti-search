@@ -35,7 +35,7 @@ export function sound(word) {
 export const words = s => romanise(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[A-Za-z0-9]+/g) || [];
 const line = s => words(s).map(sound);
 
-function near(a, b, max) {
+export function near(a, b, max) {
   if (Math.abs(a.length - b.length) > max) return false;
   let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {

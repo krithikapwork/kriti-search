@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { makeGroups, findGroups } from '../docs/groups.js';
 import { prepare, search } from '../docs/search.js';
 const file = new URL('../private/songs.json', import.meta.url);
 if (!fs.existsSync(file)) { console.error('Run "npm run build -- <book.pdf>" first.'); process.exit(1); }
@@ -15,3 +16,7 @@ test('every song finds itself by lower-case title', () => {
   const miss = ix.rows.filter(({ s }) => !search(ix, s.title.toLowerCase()).hits.slice(0, 5).some(h => h.s.id === s.id)).map(r => r.s.title);
   assert.deepEqual(miss, []);
 });
+const groups = makeGroups(ix.rows.map(r => r.s));
+const opens = { 'utsavam kirtanai': 'Utsavam (all)', 'uthsavam': 'Utsavam (all)', 'canto 10 songs': 'Canto 10', '10th canto': 'Canto 10', 'kalayamam songs': 'Kalyanam (all)', 'andal kalyanam': 'Andal Kalyanam', 'nithya utsavam': 'Nithyothsava', 'pancha stuti': 'Pancha Stuthi', 'desh ragam': 'Desh', 'hindi songs': 'Hindi', 'jayadevar songs': 'Sri Jayadevar', 'krishna songs': 'Krishna', 'songs by ranganna': 'Sri Ranganna' };
+for (const [q, name] of Object.entries(opens)) test('group: ' + q, () => assert.equal(findGroups(groups, q).open?.name, name));
+for (const q of ['govinda', 'krsna', 'enna solli alaithal', 'radha ramana', 'ennai marandum sendriduvan']) test('not a group: ' + q, () => assert.equal(findGroups(groups, q).open, null));
