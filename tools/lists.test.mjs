@@ -36,8 +36,9 @@ test('script', async t => {
     assert.ok(ask({ action: 'passcode', pass: P, passcode: 'Radhe Krishna' }).ok);
     assert.equal(ask({ action: 'book', pass: P, data: { songs: ['கண்ணன்'] } }).version, 1);
     const r = ask({ action: 'get', pass: ' radhekrishna ' });
-    assert.equal(r.role, 'user'); assert.deepEqual(r.book, { songs: ['கண்ணன்'] });
-    assert.equal(ask({ action: 'get', pass: 'radhe krishna', book: 1 }).book, undefined);
+    assert.equal(r.role, 'user'); assert.deepEqual(r.book, { songs: [] }); assert.equal(r.sees, 'lists');
+    assert.deepEqual(ask({ action: 'get', pass: P }).book, { songs: ['கண்ணன்'] });
+    assert.equal(ask({ action: 'get', pass: 'radhe krishna', book: r.bookVersion }).book, undefined);
   });
   await t.test('members can’t change anything', () => { for (const action of ['book', 'lists', 'passcode']) assert.equal(ask({ action, pass: 'radhekrishna', base: 0, data: [], passcode: 'longenough' }).error, 'not-allowed'); });
   await t.test('a stale save is refused with the latest lists', () => {
@@ -56,6 +57,21 @@ test('script', async t => {
     assert.equal(ask({ action: 'get', pass: a }).error, 'wrong-code');
     assert.ok(ask({ action: 'get', pass: b }).ok); assert.equal(ask({ action: 'get', pass: 'newpasscode' }).guest, false);
     ask({ action: 'passcode', pass: P, passcode: 'anotherone' }); assert.equal(ask({ action: 'get', pass: b }).error, 'wrong-code');
+  });
+  await t.test('members get only the listed songs', () => {
+    const g = fakeGoogle(), ask = b => JSON.parse(g.post(b)), ids = r => r.book?.songs.map(s => s.id), M = 'membercode';
+    ask({ action: 'passcode', pass: P, passcode: M });
+    ask({ action: 'book', pass: P, data: { edition: 'x', songs: [{ id: '1', lyrics: 'secret one' }, { id: '2', lyrics: 'two' }, { id: '3', lyrics: 'three' }] } });
+    assert.ok(!g.post({ action: 'get', pass: M }).includes('secret'));
+    ask({ action: 'lists', pass: P, base: 0, data: [l('a', { songs: [{ id: '2' }] })] });
+    const r = ask({ action: 'get', pass: M }); assert.deepEqual(ids(r), ['2']);
+    const have = { book: r.bookVersion, lists: r.listsVersion };
+    assert.equal(ask({ action: 'get', pass: M, ...have }).book, undefined);
+    ask({ action: 'lists', pass: P, base: 1, data: [l('a', { songs: [{ id: '3' }] }), l('b', { songs: [{ id: '2' }, { id: '9' }] })] });
+    assert.deepEqual(ids(ask({ action: 'get', pass: M, ...have })), ['2', '3']);
+    assert.equal(ask({ action: 'sees', pass: M, sees: 'all' }).error, 'not-allowed');
+    ask({ action: 'sees', pass: P, sees: 'all' }); assert.equal(ids(ask({ action: 'get', pass: M, ...have })).length, 3);
+    ask({ action: 'sees', pass: P, sees: 'lists' }); assert.equal(ids(ask({ action: 'get', pass: M, book: 1 })).length, 2);
   });
   await t.test('refuses to run with the starting password', () => assert.equal(JSON.parse(fakeGoogle('change-me').post({ action: 'get', pass: 'change-me' })).error, 'not-set-up'));
 });

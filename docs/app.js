@@ -86,6 +86,7 @@ function showLists() {
   $('count').replaceChildren(el('span', { textContent: state.lists.length ? count(state.lists.length, 'song list') : 'No song lists yet.' }), ...publishBar());
   const row = l => { const b = el('button', {}, el('b', { textContent: l.name }), el('span', { textContent: [l.date && L.day(l.date), count(l.songs.length, 'song'), status(l)].filter(Boolean).join(' · ') })); b.dataset.list = l.id; return el('li', {}, b); };
   $('list').append(el('li', {}, el('button', { className: 'new', textContent: '+ New song list', onclick: () => editList() })), ...coming.map(row));
+  if (publisher() && state.group.sees === 'lists') $('list').prepend(el('li', { className: 'hint', textContent: 'Members can see only the songs in your published lists.' }));
   if (past.length) $('list').append(el('li', { className: 'head', textContent: 'Past lists' }), ...past.map(row));
 }
 function showList(l) {
@@ -170,7 +171,7 @@ function results(q) {
   const all = asGroup ? [...inside, asGroup] : inside;
   if (all.length) found = { ...found, hits: found.hits.filter(h => all.every(g => g.songs.has(h.s.id))) };
   const n = found.hits.length;
-  $('count').replaceChildren(el('span', { textContent: !n ? 'No songs match. Try fewer words, or just the part you remember.' : (asGroup ? label(asGroup) + ', ' : '') + count(n, 'song') + (found.fuzzy ? ', closest spellings' : '') }));
+  $('count').replaceChildren(el('span', { textContent: !ix.sorted.length ? 'No songs have been shared yet. Check again soon.' : !n ? 'No songs match. Try fewer words, or just the part you remember.' : (asGroup ? label(asGroup) + ', ' : '') + count(n, 'song') + (found.fuzzy ? ', closest spellings' : '') }));
   if (opened) $('count').append(el('button', { id: 'reset', textContent: asGroup ? 'Search lyrics instead' : 'Show the group', onclick() { titlesOnly = asGroup ? q : ''; update(); } }));
   $('also').hidden = !also.length;
   $('also').replaceChildren(...also.map(g => el('button', { textContent: `${g.facet === 'category' ? g.name : label(g)} (${g.songs.size})`, onclick: () => pick(g) })));
@@ -255,10 +256,11 @@ const say = (text, part) => { $('say').textContent = text; $('bar').hidden = par
 function openBook() {
   const g = state.group;
   const have = book ? `This device has the ${book.edition} book, ${book.songs.length.toLocaleString()} songs. It works offline.` : '';
-  $('have').textContent = g ? `${have || 'No songbook has been published yet.'}${publisher() ? ' You’re signed in as the publisher.' : g.guest ? ' You came in with a satsang QR code. To stay in after it changes, type the group passcode.' : ''}${publisher() && !g.hasPasscode ? ' Set a group passcode below so others can join.' : ''}`
+  $('have').textContent = g ? `${have || 'No songbook has been published yet.'}${publisher() ? ' You’re signed in as the publisher.' : g.guest ? ' You came in with a satsang QR code. To stay in after it changes, type the group passcode.' : ''}${publisher() && !g.hasPasscode ? ' Set a group passcode below so others can join.' : ''}${publisher() && !g.sees ? ' Your Google script is an older version, so members see the whole book. Copy the newer script into your Google project and deploy a new version.' : ''}`
     : group.ready ? (have || 'Type the passcode from your group. You only need to do this once on this device.') : (have || 'Choose the English songbook PDF once. After that it stays on this device.');
   $('join').hidden = !group.ready || (!!g && !g.guest);
-  $('qr').hidden = !publisher();
+  $('qr').hidden = $('sees-box').hidden = !publisher();
+  $('sees').value = g?.sees || 'all';
   $('check').hidden = !g;
   $('pubbook').hidden = !(publisher() && book && book.from !== 'group');
   $('pubbook').textContent = `Publish the ${book?.edition || 'new'} book to everyone`;
@@ -284,7 +286,7 @@ async function shareBook() {
   const r = await group.ask('book', state.group.pass, { data: { edition: book.edition, name: book.name, songs: book.songs } });
   book.from = 'group'; state.group.bookVersion = r.version;
   await saveBook(book); await keep();
-  return `Published: ${book.songs.length.toLocaleString()} songs from ${book.edition}. Everyone gets it the next time they open the app.`;
+  return `Published: ${book.songs.length.toLocaleString()} songs from ${book.edition}. ${state.group.sees === 'lists' ? 'Members see the songs you add to your lists.' : 'Everyone gets it the next time they open the app.'}`;
 }
 $('file').onchange = e => {
   const f = e.target.files[0]; e.target.value = '';
@@ -301,7 +303,7 @@ $('file').onchange = e => {
 async function refresh(pass) {
   const g = state.group;
   const r = await group.ask('get', pass, { book: book?.from === 'group' ? g?.bookVersion : 0, lists: g?.listsVersion });
-  state.group = { pass, role: r.role, guest: !!r.guest, hasPasscode: r.hasPasscode, bookVersion: r.bookVersion, listsVersion: r.listsVersion };
+  state.group = { pass, role: r.role, guest: !!r.guest, sees: r.sees, hasPasscode: r.hasPasscode, bookVersion: r.bookVersion, listsVersion: r.listsVersion };
   if (r.lists) state.lists = L.receive(state.lists, state.removed, r.lists);
   // The publisher may be trying out a book that isn't published yet; don't replace it.
   const take = r.book && !(r.role === 'publisher' && book && book.from !== 'group');
@@ -322,6 +324,7 @@ async function leave() {
 }
 $('join').onsubmit = e => { e.preventDefault(); const pass = $('pass').value; if (pass.trim()) job(async () => { say('Opening…'); await refresh(pass); $('pass').value = ''; if (state.group.role === 'user' && book) { $('book').close(); } return ''; }); };
 $('check').onclick = () => job(async () => { say('Checking…'); return await refresh(state.group.pass) ? 'Updated.' : 'You have the latest book and song lists.'; });
+$('sees').onchange = e => { const sees = e.target.value; job(async () => { await group.ask('sees', state.group.pass, { sees }); state.group.sees = sees; await keep(); return sees === 'all' ? 'Members can now see the whole book.' : 'Members now see only the songs in your published lists.'; }); };
 $('pubbook').onclick = () => job(shareBook);
 $('recode').onsubmit = e => { e.preventDefault(); job(async () => { await group.ask('passcode', state.group.pass, { passcode: $('newpass').value }); state.group.hasPasscode = true; await keep(); return `The group passcode is now: ${$('newpass').value.trim()}. Everyone will need to type it the next time they’re online. The old QR code has stopped too.`; }); };
 // ---- Satsang QR code ----
@@ -373,8 +376,20 @@ const saved = await loadBook(), invite = group.inviteCode(location.hash);
 if (saved) useBook(saved);
 if (invite && await scanned(invite)) { /* refreshed already */ }
 else if (!saved) { $('count').textContent = 'No songbook on this device yet.'; openBook(); }
-// Quietly look for a new book or list. A changed passcode locks the group's songs; being offline doesn't.
-if (!invite && group.ready && state.group) refresh(state.group.pass).catch(async e => {
-  if (e.code === 'wrong-code') { const guest = state.group.guest; await leave(); openBook(); say(guest ? 'The satsang QR code has changed. Scan the newest one, or type the group passcode.' : 'The group passcode has changed. Ask your publisher for the new one.'); }
-});
+// Quietly look for new songs and lists, on opening and on coming back to the app.
+// A changed passcode locks the group's songs; being offline doesn't.
+let looked = 0;
+async function look() {
+  if (!group.ready || !state.group || busy || $('edit').open || $('qrbox').open || Date.now() - looked < 60000) return;
+  looked = Date.now();
+  const guest = state.group.guest;
+  try { await refresh(state.group.pass); }
+  catch (e) {
+    if (e.code !== 'wrong-code') return;
+    await leave(); openBook();
+    say(guest ? 'The satsang QR code has changed. Scan the newest one, or type the group passcode.' : 'The group passcode has changed. Ask your publisher for the new one.');
+  }
+}
+if (!invite) look();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});

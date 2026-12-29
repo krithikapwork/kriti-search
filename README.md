@@ -18,6 +18,10 @@ The book and lists are kept in a "Kirtan App" folder in that account's Drive. Do
 
 If you change the script later, use **Deploy > Manage deployments > Edit > New version** so the address stays the same.
 
+## What members can see
+
+Only the songs in the published song lists. The script leaves the rest out, so other lyrics never reach members' phones. Adding or removing a song and publishing changes what they see the next time they open the app online. The publisher can open up the whole book in **Settings > Members can see**.
+
 ## Satsang QR code
 
 In **Settings**, the publisher can open **QR code for satsang**. Whoever scans it gets in without typing. It works until the publisher makes a new one or changes the passcode; then people who came in with it are locked out the next time they are online. It gives member access only.

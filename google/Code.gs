@@ -31,6 +31,10 @@ function doPost(e) {
         props.deleteProperty('qr'); // a new passcode shuts out everyone, so the QR code stops too
         return reply({ ok: true });
       }
+      if (ask.action === 'sees') {
+        props.setProperty('sees', ask.sees === 'all' ? 'all' : 'lists');
+        return reply({ ok: true });
+      }
       if (ask.action === 'qr') {
         // One QR code works at a time. A fresh one stops the last one.
         const code = !ask.fresh && qr || Utilities.getUuid().replace(/-/g, '').slice(0, 20);
@@ -55,9 +59,19 @@ function doPost(e) {
 
 function get(ask, role, props, guest) {
   const v = { book: Number(props.getProperty('bookVersion') || 0), lists: Number(props.getProperty('listsVersion') || 0) };
+  // Members get only the songs in the published lists, unless the publisher has opened up the whole book.
+  const all = props.getProperty('sees') === 'all', some = role !== 'publisher' && !all;
+  if (some && v.book) v.book = v.book + '/' + v.lists;
   const raw = {};
-  for (const k of ['book', 'lists']) if (v[k] && v[k] !== ask[k]) raw[k] = read(k, props);
-  return reply({ ok: true, role: role, guest: guest, hasPasscode: !!props.getProperty('passcode'), bookVersion: v.book, listsVersion: v.lists }, raw);
+  for (const k of ['book', 'lists']) if (v[k] && v[k] !== ask[k]) raw[k] = some && k === 'book' ? listedSongs(props) : read(k, props);
+  return reply({ ok: true, role: role, guest: guest, sees: all ? 'all' : 'lists', hasPasscode: !!props.getProperty('passcode'), bookVersion: v.book, listsVersion: v.lists }, raw);
+}
+
+function listedSongs(props) {
+  const ids = {}, book = JSON.parse(read('book', props));
+  JSON.parse(read('lists', props) || '[]').forEach(l => l.songs.forEach(s => { ids[s.id] = true; }));
+  book.songs = book.songs.filter(s => ids[s.id]);
+  return JSON.stringify(book);
 }
 
 // Capitals and spaces don't matter, because phones like to add them.
