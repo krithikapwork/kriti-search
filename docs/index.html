@@ -6,258 +6,37 @@
 <title>Kirtan search</title>
 <meta name="claude:search" content="A searchable kirtan songbook. Type any spelling of a title, a lyric line or a page number, or browse by category, ragam, deity, composer, language and album, and combine them. Tap a song to read its lyrics. Kumkum red header, white reading page. Also a bhajan lyrics finder.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta+Malar:wght@400;500;700&display=swap">
-<style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#1c0f13);--ink:light-dark(#2a1218,#f7e9ea);--soft:light-dark(#75525b,#c9a5ad);--line:light-dark(#ecdcdf,#3f242b);--band:light-dark(#9c1237,#6d0d27);--red:light-dark(#9c1237,#ff9db0);--hit:light-dark(#ffd84d,#8a6500);--pick:light-dark(#fdeef1,#34191f)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-[hidden]{display:none!important}
-*{box-sizing:border-box;min-width:0}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Mukta Malar",system-ui,sans-serif;font-variant-numeric:lining-nums;display:flex;flex-direction:column}
-button,input,select{font:inherit;color:inherit}
-button,select{min-height:44px;cursor:pointer}
-:focus-visible{outline:3px solid var(--hit);outline-offset:2px}
-header{background:var(--band);color:#fff;padding:14px max(16px,3vw) 12px}
-h1{font-size:22px;line-height:1.1;margin:0 0 10px;font-weight:700}
-.box{position:relative}
-#q{width:100%;height:56px;border:0;border-radius:10px;padding:0 56px 0 18px;font-size:20px;background:var(--bg);color:var(--ink)}
-#q::placeholder{color:var(--soft)}
-#q::-webkit-search-cancel-button{display:none}
-#clear{position:absolute;right:4px;top:6px;width:44px;border:0;background:none;color:var(--ink);font-size:26px;line-height:1}
-#tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:10px}
-#tabs button{border:1px solid #ffffff80;border-radius:8px;background:none;color:#fff;padding:0 6px}
-#tabs [aria-pressed=true]{background:#ffd84d;color:#2a1218;border-color:#ffd84d;font-weight:700}
-main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(300px,2fr) 3fr}
-#left{overflow-y:auto;border-right:1px solid var(--line)}
-#count{padding:10px 16px;margin:0;color:var(--soft);font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
-#reset{border:0;background:none;color:var(--red);font-weight:700;padding:0 8px}
-#list{list-style:none;margin:0;padding:0}
-#list button{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:11px 16px}
-#list button:hover,#list [aria-current=true]{background:var(--pick)}
-#list b{display:block;font-size:17px;line-height:1.3;font-weight:700;overflow-wrap:anywhere}
-#list span{display:block;font-size:14px;color:var(--soft)}
-#list .ln{color:var(--ink);font-size:15px}
-mark{background:var(--hit);color:inherit;border-radius:2px}
-#read{overflow-y:auto;padding:0 clamp(16px,3vw,44px) 60px}
-.bar{display:flex;gap:6px;position:sticky;top:0;background:var(--bg);padding:8px 0;align-items:center;border-bottom:1px solid var(--line)}
-.bar button{border:1px solid var(--line);background:var(--bg);border-radius:8px;min-width:44px;padding:0 12px}
-.bar button:disabled{opacity:.35;cursor:default}
-.bar i{flex:1}
-#back{display:none}
-h2{font-size:clamp(24px,3vw,34px);line-height:1.15;margin:20px 0 8px;overflow-wrap:anywhere;text-wrap:balance}
-.facts{color:var(--soft);margin:0 0 4px}
-.facts button{border:0;background:none;padding:0;color:var(--red);text-decoration:underline;text-underline-offset:3px}
-.watch{display:inline-flex;align-items:center;min-height:44px;color:var(--red);font-weight:700}
-#lyrics{margin-top:16px;font-size:var(--size,20px);line-height:1.6;overflow-wrap:anywhere}
-#lyrics p{margin:0;padding-left:calc(var(--in,0)*.5em + 1em);text-indent:-1em}
-#lyrics .gap{height:.9em}
-#lyrics .part{font-weight:700;color:var(--red)}
-.empty{padding:12vh 0;color:var(--soft);max-width:34em}
-.empty h2{color:var(--ink)}
-.try{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-.try button{border:1px solid var(--line);background:none;border-radius:8px;padding:0 14px;color:var(--ink)}
-@media(max-width:760px){#tabs{grid-template-columns:repeat(3,1fr);gap:6px}main{display:block;position:relative}#left{height:100%;border:0}#read{display:none}
-.reading header,.reading #left{display:none}.reading #read{display:block;height:100%}#back{display:block}}
-#picks{display:flex;flex-wrap:wrap;gap:6px;padding:12px 16px 0}#picks button{background:#ffd84d;color:#2a1218;border-color:#ffd84d;font-weight:700}
-#list .val{display:flex;justify-content:space-between;gap:12px;align-items:baseline}#list .val span{flex:none}
-#also{display:flex;gap:6px;padding:3px 16px 12px;overflow-x:auto}#also button{flex:none}#also button,.cats button,#picks button{border:1px solid var(--line);background:none;border-radius:8px;padding:0 10px;font-size:14px;text-align:left}
-.cats{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
-.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}.top h1{margin:0}
-#update{border:1px solid #ffffff80;border-radius:8px;background:none;color:#fff;padding:0 12px;font-size:14px}
-dialog{border:0;border-radius:12px;background:var(--bg);color:var(--ink);padding:22px;width:min(440px,calc(100vw - 32px))}
-dialog::backdrop{background:#1c0f13b0}dialog h2{margin:0 0 6px;font-size:26px}dialog p{margin:0 0 14px}
-dialog button,.pick{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;border-radius:8px;border:1px solid var(--line);background:none;margin-top:8px;cursor:pointer}
-dialog .main{background:var(--band);color:#fff;border-color:var(--band);font-weight:700}
-dialog button:disabled{opacity:.5}.pick:focus-within{outline:3px solid var(--hit)}.pick input{position:absolute;opacity:0;width:1px}
-#say:empty,progress[hidden]{display:none}#say{margin:14px 0 0}progress{width:100%;margin-top:10px;accent-color:var(--band)}
-</style>
+<link rel="stylesheet" href="./style.css">
 </head>
 <body>
 <header>
-<div class="top"><h1>Kirtan search</h1><button id="update">Get the book</button></div>
+<div class="top"><h1>Kirtan search</h1><button id="lists">Song lists</button><button id="update">Settings</button></div>
 <div class="box"><input id="q" type="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Title, lyrics or page number" aria-label="Search songs"><button id="clear" aria-label="Clear search" hidden>×</button></div>
 <nav id="tabs" aria-label="Browse by"></nav>
 </header>
 <main>
-<section id="left" aria-label="Songs"><div id="picks" hidden></div><p id="count" aria-live="polite">Opening the songbook…</p><div id="also" hidden></div><ul id="list"></ul></section>
+<section id="left" aria-label="Songs"><button id="next" hidden></button><div id="adding" hidden></div><div id="picks" hidden></div><p id="count" aria-live="polite">Opening the songbook…</p><div id="also" hidden></div><ul id="list"></ul></section>
 <article id="read" tabindex="-1"></article>
 </main>
 <dialog id="book" aria-labelledby="book-title">
-<h2 id="book-title">Songbook</h2>
+<h2 id="book-title">Settings</h2>
 <p id="have"></p>
-<button id="drive" class="main">Get the latest from Google Drive</button>
-<label class="pick">Choose the PDF from this device<input id="file" type="file" accept="application/pdf,.pdf"></label>
+<form id="join"><label for="pass">Group passcode</label><input id="pass" type="password" autocomplete="current-password" autocapitalize="off"><button class="main">Open the songbook</button></form>
+<button id="check" class="main">Check for updates</button>
+<button id="pubbook">Publish this device’s book</button>
+<label class="pick" id="pick"><span id="pick-text"></span><input id="file" type="file" accept="application/pdf,.pdf"></label>
+<form id="recode"><label for="newpass">New group passcode</label><input id="newpass" type="text" autocomplete="off" autocapitalize="off" minlength="8"><button>Change the passcode</button></form>
+<button id="leave">Sign out on this device</button>
 <p id="say" role="status"></p><progress id="bar" max="1" hidden></progress>
 <button id="close">Close</button>
 </dialog>
-<script type="module">
-import { prepare, search, mark, words, sound } from './search.js';
-import { makeGroups, findGroups, FACETS } from './groups.js';
-import { loadBook, saveBook, convert } from './book.js';
-import * as drive from './drive.js';
-const $ = id => document.getElementById(id), root = document.documentElement;
-const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
-let groups, ix, byId, titlesOnly = '', found = { hits: [], sounds: [] }, shown = 0, open = null;
-let picks = [], facet = null; // chosen group keys, and the browse list that is open
-
-const marked = (text, sounds) => mark(text, sounds).map(p => p.on ? el('mark', { textContent: p.t }) : p.t);
-
-function more() {
-  const frag = document.createDocumentFragment();
-  for (const h of found.hits.slice(shown, shown + 60)) {
-    const b = el('button', {}, el('b', {}, ...marked(h.s.title, found.sounds)));
-    b.dataset.id = h.s.id;
-    if (h.s.id === open) b.setAttribute('aria-current', 'true');
-    if (h.line) b.append(el('span', { className: 'ln' }, ...marked(h.line, found.sounds)));
-    b.append(el('span', { textContent: [h.s.deity, h.s.ragam, 'p. ' + h.s.page].filter(Boolean).join(' · ') }));
-    frag.append(el('li', {}, b));
-  }
-  shown += 60; $('list').append(frag);
-}
-const chosen = () => picks.map(k => groups.byKey.get(k));
-const count = (n, one, many = one + 's') => `${n.toLocaleString()} ${n === 1 ? one : many}`;
-const label = g => `${FACETS[g.facet]}: ${g.name}`;
-function pick(g, alone) {
-  picks = [...(alone ? [] : picks.filter(k => groups.byKey.get(k).facet !== g.facet)), g.key];
-  facet = null; $('q').value = ''; update(); go('');
-}
-function update() {
-  if (!ix) return;
-  const q = $('q').value;
-  $('clear').hidden = !q;
-  for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.facet === facet);
-  $('q').placeholder = facet ? `Find a ${FACETS[facet].toLowerCase()}` : 'Title, lyrics or page number';
-  $('picks').hidden = !picks.length;
-  $('picks').replaceChildren(...chosen().map(g => el('button', { textContent: label(g) + ' ×', ariaLabel: 'Remove ' + label(g), onclick() { picks = picks.filter(k => k !== g.key); update(); } })));
-  $('list').replaceChildren(); $('left').scrollTop = 0;
-  facet ? browse(q) : results(q);
-  try { sessionStorage.setItem('kirtan-view', JSON.stringify({ q, picks, facet })); } catch {}
-}
-function browse(q) {
-  // Counts allow for the other choices already made.
-  const others = chosen().filter(g => g.facet !== facet), keys = words(q).map(sound);
-  const rows = groups.all.filter(g => g.facet === facet && keys.every(w => words(g.name).some(x => sound(x).includes(w))))
-    .map(g => ({ g, n: others.length ? [...g.songs].filter(id => others.every(o => o.songs.has(id))).length : g.songs.size })).filter(r => r.n);
-  if (facet !== 'category' && facet !== 'ragam' && facet !== 'album') rows.sort((a, b) => b.n - a.n);
-  $('also').hidden = true;
-  $('count').replaceChildren(el('span', { textContent: rows.length ? count(rows.length, FACETS[facet].toLowerCase(), { category: 'categories', deity: 'deities' }[facet]) : 'Nothing by that name here.' }), el('button', { id: 'reset', textContent: 'Close list', onclick() { facet = null; $('q').value = ''; update(); } }));
-  $('list').append(...rows.map(({ g, n }) => { const b = el('button', { className: 'val' }, el('b', { textContent: g.name }), el('span', { textContent: n.toLocaleString() })); b.dataset.group = g.key; return el('li', {}, b); }));
-}
-function results(q) {
-  const inside = chosen();
-  const { open: opened, also } = q.trim() ? findGroups(groups, q) : { open: null, also: inside.length === 1 && inside[0].parts?.length > 1 ? inside[0].parts : [] };
-  const asGroup = opened && titlesOnly !== q ? opened : null;
-  found = q.trim() && !asGroup ? search(ix, q) : { hits: ix.sorted, sounds: [] };
-  const all = asGroup ? [...inside, asGroup] : inside;
-  if (all.length) found = { ...found, hits: found.hits.filter(h => all.every(g => g.songs.has(h.s.id))) };
-  const n = found.hits.length;
-  $('count').replaceChildren(el('span', { textContent: !n ? 'No songs match. Try fewer words, or just the part you remember.' : (asGroup ? label(asGroup) + ', ' : '') + count(n, 'song') + (found.fuzzy ? ', closest spellings' : '') }));
-  if (opened) $('count').append(el('button', { id: 'reset', textContent: asGroup ? 'Search lyrics instead' : 'Show the group', onclick() { titlesOnly = asGroup ? q : ''; update(); } }));
-  $('also').hidden = !also.length;
-  $('also').replaceChildren(...also.map(g => el('button', { textContent: `${g.facet === 'category' ? g.name : label(g)} (${g.songs.size})`, onclick: () => pick(g) })));
-  shown = 0; more();
-}
-const go = id => { location.hash = id ? 'song-' + id : 'songs'; };
-const setQuery = q => { facet = null; picks = []; $('q').value = q; update(); };
-
-function show() {
-  if (!ix) return;
-  const s = byId.get(location.hash.replace('#song-', '')), read = $('read');
-  open = s ? s.id : null;
-  document.body.classList.toggle('reading', !!s);
-  for (const b of $('list').querySelectorAll('button')) b.dataset.id === open ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current');
-  read.scrollTop = 0;
-  if (!s) {
-    const tries = ['krsna', 'enna solli alaithal', 'utsavam kirtanai', 'canto 10', 'pancha stuti', 'desh ragam', 'hindi songs', 'கண்ணன்', 'page 611'];
-    read.replaceChildren(el('div', { className: 'empty' }, el('h2', { textContent: 'Spell it the way you hear it' }),
-      'Search by title, any line of the lyrics, or a page number. Or pick a category, ragam, deity, composer, language or album above.',
-      el('div', { className: 'try' }, ...tries.map(t => el('button', { textContent: t, onclick: () => setQuery(t) })))));
-    return;
-  }
-  const at = found.hits.findIndex(h => h.s.id === s.id);
-  const step = (label, d) => el('button', { textContent: label, disabled: at < 0 || !found.hits[at + d], onclick: () => go(found.hits[at + d].s.id) });
-  const size = d => () => { const v = Math.min(36, Math.max(14, (+store.get('kirtan-size') || 20) + d)); store.set('kirtan-size', v); root.style.setProperty('--size', v + 'px'); };
-  const facts = el('p', { className: 'facts' });
-  const mine = groups.all.filter(g => !g.main && g.songs.has(s.id));
-  for (const k of ['deity', 'ragam', 'composer', 'language']) for (const g of mine.filter(g => g.facet === k)) facts.append(el('button', { textContent: g.name, title: 'Show all songs: ' + label(g), onclick: () => pick(g, true) }), ' · ');
-  facts.append(`page ${s.page} · song ${s.id}`);
-  const lyrics = el('div', { id: 'lyrics' });
-  let first = null;
-  // Only words of real length are marked in the lyrics, so short ones don't speckle the page.
-  const sounds = found.sounds.filter(x => x.length > 2);
-  for (const l of s.lyrics.split('\n')) {
-    if (!l.trim()) { lyrics.append(el('div', { className: 'gap' })); continue; }
-    const p = el('p', {}, ...marked(l.trim(), sounds));
-    p.style.setProperty('--in', l.length - l.trimStart().length);
-    if (/^\s*(pallavi|anupallavi|charaNam|nAmAvaLi|shlOkam|\(.*kAlam\))\s*$/i.test(l)) p.className = 'part';
-    lyrics.append(p);
-    if (!first && at >= 0 && found.hits[at].line === l.trim()) first = p;
-  }
-  read.replaceChildren(
-    el('div', { className: 'bar' }, el('button', { id: 'back', textContent: 'Back', onclick: () => go('') }), step('Previous', -1), step('Next', 1), el('i'),
-      el('button', { textContent: 'A−', ariaLabel: 'Smaller text', onclick: size(-2) }), el('button', { textContent: 'A+', ariaLabel: 'Larger text', onclick: size(2) })),
-    el('h2', { textContent: s.title }), facts);
-  if (/^https:\/\/(www\.youtube\.com|youtu\.be)\//.test(s.video)) read.append(el('a', { className: 'watch', href: s.video, target: '_blank', rel: 'noopener', textContent: 'Listen on YouTube' }));
-  read.append(lyrics);
-  const cats = mine.filter(g => g.facet === 'category' || g.facet === 'album');
-  if (cats.length) read.append(el('div', { className: 'gap' }), el('p', { className: 'facts', textContent: 'Found in' }), el('div', { className: 'cats' }, ...cats.map(g => el('button', { textContent: g.name, onclick: () => pick(g, true) }))));
-  if (first) first.scrollIntoView({ block: 'center' });
-}
-
-const size = +store.get('kirtan-size'); if (size) root.style.setProperty('--size', size + 'px');
-$('q').addEventListener('input', update);
-$('q').addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (facet) { $('list').querySelector('button')?.click(); return; } if (found.hits[0]) { go(found.hits[0].s.id); e.target.blur(); } });
-$('clear').onclick = () => { setQuery(''); $('q').focus(); };
-$('list').onclick = e => { const b = e.target.closest('button'); if (b?.dataset.group) pick(groups.byKey.get(b.dataset.group)); else if (b) go(b.dataset.id); };
-$('left').addEventListener('scroll', e => { const t = e.target; if (!facet && shown < found.hits.length && t.scrollTop + t.clientHeight > t.scrollHeight - 600) more(); });
-addEventListener('hashchange', show);
-
-for (const [k, name] of Object.entries(FACETS)) {
-  const b = el('button', { textContent: name, onclick() { facet = facet === k ? null : k; $('q').value = ''; go(''); update(); } });
-  b.dataset.facet = k; $('tabs').append(b);
-}
-
-let book = null, busy = false;
-function useBook(b) {
-  const songs = b.songs;
-  let v = {}; try { v = JSON.parse(sessionStorage.getItem('kirtan-view')) || {}; } catch {}
-  ix = prepare(songs); byId = new Map(songs.map(s => [s.id, s])); groups = makeGroups(songs);
-  ix.sorted = [...songs].sort((a, b) => a.title.toLowerCase() < b.title.toLowerCase() ? -1 : 1).map(s => ({ s, line: '' }));
-  picks = (book ? picks : v.picks || []).filter(k => groups.byKey.has(k));
-  if (!book) { facet = v.facet in FACETS ? v.facet : null; $('q').value ||= v.q || ''; }
-  book = b; $('update').textContent = b.edition ? 'Book: ' + b.edition : 'Update book';
-  update(); show();
-}
-const say = (text, part) => { $('say').textContent = text; $('bar').hidden = part === undefined; if (part !== undefined) $('bar').value = part; };
-function openBook() {
-  $('have').textContent = book ? `This device has the ${book.edition} book, ${book.songs.length.toLocaleString()} songs. It works without signing in.` : 'Get the English songbook once. After that it stays on this device and opens without signing in.';
-  $('drive').hidden = !drive.ready;
-  if (!busy) say('');
-  if (!$('book').open) $('book').showModal();
-}
-async function bring(get) {
-  if (busy) return;
-  busy = true; $('drive').disabled = $('file').disabled = true;
-  try {
-    const got = await get();
-    if (!got) { say('You already have the newest book.'); return; }
-    say('Reading the songs…', 0);
-    const b = await convert(got.data, got.name, p => say('Reading the songs…', p));
-    useBook(b);
-    const kept = await saveBook(b);
-    say(`Ready: ${b.songs.length.toLocaleString()} songs from ${b.edition || b.name}.` + (kept ? '' : ' This browser wouldn’t save it, so you’ll need to get it again next time.'));
-  } catch (e) { console.error(e); say(e.friendly || 'That didn’t work. Your saved book is unchanged. Please try again.'); }
-  finally { busy = false; $('drive').disabled = $('file').disabled = false; }
-}
-$('update').onclick = openBook;
-$('close').onclick = () => $('book').close();
-$('drive').onclick = () => bring(() => drive.newest(book?.name, p => say('Downloading from Drive…', p), say));
-$('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) bring(async () => ({ data: await f.arrayBuffer(), name: f.name })); };
-
-const saved = await loadBook();
-if (saved) useBook(saved);
-else { $('count').textContent = 'No songbook on this device yet.'; openBook(); }
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
-</script>
+<dialog id="edit" aria-labelledby="edit-title">
+<form id="edit-form"><h2 id="edit-title">New song list</h2>
+<label for="l-name">Name</label><input id="l-name" required maxlength="80" placeholder="Wednesday satsang">
+<label for="l-date">Date</label><input id="l-date" type="date">
+<label for="l-note">Note for everyone (optional)</label><input id="l-note" maxlength="300">
+<button class="main">Save</button><button type="button" id="edit-close">Cancel</button></form>
+</dialog>
+<script type="module" src="./app.js"></script>
 </body>
 </html>

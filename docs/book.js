@@ -11,6 +11,9 @@ async function tx(mode, f) {
   finally { d.close(); }
 }
 export const loadBook = () => tx('readonly', s => s.get('english')).catch(() => null);
+export const dropBook = () => tx('readwrite', s => s.delete('english')).catch(() => {});
+export const loadState = () => tx('readonly', s => s.get('state')).catch(() => null);
+export const saveState = state => tx('readwrite', s => s.put(JSON.parse(JSON.stringify(state)), 'state')).catch(() => {});
 export async function saveBook(book) {
   try { await tx('readwrite', s => s.put(book, 'english')); navigator.storage?.persist?.().catch(() => {}); return true; }
   catch { return false; }

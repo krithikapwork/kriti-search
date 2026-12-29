@@ -1,0 +1,76 @@
+/**
+ * Kirtan group script. It runs in the publisher's own Google account, keeps the songbook and
+ * song lists in a "Kirtan App" folder in their Drive, and gives them only to people with the passcode.
+ *
+ * Before deploying, change the password below. Use 10 characters or more, and never share it.
+ */
+const PUBLISHER_PASSWORD = 'change-me';
+
+function doGet() { return ContentService.createTextOutput('The kirtan group script is running. Copy this page\'s address.'); }
+
+function doPost(e) {
+  let ask;
+  try { ask = JSON.parse(e.postData.contents); } catch (err) { return reply({ ok: false, error: 'bad-request' }); }
+  try {
+    const props = PropertiesService.getScriptProperties();
+    if (tidy(PUBLISHER_PASSWORD).length < 10) return reply({ ok: false, error: 'not-set-up' });
+    const pass = tidy(ask.pass), group = props.getProperty('passcode');
+    const role = pass === tidy(PUBLISHER_PASSWORD) ? 'publisher' : group && pass === group ? 'user' : '';
+    if (!role) { Utilities.sleep(1500); return reply({ ok: false, error: 'wrong-code' }); }
+    if (ask.action === 'get') return get(ask, role, props);
+    if (role !== 'publisher') return reply({ ok: false, error: 'not-allowed' });
+
+    const lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    try {
+      if (ask.action === 'passcode') {
+        const code = tidy(ask.passcode);
+        if (code.length < 8 || code === tidy(PUBLISHER_PASSWORD)) return reply({ ok: false, error: 'short-code' });
+        props.setProperty('passcode', code);
+        return reply({ ok: true });
+      }
+      if (ask.action === 'book' || ask.action === 'lists') {
+        const now = Number(props.getProperty(ask.action + 'Version') || 0);
+        // Someone else published first: send theirs back so the app can combine the two.
+        if (ask.action === 'lists' && ask.base !== now) return reply({ ok: false, error: 'changed', listsVersion: now }, { lists: read('lists', props) });
+        write(ask.action, JSON.stringify(ask.data), props);
+        props.setProperty(ask.action + 'Version', String(now + 1));
+        return reply({ ok: true, version: now + 1 });
+      }
+    } finally { lock.releaseLock(); }
+    return reply({ ok: false, error: 'bad-request' });
+  } catch (err) {
+    console.error(err);
+    return reply({ ok: false, error: 'script-failed' });
+  }
+}
+
+function get(ask, role, props) {
+  const v = { book: Number(props.getProperty('bookVersion') || 0), lists: Number(props.getProperty('listsVersion') || 0) };
+  const raw = {};
+  for (const k of ['book', 'lists']) if (v[k] && v[k] !== ask[k]) raw[k] = read(k, props);
+  return reply({ ok: true, role: role, hasPasscode: !!props.getProperty('passcode'), bookVersion: v.book, listsVersion: v.lists }, raw);
+}
+
+// Capitals and spaces don't matter, because phones like to add them.
+function tidy(s) { return String(s || '').toLowerCase().replace(/\s+/g, ''); }
+
+const NAMES = { book: 'songbook.json', lists: 'song-lists.json' };
+function read(kind, props) {
+  const id = props.getProperty(kind + 'File');
+  return id ? DriveApp.getFileById(id).getBlob().getDataAsString('UTF-8') : '';
+}
+function write(kind, text, props) {
+  const id = props.getProperty(kind + 'File');
+  if (id) { const f = DriveApp.getFileById(id); if (!f.isTrashed()) { f.setContent(text); return; } }
+  let folder = props.getProperty('folder');
+  folder = folder ? DriveApp.getFolderById(folder) : DriveApp.createFolder('Kirtan App');
+  props.setProperty('folder', folder.getId());
+  props.setProperty(kind + 'File', folder.createFile(NAMES[kind], text, 'application/json').getId());
+}
+// `raw` holds text that is already JSON.
+function reply(o, raw) {
+  let s = JSON.stringify(o);
+  for (const k in raw || {}) if (raw[k]) s = s.slice(0, -1) + ',"' + k + '":' + raw[k] + '}';
+  return ContentService.createTextOutput(s).setMimeType(ContentService.MimeType.JSON);
+}
