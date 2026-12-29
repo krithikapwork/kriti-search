@@ -110,6 +110,7 @@ export async function parseScripts(doc, OPS, onProgress = () => {}) {
   }
   const text = a => a.filter(l => !/^\s*\*{3}\s*$/.test(l)).join('\n').trim();
   const out = new Map();
-  for (const [id, s] of songs) out.set(id, { tamil: text(s.t), sanskrit: text(s.d) });
+  // A few songs are in English in both books, so they have no Tamil.
+  for (const [id, s] of songs) out.set(id, { tamil: /[\u0b80-\u0bff]/.test(s.t) ? text(s.t) : '', sanskrit: text(s.d) });
   return { edition, songs: out };
 }
