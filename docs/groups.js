@@ -44,7 +44,9 @@ export function makeGroups(songs) {
     const parts = list.filter(g => g.facet === 'category' && f.test.test(g.name));
     return { key: 'main:' + keyOf(f.name), facet: 'category', name: f.name, says: f.says.map(keyOf), parts, main: true, songs: new Set(parts.flatMap(g => [...g.songs])) };
   }).filter(g => g.songs.size);
-  const all = [...main, ...list];
+  // Songs added by hand, kept apart from the book's own.
+  const custom = { key: 'main:custom', facet: 'category', name: 'Custom songs', says: ['custom', 'my own', 'own'].map(keyOf), parts: [], main: true, songs: new Set(songs.filter(s => s.mine).map(s => s.id)) };
+  const all = [...(custom.songs.size ? [custom] : []), ...main, ...list];
   return { all, byKey: new Map(all.map(g => [g.key, g])) };
 }
 

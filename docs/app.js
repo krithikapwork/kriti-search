@@ -4,6 +4,7 @@ import { loadBook, saveBook, dropBook, loadState, saveState, convert, addScripts
 import * as group from './group.js';
 import { poster } from './qr.js';
 import * as L from './lists.js';
+import * as own from './own.js';
 const $ = id => document.getElementById(id), root = document.documentElement;
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
@@ -21,11 +22,12 @@ function more() {
     b.dataset.id = h.s.id;
     if (h.s.id === open) b.setAttribute('aria-current', 'true');
     if (h.line) b.append(el('span', { className: 'ln' }, ...marked(h.line, found.sounds)));
-    b.append(el('span', { textContent: [h.s.deity, h.s.ragam, 'p. ' + h.s.page].filter(Boolean).join(' · ') }));
+    b.append(el('span', { textContent: [h.s.deity, h.s.ragam, place(h.s)].filter(Boolean).join(' · ') }));
     frag.append(target ? el('li', { className: 'row' }, b, addButton(h.s)) : el('li', {}, b));
   }
   shown += 60; $('list').append(frag);
 }
+const place = s => s.page ? 'p. ' + s.page : 'custom song';
 const chosen = () => picks.map(k => groups.byKey.get(k));
 const count = (n, one, many = one + 's') => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 const label = g => `${FACETS[g.facet]}: ${g.name}`;
@@ -45,7 +47,8 @@ function update() {
   const coming = !q && !picks.length && !facet && !target && L.next(state.lists);
   $('next').hidden = !coming;
   if (coming) { $('next').replaceChildren(el('b', { textContent: coming.name }), `${L.day(coming.date)}, ${count(coming.songs.length, 'song')}`); $('next').onclick = () => openList(coming.id); }
-  for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.facet === facet);
+  for (const b of $('tabs').children) b.setAttribute('aria-pressed', b === custom ? picks.includes('main:custom') : b.dataset.facet === facet);
+  custom.hidden = !groups.byKey.has('main:custom');
   $('q').placeholder = facet && facet !== 'lists' ? `Find a ${FACETS[facet].toLowerCase()}` : 'Title, lyrics or page number';
   $('picks').hidden = !picks.length;
   $('picks').replaceChildren(...chosen().map(g => el('button', { textContent: label(g) + ' ×', ariaLabel: 'Remove ' + label(g), onclick() { picks = picks.filter(k => k !== g.key); update(); } })));
@@ -88,7 +91,7 @@ function showLists() {
   const { coming, past } = L.sorted(state.lists);
   $('count').replaceChildren(el('span', { textContent: state.lists.length ? count(state.lists.length, 'song list') : 'No song lists yet.' }), ...publishBar());
   const row = l => { const b = el('button', {}, el('b', { textContent: l.name }), el('span', { textContent: [l.date && L.day(l.date), count(l.songs.length, 'song'), status(l)].filter(Boolean).join(' · ') })); b.dataset.list = l.id; return el('li', {}, b); };
-  if (mayAdd()) $('list').append(el('li', {}, el('button', { className: 'new', textContent: '+ New song list', onclick: () => editList() })));
+  if (mayAdd()) $('list').append(el('li', {}, el('button', { className: 'new', textContent: '+ New song list', onclick: () => editList() })), ...(book ? [el('li', {}, el('button', { className: 'new', textContent: '+ New custom song', onclick: () => editSong() }))] : []));
   $('list').append(...coming.map(row));
   if (publisher() && state.group.sees === 'lists') $('list').prepend(el('li', { className: 'hint', textContent: 'Members can see only the songs in your published lists.' }));
   if (past.length) $('list').append(el('li', { className: 'head', textContent: 'Past lists' }), ...past.map(row));
@@ -111,7 +114,7 @@ function showList(l) {
   $('list').append(el('li', { className: 'listhead' }, el('h2', { textContent: l.name }), el('p', { textContent: [l.date && L.day(l.date), count(l.songs.length, 'song'), status(l)].filter(Boolean).join(' · ') }), ...(l.note ? [el('p', { textContent: l.note })] : []), acts));
   l.songs.forEach((x, i) => {
     const s = byId.get(x.id);
-    const b = el('button', { disabled: !s }, el('b', { textContent: `${i + 1}. ${s ? s.title : x.title}` }), el('span', { textContent: s ? [s.deity, s.ragam, 'p. ' + s.page].filter(Boolean).join(' · ') : 'Not in the book on this device' }));
+    const b = el('button', { disabled: !s }, el('b', { textContent: `${i + 1}. ${s ? s.title : x.title}` }), el('span', { textContent: s ? [s.deity, s.ragam, place(s)].filter(Boolean).join(' · ') : 'Not in the book on this device' }));
     if (s) b.dataset.id = s.id;
     const li = el('li', { className: 'row' }, b);
     if (edit) {
@@ -176,6 +179,8 @@ function results(q) {
   if (all.length) found = { ...found, hits: found.hits.filter(h => all.every(g => g.songs.has(h.s.id))) };
   const n = found.hits.length;
   $('count').replaceChildren(el('span', { textContent: !ix.sorted.length ? 'No songs have been shared yet. Check again soon.' : !n ? 'No songs match. Try fewer words, or just the part you remember.' : (asGroup ? label(asGroup) + ', ' : '') + count(n, 'song') + (found.fuzzy ? ', closest spellings' : '') }));
+  if (!n && q.trim() && mayAdd()) $('count').append(el('button', { id: 'reset', textContent: 'Add a custom song', onclick: () => editSong() }));
+  if (picks.includes('main:custom') && mayAdd()) $('count').append(el('button', { id: 'reset', textContent: '+ New custom song', onclick: () => editSong() }));
   if (opened) $('count').append(el('button', { id: 'reset', textContent: asGroup ? 'Search lyrics instead' : 'Show the group', onclick() { titlesOnly = asGroup ? q : ''; update(); } }));
   $('also').hidden = !also.length;
   $('also').replaceChildren(...also.map(g => el('button', { textContent: `${g.facet === 'category' ? g.name : label(g)} (${g.songs.size})`, onclick: () => pick(g) })));
@@ -205,7 +210,7 @@ function show() {
   const facts = el('p', { className: 'facts' });
   const mine = groups.all.filter(g => !g.main && g.songs.has(s.id));
   for (const k of ['deity', 'ragam', 'composer', 'language']) for (const g of mine.filter(g => g.facet === k)) facts.append(el('button', { textContent: g.name, title: 'Show all songs: ' + label(g), onclick: () => pick(g, true) }), ' · ');
-  facts.append(`page ${s.page} · song ${s.id}`);
+  facts.append(s.page ? `page ${s.page} · song ${s.id}` : 'custom song');
   // Lyrics open in the letters last chosen, or English if this song isn't written in those.
   const kinds = SCRIPTS.filter(([k]) => s[k]), want = store.get('kirtan-script'), kind = kinds.some(([k]) => k === want) ? want : 'lyrics';
   const lyrics = el('div', { id: 'lyrics', lang: { tamil: 'ta', sanskrit: 'sa' }[kind] || '' });
@@ -229,7 +234,9 @@ function show() {
     el('h2', { textContent: s.title }), facts);
   if (/^https:\/\/(www\.youtube\.com|youtu\.be)\//.test(s.video)) read.append(el('a', { className: 'watch', href: s.video, target: '_blank', rel: 'noopener', textContent: 'Listen on YouTube' }));
   if (kinds.length > 1) read.append(el('div', { id: 'script', role: 'group', ariaLabel: 'Letters' }, ...kinds.map(([k, name]) => { const b = el('button', { textContent: name, onclick() { store.set('kirtan-script', k); show(); } }); b.setAttribute('aria-pressed', k === kind); return b; })));
-  read.append(lyrics);
+  if (s.mine && mayAdd()) read.append(el('div', { className: 'own' }, el('button', { textContent: 'Edit song', onclick: () => editSong(s) }),
+    ...(state.group?.sees === 'lists' && !state.lists.some(l => !l.dirty && l.songs.some(x => x.id === s.id)) ? [el('p', { textContent: 'Members can’t see this yet. Add it to a song list and publish the list.' })] : [])));
+  read.append(lyrics, ...(s.photos || []).filter(own.isPhoto).map((p, i) => el('img', { className: 'photo', src: p, alt: `Lyrics of ${s.title}, photo ${i + 1}` })));
   const cats = mine.filter(g => g.facet === 'category' || g.facet === 'album');
   if (cats.length) read.append(el('div', { className: 'gap' }), el('p', { className: 'facts', textContent: 'Found in' }), el('div', { className: 'cats' }, ...cats.map(g => el('button', { textContent: g.name, onclick: () => pick(g, true) }))));
   if (first) first.scrollIntoView({ block: 'center' });
@@ -248,6 +255,10 @@ for (const [k, name] of Object.entries(FACETS)) {
   const b = el('button', { textContent: name, onclick() { facet = facet === k ? null : k; $('q').value = ''; go(''); update(); } });
   b.dataset.facet = k; $('tabs').append(b);
 }
+
+// The publisher's own songs, shown once there are any.
+const custom = el('button', { id: 'custom', textContent: 'Custom songs', hidden: true, onclick() { if (picks.includes('main:custom')) { picks = []; update(); go(''); } else pick(groups.byKey.get('main:custom'), true); } });
+$('tabs').append(custom);
 
 let book = null, busy = false;
 function useBook(b) {
@@ -273,6 +284,7 @@ function openBook() {
   $('check').hidden = $('fresh').hidden = !publisher();
   $('pubbook').hidden = !(publisher() && book && book.from !== 'group');
   $('pubbook').textContent = `Publish the ${book?.edition || 'new'} book to everyone`;
+  $('newsong').hidden = !(book && mayAdd());
   $('pick').hidden = group.ready && !publisher();
   $('pick-text').textContent = publisher() ? 'Publish the books (choose the PDFs)' : book ? 'Choose a newer PDF from this device' : 'Choose the PDF from this device';
   $('recode').hidden = !publisher();
@@ -292,6 +304,9 @@ async function job(f) {
 }
 async function shareBook() {
   say('Publishing the book…');
+  // Songs added by hand aren't in the PDF, so carry over the ones already published.
+  const now = await group.ask('get', state.group.pass, { lists: state.group.listsVersion });
+  if (now.book) useBook({ ...book, songs: own.keepMine(book.songs, now.book.songs) });
   const r = await group.ask('book', state.group.pass, { data: { edition: book.edition, scripts: book.scripts || '', name: book.name, songs: book.songs } });
   book.from = 'group'; state.group.bookVersion = r.version;
   await saveBook(book); await keep();
@@ -312,6 +327,7 @@ $('file').onchange = e => {
     if (second) b = { ...addScripts(b, second.scripts, second.edition), from: undefined };
     // A new English book keeps the Tamil and Sanskrit it already had.
     else if (book?.scripts) b = addScripts(b, new Map(book.songs.map(s => [s.id, s])), book.scripts);
+    if (book) b = { ...b, songs: own.keepMine(b.songs, book.songs) };
     useBook(b);
     const kept = await saveBook(b);
     if (publisher()) return shareBook();
@@ -346,6 +362,67 @@ $('check').onclick = () => job(async () => { say('Checking…'); return await re
 $('sees').onchange = e => { const sees = e.target.value; job(async () => { await group.ask('sees', state.group.pass, { sees }); state.group.sees = sees; await keep(); return sees === 'all' ? 'Members can now see the whole book.' : 'Members now see only the songs in your published lists.'; }); };
 $('pubbook').onclick = () => job(shareBook);
 $('recode').onsubmit = e => { e.preventDefault(); job(async () => { await group.ask('passcode', state.group.pass, { passcode: $('newpass').value }); state.group.hasPasscode = true; await keep(); return `The group passcode is now: ${$('newpass').value.trim()}. Everyone will need to type it the next time they’re online. The old QR code has stopped too.`; }); };
+// ---- Songs added by hand ----
+let draft = null; // the song being written: its id, its photos, and how it looked at the start
+const FIELDS = ['title', 'lyrics', 'ragam', 'deity', 'composer', 'language'];
+const written = () => ({ ...Object.fromEntries(FIELDS.map(k => [k, $('s-' + k).value])), photos: draft.photos });
+const songSay = t => { $('s-say').textContent = t; };
+function drawPhotos() {
+  $('s-photos').replaceChildren(...draft.photos.map((p, i) => el('div', {}, el('img', { src: p, alt: `Photo ${i + 1}` }), el('button', { type: 'button', textContent: '×', ariaLabel: `Remove photo ${i + 1}`, onclick() { draft.photos.splice(i, 1); drawPhotos(); } }))));
+}
+function editSong(s) {
+  if (publisher() && book.from !== 'group') { openBook(); say('Publish this device’s book first. Then you can add songs to it.'); return; }
+  if ($('book').open) $('book').close();
+  draft = { id: s?.id || own.newSongId(), photos: [...(s?.photos || [])] };
+  $('song-title').textContent = s ? 'Edit custom song' : 'New custom song';
+  const lang = $('s-language'); if (s?.language && ![...lang.options].some(o => o.value === s.language)) lang.add(new Option(s.language));
+  for (const k of FIELDS) $('s-' + k).value = s?.[k] || '';
+  $('s-more').open = !!s && !!(s.ragam || s.deity || s.composer || s.language);
+  $('s-delete').hidden = !s; unsure(); drawPhotos(); songSay('');
+  draft.start = JSON.stringify(written());
+  $('song').showModal();
+}
+const unsure = () => { for (const [id, t] of [['s-delete', 'Delete this song'], ['s-close', 'Cancel']]) { delete $(id).dataset.sure; $(id).textContent = t; } };
+const sure = (id, t) => { const b = $(id); if (b.dataset.sure) return true; unsure(); b.dataset.sure = 1; b.textContent = t; return false; };
+// Publishes first and changes this device after, so a failure leaves everything as it was, with the words still in the form.
+async function songJob(text, f) {
+  if (busy) return;
+  busy = true; songSay(text); for (const b of $('song').querySelectorAll('button,input,textarea,select')) b.disabled = true;
+  let done = false;
+  try { done = await f(); } catch (e) { console.error(e); songSay(e.friendly || 'That didn’t work. What you wrote is still here, so please try again.'); }
+  busy = false; for (const b of $('song').querySelectorAll('button,input,textarea,select')) b.disabled = false;
+  return done;
+}
+async function putSongs(f) {
+  if (publisher()) await refresh(state.group.pass);
+  const b = { ...book, songs: f(book.songs) };
+  if (own.tooMany(b.songs)) throw Object.assign(new Error('Too many photos'), { friendly: 'The songbook is full of photos. Remove some from other songs, or type the lyrics instead.' });
+  if (publisher()) { const r = await group.ask('book', state.group.pass, { data: { edition: b.edition, scripts: b.scripts || '', name: b.name, songs: b.songs } }); state.group.bookVersion = r.version; }
+  useBook(b); await saveBook(b); await keep();
+}
+$('song-form').onsubmit = async e => {
+  e.preventDefault();
+  const s = own.makeSong(draft.id, written());
+  if (!s.title) return songSay('Please give the song a title.');
+  if (!s.lyrics && !s.photos.length) return songSay('Type the lyrics or add a photo.');
+  if (await songJob('Saving…', async () => { await putSongs(songs => own.put(songs, s)); return true; })) { $('song').close(); go(s.id); show(); }
+};
+$('s-file').onchange = async e => {
+  const files = [...e.target.files], room = own.PHOTOS - draft.photos.length; e.target.value = '';
+  await songJob('Getting the photos ready…', async () => {
+    for (const f of files.slice(0, room)) { draft.photos.push(await own.shrink(f)); drawPhotos(); }
+    songSay(files.length > room ? `A song can have up to ${own.PHOTOS} photos, so the rest were left out.` : '');
+  });
+};
+$('s-delete').onclick = async () => {
+  if (!sure('s-delete', 'Tap again to delete for everyone')) return;
+  if (await songJob('Deleting…', async () => { await putSongs(songs => songs.filter(x => x.id !== draft.id)); return true; })) { $('song').close(); go(''); } else unsure();
+};
+const cancelSong = () => { if (!busy && (JSON.stringify(written()) === draft.start || sure('s-close', 'Tap again to discard what you wrote'))) $('song').close(); };
+$('s-close').onclick = cancelSong;
+// Closing the photo chooser also sends a cancel event, which isn't meant for the form.
+$('song').addEventListener('cancel', e => { if (e.target !== $('song')) return; e.preventDefault(); cancelSong(); });
+$('newsong').onclick = () => editSong();
 // ---- Satsang QR code ----
 let qrFile = null, qrLink = '';
 async function showQr(fresh) {
@@ -402,7 +479,7 @@ else if (!saved) { $('count').textContent = 'No songbook on this device yet.'; o
 // A changed passcode locks the group's songs; being offline doesn't.
 let looked = 0;
 async function look() {
-  if (!group.ready || !state.group || busy || $('edit').open || $('qrbox').open || Date.now() - looked < 60000) return;
+  if (!group.ready || !state.group || busy || document.querySelector('#edit[open],#song[open],#qrbox[open]') || Date.now() - looked < 60000) return;
   looked = Date.now();
   const guest = state.group.guest;
   try { await refresh(state.group.pass); }

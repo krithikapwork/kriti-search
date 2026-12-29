@@ -85,3 +85,9 @@ dialog select{width:100%;height:48px;border:1px solid var(--soft);border-radius:
 #script{display:flex;gap:0;margin:14px 0 4px;border:1px solid var(--soft);border-radius:10px;overflow:hidden;width:max-content;max-width:100%}
 #script button{border:0;border-radius:0;background:none;padding:0 18px;min-height:46px;font-size:17px}#script button+button{border-left:1px solid var(--soft)}
 #script button[aria-pressed=true]{background:var(--band);color:#fff;font-weight:700}
+dialog textarea{width:100%;border:1px solid var(--soft);border-radius:8px;padding:10px 12px;background:var(--bg);color:var(--ink);font:inherit;line-height:1.5;margin-top:4px;resize:vertical}
+#s-photos{display:flex;flex-wrap:wrap;gap:10px}#s-photos div{position:relative;margin-top:8px}#s-photos img{display:block;width:84px;height:84px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+#s-photos button{position:absolute;top:2px;right:2px;width:36px;min-height:36px;margin:0;background:var(--band);color:#fff;border:0;font-size:20px}
+#s-more{margin-top:14px}#s-more summary{cursor:pointer;min-height:44px;display:flex;align-items:center;text-decoration:underline}#s-say:not(:empty){margin:12px 0 0}
+.photo{display:block;width:100%;height:auto;margin-top:16px;border-radius:8px}#read .own{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}#read .own p{margin:0;flex:1 1 220px;color:var(--soft)}
+#tabs #custom{grid-column:1/-1}#tabs [hidden]{display:none}#read .own button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:none}

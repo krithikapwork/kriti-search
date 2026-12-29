@@ -24,6 +24,10 @@ The songbook comes as two PDFs: one in English letters, and one in Tamil and Dev
 
 Word mislabels some letters in the second PDF, so its copied text is scrambled. `docs/glyphs.js` puts them right by glyph number. If a future edition uses different fonts, those tables need redoing.
 
+## Custom songs
+
+The publisher can add songs that aren't in the PDF, as text, photos or both, from **Settings > Add a custom song**. They are saved in the same `songbook.json`, marked `mine`, and have their own **Custom songs** button. Publishing a newer PDF keeps them.
+
 ## What members can see
 
 Only the songs in the published song lists. The script leaves the rest out, so other lyrics never reach members' phones. Adding or removing a song and publishing changes what they see the next time they open the app online. The publisher can open up the whole book in **Settings > Members can see**.

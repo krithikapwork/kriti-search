@@ -28,6 +28,7 @@
 <form id="join"><label for="pass">Passcode</label><input id="pass" type="password" autocomplete="current-password" autocapitalize="off"><button class="main">Open the songbook</button></form>
 <button id="check" class="main">Check for updates</button>
 <button id="pubbook">Publish this device’s book</button>
+<button id="newsong">Add a custom song</button>
 <label class="pick" id="pick"><span id="pick-text"></span><input id="file" type="file" accept="application/pdf,.pdf" multiple></label>
 <form id="recode"><label for="newpass">New group passcode</label><input id="newpass" type="text" autocomplete="off" autocapitalize="off" minlength="8"><button>Change the passcode</button></form>
 <div id="sees-box"><label for="sees">Members can see</label><select id="sees"><option value="lists">Only the songs in my lists</option><option value="all">The whole book</option></select></div>
@@ -35,7 +36,7 @@
 <button id="fresh">Reload the app</button>
 <button id="leave">Sign out on this device</button>
 <p id="say" role="status"></p><progress id="bar" max="1" hidden></progress>
-<div id="about"><p>App © 2026 Krithika Prakash · version 14</p><p>Songs and lyrics © their owners, including Global Organization for Divinity.</p></div>
+<div id="about"><p>App © 2026 Krithika Prakash · version 15</p><p>Songs and lyrics © their owners, including Global Organization for Divinity.</p></div>
 <button id="close">Close</button>
 </dialog>
 <dialog id="edit" aria-labelledby="edit-title">
@@ -44,6 +45,20 @@
 <label for="l-date">Date</label><input id="l-date" type="date">
 <label for="l-note">Note for everyone (optional)</label><input id="l-note" maxlength="300">
 <button class="main">Save</button><button type="button" id="edit-close">Cancel</button></form>
+</dialog>
+<dialog id="song" aria-labelledby="song-title">
+<form id="song-form"><h2 id="song-title">New custom song</h2>
+<label for="s-title">Title</label><input id="s-title" required maxlength="150" autocomplete="off">
+<label for="s-lyrics">Lyrics</label><textarea id="s-lyrics" rows="9" placeholder="Type or paste, in English, Tamil or Sanskrit letters"></textarea>
+<div id="s-photos"></div>
+<label class="pick"><span>Add photos</span><input id="s-file" type="file" accept="image/*" multiple></label>
+<details id="s-more"><summary>Ragam, deity and more (optional)</summary>
+<label for="s-ragam">Ragam</label><input id="s-ragam" maxlength="80" autocomplete="off">
+<label for="s-deity">Deity</label><input id="s-deity" maxlength="80" autocomplete="off">
+<label for="s-composer">Composer</label><input id="s-composer" maxlength="80" autocomplete="off">
+<label for="s-language">Language</label><select id="s-language"><option value="">Not set</option><option>Tamil</option><option>Sanskrit</option><option>English</option></select></details>
+<p id="s-say" role="status"></p>
+<button class="main" id="s-save">Save song</button><button type="button" id="s-delete">Delete this song</button><button type="button" id="s-close">Cancel</button></form>
 </dialog>
 <dialog id="qrbox" aria-labelledby="qr-title">
 <h2 id="qr-title">Satsang QR code</h2>
