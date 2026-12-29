@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sorted, next, receive, combine, asText } from '../docs/lists.js';
+import { nice, inviteLink, inviteCode, typedCode } from '../docs/group.js';
 import { fakeGoogle } from './fake-google.mjs';
 const l = (id, more = {}) => ({ id, name: id, date: '', note: '', songs: [{ id: '800', title: 'enna solli' }], rev: 'r1', ...more });
 
@@ -33,35 +34,40 @@ test('script', async t => {
     assert.equal(ask('not json').error, 'bad-request');
   });
   await t.test('publish and read', () => {
-    assert.equal(ask({ action: 'passcode', pass: P, passcode: 'short' }).error, 'short-code');
-    assert.ok(ask({ action: 'passcode', pass: P, passcode: 'Radhe Krishna' }).ok);
+    assert.equal(ask({ action: 'codes', pass: P, add: { name: 'x', code: 'short' } }).error, 'short-code');
+    assert.ok(ask({ action: 'codes', pass: P, add: { name: 'x', code: 'Radhe Krishna' } }).ok);
     assert.equal(ask({ action: 'book', pass: P, data: { songs: ['கண்ணன்'] } }).version, 1);
     const r = ask({ action: 'get', pass: ' radhekrishna ' });
     assert.equal(r.role, 'user'); assert.deepEqual(r.book, { songs: [] }); assert.equal(r.sees, 'lists');
     assert.deepEqual(ask({ action: 'get', pass: P }).book, { songs: ['கண்ணன்'] });
     assert.equal(ask({ action: 'get', pass: 'radhe krishna', book: r.bookVersion }).book, undefined);
   });
-  await t.test('members can’t change anything', () => { for (const action of ['book', 'lists', 'passcode']) assert.equal(ask({ action, pass: 'radhekrishna', base: 0, data: [], passcode: 'longenough' }).error, 'not-allowed'); });
+  await t.test('members can’t change anything', () => { for (const action of ['book', 'lists', 'codes', 'sees']) assert.equal(ask({ action, pass: 'radhekrishna', base: 0, data: [], add: { name: 'x' } }).error, 'not-allowed'); });
   await t.test('a stale save is refused with the latest lists', () => {
     assert.equal(ask({ action: 'lists', pass: P, base: 0, data: [l('a')] }).version, 1);
     const r = ask({ action: 'lists', pass: P, base: 0, data: [] });
     assert.equal(r.error, 'changed'); assert.equal(r.lists[0].id, 'a');
   });
-  await t.test('changing the passcode shuts out the old one', () => { ask({ action: 'passcode', pass: P, passcode: 'newpasscode' }); assert.equal(ask({ action: 'get', pass: 'radhekrishna' }).error, 'wrong-code'); });
-  await t.test('the QR code works until a new one is made', () => {
-    assert.equal(ask({ action: 'qr', pass: 'newpasscode' }).error, 'not-allowed');
-    const a = ask({ action: 'qr', pass: P }).code;
-    assert.equal(ask({ action: 'qr', pass: P }).code, a);
-    const r = ask({ action: 'get', pass: a }); assert.equal(r.role, 'user'); assert.equal(r.guest, true);
-    assert.equal(ask({ action: 'lists', pass: a, base: 1, data: [] }).error, 'not-allowed');
-    const b = ask({ action: 'qr', pass: P, fresh: true }).code;
-    assert.equal(ask({ action: 'get', pass: a }).error, 'wrong-code');
-    assert.ok(ask({ action: 'get', pass: b }).ok); assert.equal(ask({ action: 'get', pass: 'newpasscode' }).guest, false);
-    ask({ action: 'passcode', pass: P, passcode: 'anotherone' }); assert.equal(ask({ action: 'get', pass: b }).error, 'wrong-code');
+  await t.test('codes are made, used in any style, and stopped one at a time', () => {
+    const a = ask({ action: 'codes', pass: P, add: { name: 'Visitors' } }).codes.at(-1), b = ask({ action: 'codes', pass: P, add: { name: 'Group' } }).codes.at(-1);
+    assert.match(a.code, /^[a-z2-9]{8}$/); assert.notEqual(a.code, b.code); assert.equal(a.name, 'Visitors');
+    assert.equal(ask({ action: 'codes', pass: P, add: { name: 'again', code: nice(a.code) } }).error, 'same-code');
+    assert.equal(ask({ action: 'codes', pass: P, add: { name: 'x', code: P } }).error, 'short-code');
+    for (const typed of [a.code, nice(a.code), ` ${a.code.slice(0, 4)} ${a.code.slice(4)} `]) assert.equal(ask({ action: 'get', pass: typed }).role, 'user');
+    assert.equal(ask({ action: 'get', pass: a.code }).codes, undefined, 'members never see the codes');
+    assert.equal(ask({ action: 'get', pass: P }).codes.length, 3);
+    ask({ action: 'codes', pass: P, stop: a.code });
+    assert.equal(ask({ action: 'get', pass: a.code }).error, 'wrong-code'); assert.ok(ask({ action: 'get', pass: b.code }).ok); assert.ok(ask({ action: 'get', pass: 'radhekrishna' }).ok);
+  });
+  await t.test('codes from before the list still work, can be stopped, and do not come back', () => {
+    const props = { passcode: 'hare-rama-108', qr: '0123456789abcdef0123' }, g = fakeGoogle(P, undefined, props), ask = b => JSON.parse(g.post(b));
+    assert.equal(ask({ action: 'get', pass: P }).codes.length, 2); assert.ok(ask({ action: 'get', pass: 'Hare-Rama-108' }).ok);
+    for (const c of ['hare-rama-108', props.qr]) { ask({ action: 'codes', pass: P, stop: c }); assert.equal(ask({ action: 'get', pass: c }).error, 'wrong-code'); }
+    assert.deepEqual(ask({ action: 'get', pass: P }).codes, []);
   });
   await t.test('members get only the listed songs', () => {
     const g = fakeGoogle(), ask = b => JSON.parse(g.post(b)), ids = r => r.book?.songs.map(s => s.id), M = 'membercode';
-    ask({ action: 'passcode', pass: P, passcode: M });
+    ask({ action: 'codes', pass: P, add: { name: 'x', code: M } });
     ask({ action: 'book', pass: P, data: { edition: 'x', songs: [{ id: '1', lyrics: 'secret one' }, { id: '2', lyrics: 'two' }, { id: '3', lyrics: 'three' }] } });
     assert.ok(!g.post({ action: 'get', pass: M }).includes('secret'));
     ask({ action: 'lists', pass: P, base: 0, data: [l('a', { songs: [{ id: '2' }] })] });
@@ -91,4 +97,9 @@ test('changes made while publishing are kept, without a duplicate', async () => 
   const again = combine(r.lists, r.removed, out); assert.equal(again.copies, 0); assert.equal(again.lists.length, 2);
   const d = published([b], [{ id: 'a', rev: '1' }], [a, b], [], out); assert.deepEqual(d.lists.map(l => l.id), ['b']);
   assert.deepEqual(combine(d.lists, d.removed, out).lists.map(l => l.id), ['b'], 'an event deleted meanwhile stays deleted');
+});
+
+test('a code survives being put in a link, and is found in a pasted message', () => {
+  for (const c of ['abcd2345', 'jai shri ram!', 'கண்ணன்ராதா']) { const l = inviteLink(c, 'https://x.io/k/'); assert.equal(inviteCode(new URL(l).hash), c); assert.equal(typedCode(`Kirtan songs\n${l}\n\nOr type`), c); }
+  assert.equal(typedCode('ABCD-2345'), 'ABCD-2345'); assert.equal(inviteCode('#join=%E0%A4%A'), ''); assert.equal(nice('abcd2345'), 'ABCD-2345'); assert.equal(nice('radhe krishna'), 'radhe krishna');
 });

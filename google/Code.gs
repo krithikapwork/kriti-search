@@ -1,6 +1,6 @@
 /**
  * Kirtan group script. It runs in the publisher's own Google account, keeps the songbook and
- * song lists in a "Kirtan App" folder in their Drive, and gives them only to people with the passcode.
+ * song lists in a "Kirtan App" folder in their Drive, and gives them only to people with a code.
  *
  * Before deploying, change the password below. Use 10 characters or more, and never share it.
  */
@@ -14,32 +14,31 @@ function doPost(e) {
   try {
     const props = PropertiesService.getScriptProperties();
     if (tidy(PUBLISHER_PASSWORD).length < 10) return reply({ ok: false, error: 'not-set-up' });
-    const pass = tidy(ask.pass), group = props.getProperty('passcode'), qr = props.getProperty('qr');
-    const guest = !!qr && pass === qr; // came in with the satsang QR code
-    const role = pass === tidy(PUBLISHER_PASSWORD) ? 'publisher' : guest || (group && pass === group) ? 'user' : '';
+    const pass = tidy(ask.pass), code = plain(ask.pass);
+    const role = pass === tidy(PUBLISHER_PASSWORD) ? 'publisher' : code && allCodes(props).some(c => plain(c.code) === code) ? 'user' : '';
     if (!role) { Utilities.sleep(1500); return reply({ ok: false, error: 'wrong-code' }); }
-    if (ask.action === 'get') return get(ask, role, props, guest);
+    if (ask.action === 'get') return get(ask, role, props);
     if (role !== 'publisher') return reply({ ok: false, error: 'not-allowed' });
 
     const lock = LockService.getScriptLock();
     lock.waitLock(20000);
     try {
-      if (ask.action === 'passcode') {
-        const code = tidy(ask.passcode);
-        if (code.length < 8 || code === tidy(PUBLISHER_PASSWORD)) return reply({ ok: false, error: 'short-code' });
-        props.setProperty('passcode', code);
-        props.deleteProperty('qr'); // a new passcode shuts out everyone, so the QR code stops too
-        return reply({ ok: true });
+      if (ask.action === 'codes') {
+        let codes = allCodes(props);
+        if (ask.stop) codes = codes.filter(c => c.code !== ask.stop);
+        if (ask.add) {
+          const code = plain(ask.add.code) || newCode();
+          if (code.length < 8 || code === plain(PUBLISHER_PASSWORD)) return reply({ ok: false, error: 'short-code' });
+          if (codes.some(c => plain(c.code) === code)) return reply({ ok: false, error: 'same-code' });
+          if (codes.length >= 30) return reply({ ok: false, error: 'many-codes' });
+          codes.push({ code: code, name: String(ask.add.name || 'Code').slice(0, 60), made: new Date().toISOString().slice(0, 10) });
+        }
+        props.setProperty('codes', JSON.stringify(codes));
+        return reply({ ok: true, codes: codes });
       }
       if (ask.action === 'sees') {
         props.setProperty('sees', ask.sees === 'all' ? 'all' : 'lists');
         return reply({ ok: true });
-      }
-      if (ask.action === 'qr') {
-        // One QR code works at a time. A fresh one stops the last one.
-        const code = !ask.fresh && qr || Utilities.getUuid().replace(/-/g, '').slice(0, 20);
-        props.setProperty('qr', code);
-        return reply({ ok: true, code: code });
       }
       if (ask.action === 'book' || ask.action === 'lists') {
         const now = Number(props.getProperty(ask.action + 'Version') || 0);
@@ -57,14 +56,14 @@ function doPost(e) {
   }
 }
 
-function get(ask, role, props, guest) {
+function get(ask, role, props) {
   const v = { book: Number(props.getProperty('bookVersion') || 0), lists: Number(props.getProperty('listsVersion') || 0) };
   // Members get only the songs in the published lists, unless the publisher has opened up the whole book.
   const all = props.getProperty('sees') === 'all', some = role !== 'publisher' && !all;
   if (some && v.book) v.book = v.book + '/' + v.lists;
   const raw = {};
   for (const k of ['book', 'lists']) if (v[k] && v[k] !== ask[k]) raw[k] = some && k === 'book' ? listedSongs(props) : read(k, props);
-  return reply({ ok: true, role: role, guest: guest, sees: all ? 'all' : 'lists', hasPasscode: !!props.getProperty('passcode'), bookVersion: v.book, listsVersion: v.lists }, raw);
+  return reply({ ok: true, role: role, sees: all ? 'all' : 'lists', codes: role === 'publisher' ? allCodes(props) : undefined, bookVersion: v.book, listsVersion: v.lists }, raw);
 }
 
 function listedSongs(props) {
@@ -76,6 +75,25 @@ function listedSongs(props) {
 
 // Capitals and spaces don't matter, because phones like to add them.
 function tidy(s) { return String(s || '').toLowerCase().replace(/\s+/g, ''); }
+function plain(s) { return tidy(s).replace(/-/g, ''); }
+
+// Each code lets members in, as a link, a QR code or a typed passcode, until the publisher stops it.
+function allCodes(props) {
+  const saved = props.getProperty('codes');
+  if (saved) return JSON.parse(saved);
+  // Codes from before there was a list keep working until they are stopped.
+  const out = [], group = props.getProperty('passcode'), qr = props.getProperty('qr');
+  if (qr) out.push({ code: qr, name: 'Earlier QR code and link', made: '' });
+  if (group) out.push({ code: group, name: 'Earlier passcode', made: '' });
+  return out;
+}
+// Eight letters and figures, leaving out the ones that look alike.
+function newCode() {
+  const from = 'abcdefghjkmnpqrstuvwxyz23456789';
+  let out = '';
+  for (let i = 0; i < 8; i++) out += from[parseInt(Utilities.getUuid().slice(0, 8), 16) % from.length];
+  return out;
+}
 
 const NAMES = { book: 'songbook.json', lists: 'song-lists.json' };
 function read(kind, props) {
