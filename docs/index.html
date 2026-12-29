@@ -3,14 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Kirtan search</title>
+<title>Kirtan Search</title>
 <meta name="claude:search" content="A searchable kirtan songbook. Type any spelling of a title, a lyric line or a page number, or browse by category, ragam, deity, composer, language and album, and combine them. Tap a song to read its lyrics. Kumkum red header, white reading page. Also a bhajan lyrics finder.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta+Malar:wght@400;500;700&display=swap">
+<link rel="icon" href="./icons/icon-48.png" type="image/png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Kirtans">
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
 <header>
-<div class="top"><h1>Kirtan search</h1><button id="lists">Song lists</button><button id="update">Settings</button></div>
+<div class="top"><h1><img src="./icons/icon-192.png" alt="" width="40" height="40">Kirtan Search</h1><button id="lists">Song lists</button><button id="update">Settings</button></div>
 <div class="box"><input id="q" type="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Title, lyrics or page number" aria-label="Search songs"><button id="clear" aria-label="Clear search" hidden>×</button></div>
 <nav id="tabs" aria-label="Browse by"></nav>
 </header>
