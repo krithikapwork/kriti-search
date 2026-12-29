@@ -29,4 +29,12 @@ export function combine(mine, removed, published) {
   }
   return { lists: [...out.values()], copies };
 }
+// After publishing: take what was published, but keep anything changed here while it was being sent.
+export function published(mine, removed, sentLists, sentRemoved, out) {
+  const sent = new Map(sentLists.map(l => [l.id, JSON.stringify(l)])), now = new Map(out.map(l => [l.id, l])), had = new Set(sentRemoved.map(r => r.id));
+  const left = removed.filter(r => !had.has(r.id)).map(r => ({ ...r, rev: now.get(r.id)?.rev || r.rev })), gone = new Set(left.map(r => r.id));
+  const changed = mine.filter(l => l.dirty && sent.get(l.id) !== JSON.stringify(l)).map(l => ({ ...l, rev: now.get(l.id)?.rev || l.rev }));
+  const keep = new Set(changed.map(l => l.id));
+  return { lists: [...out.filter(l => !keep.has(l.id) && !gone.has(l.id)), ...changed], removed: left };
+}
 export const asText = (list, link) => [`*${list.name}*`, list.date && day(list.date), list.note, '', ...list.songs.map((s, i) => `${i + 1}. ${s.title}${s.page ? ` (p. ${s.page})` : ''}`), '', link].filter((x, i, a) => x !== undefined && x !== false && (x || a[i - 1])).join('\n').trim();

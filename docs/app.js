@@ -69,7 +69,12 @@ const member = () => state.group?.role === 'user';
 const keep = () => { $('update').textContent = heading(); return saveState(state); };
 const heading = () => member() ? 'About' : group.ready && !state.group ? 'Sign in' : 'Settings';
 function openList(id) { facet = 'lists'; listId = id; target = null; $('q').value = ''; update(); go(''); }
-function change(l, f) { f(l); l.dirty = true; keep(); update(); }
+// Syncing replaces the events with fresh copies, so always change the current one, not the copy a button or form was opened with.
+function change(l, f) {
+  let now = getList(l.id);
+  if (!now) state.lists.push(now = l);
+  f(now); now.dirty = true; keep(); update();
+}
 function toggle(l, s) {
   change(l, l => { const i = l.songs.findIndex(x => x.id === s.id); if (i < 0) l.songs.push({ id: s.id, title: s.title }); else l.songs.splice(i, 1); });
 }
@@ -84,6 +89,7 @@ function addButton(s) {
 function status(l) { return !l.dirty ? '' : publisher() ? 'not published yet' : 'only on this device'; }
 function publishBar() {
   const n = waiting();
+  if (publishing) return [el('button', { className: 'main', textContent: 'Publishing…', disabled: true })];
   return publisher() && n ? [el('button', { className: 'main', textContent: 'Publish to everyone', onclick: publishLists })] : [];
 }
 function showLists() {
@@ -110,7 +116,7 @@ function showList(l) {
   } }));
   if (edit) acts.append(...(mayAdd() ? [el('button', { textContent: 'Use again', onclick() { const c = { ...structuredClone(l), id: L.newId(), rev: '', date: '', dirty: true }; state.lists.push(c); keep(); openList(c.id); editList(c); } })] : []),
     el('button', { textContent: 'Delete', onclick(e) {
-      if (e.target.dataset.sure) { state.lists = state.lists.filter(x => x !== l); if (l.rev) state.removed.push({ id: l.id, rev: l.rev }); keep(); listId = null; update(); }
+      if (e.target.dataset.sure) { const now = getList(l.id) || l; state.lists = state.lists.filter(x => x.id !== l.id); if (now.rev) state.removed.push({ id: l.id, rev: now.rev }); keep(); listId = null; update(); }
       else { e.target.dataset.sure = 1; e.target.textContent = 'Tap again to delete'; }
     } }));
   $('count').replaceChildren(el('button', { id: 'reset', textContent: 'All events', onclick() { listId = null; update(); } }));
@@ -143,24 +149,28 @@ $('edit-form').onsubmit = e => {
   if (editing) change(editing, l => Object.assign(l, v));
   else { const l = { id: L.newId(), ...v, songs: [], rev: '', dirty: true }; state.lists.push(l); keep(); openList(l.id); }
 };
-async function publishLists(e) {
-  const b = e.target; b.disabled = true; b.textContent = 'Publishing…';
+let publishing = false;
+async function publishLists() {
+  if (publishing) return;
+  publishing = true; let trouble = '', copied = false; update();
   try {
-    const g = state.group, sent = JSON.stringify([state.lists, state.removed]);
+    const g = state.group;
     let base = g.listsVersion || 0, published = null;
     if (base) { const r = await group.ask('get', g.pass, { book: g.bookVersion }); published = r.lists || []; base = r.listsVersion; }
     for (let tries = 0; ; tries++) {
-      const { lists, copies } = L.combine(state.lists, state.removed, published || []);
+      const sent = structuredClone([state.lists, state.removed]);
+      const { lists, copies } = L.combine(...sent, published || []);
       try {
         const r = await group.ask('lists', g.pass, { base, data: lists });
-        // Changes made while this was being sent stay unpublished.
-        if (sent === JSON.stringify([state.lists, state.removed])) { state.lists = lists; state.removed = []; }
-        g.listsVersion = r.version; await keep(); update();
-        if (copies) $('count').prepend(el('span', { textContent: 'Someone else had changed the same event, so both copies are here. ' }));
-        return;
+        Object.assign(state, L.published(state.lists, state.removed, ...sent, lists));
+        g.listsVersion = r.version; await keep(); copied = copies > 0;
+        break;
       } catch (err) { if (err.code !== 'changed' || tries > 2) throw err; published = err.reply.lists || []; base = err.reply.listsVersion; }
     }
-  } catch (err) { console.error(err); b.disabled = false; b.textContent = 'Publish to everyone'; $('count').prepend(el('span', { textContent: (err.friendly || 'That didn’t publish. Please try again.') + ' ' })); }
+  } catch (err) { console.error(err); trouble = err.friendly || 'That didn’t publish. Please try again.'; }
+  publishing = false; update();
+  if (copied) trouble = 'Someone else had changed the same event, so both copies are here.';
+  if (trouble) $('count').prepend(el('span', { textContent: trouble + ' ' }));
 }
 
 function browse(q) {
@@ -340,9 +350,11 @@ $('file').onchange = e => {
 };
 // Fetch whatever is newer than this device has. True if anything changed.
 async function refresh(pass) {
-  const g = state.group;
+  const g = state.group, asked = g?.listsVersion;
   const r = await group.ask('get', pass, { book: book?.from === 'group' ? g?.bookVersion : 0, lists: g?.listsVersion });
   state.group = { pass, role: r.role, guest: !!r.guest, sees: r.sees, hasPasscode: r.hasPasscode, bookVersion: r.bookVersion, listsVersion: r.listsVersion };
+  // An answer that was overtaken by a publish from this device is out of date.
+  if (g && g.pass === pass && (g.listsVersion !== asked || publishing)) { r.lists = undefined; state.group.listsVersion = g.listsVersion; }
   if (r.lists) state.lists = L.receive(state.lists, state.removed, r.lists);
   // The publisher may be trying out a book that isn't published yet; don't replace it.
   const take = r.book && !(r.role === 'publisher' && book && book.from !== 'group');

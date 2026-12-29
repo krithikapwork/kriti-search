@@ -81,3 +81,14 @@ test('the version people see matches the saved copy', () => {
   const read = f => fs.readFileSync(new URL('../docs/' + f, import.meta.url), 'utf8');
   assert.equal(read('index.html').match(/version (\d+)/)[1], read('sw.js').match(/kirtan-app-(\d+)/)[1]);
 });
+
+test('changes made while publishing are kept, without a duplicate', async () => {
+  const { published, combine } = await import('../docs/lists.js');
+  const a = { id: 'a', name: 'Old', songs: [], rev: '1', dirty: true }, b = { id: 'b', name: 'B', songs: [], rev: '1', dirty: true };
+  const out = combine([a, b], [], [{ ...a, dirty: undefined }]).lists;
+  const r = published([{ ...a, name: 'Hanumath Jayanthi' }, b], [], [a, b], [], out);
+  assert.deepEqual(r.lists.map(l => [l.name, !!l.dirty]), [['B', false], ['Hanumath Jayanthi', true]]);
+  const again = combine(r.lists, r.removed, out); assert.equal(again.copies, 0); assert.equal(again.lists.length, 2);
+  const d = published([b], [{ id: 'a', rev: '1' }], [a, b], [], out); assert.deepEqual(d.lists.map(l => l.id), ['b']);
+  assert.deepEqual(combine(d.lists, d.removed, out).lists.map(l => l.id), ['b'], 'an event deleted meanwhile stays deleted');
+});
