@@ -24,7 +24,7 @@ Only the songs in the published song lists. The script leaves the rest out, so o
 
 ## Satsang QR code
 
-In **Settings**, the publisher can open **QR code for satsang**. Whoever scans it gets in without typing. It works until the publisher makes a new one or changes the passcode; then people who came in with it are locked out the next time they are online. It gives member access only.
+In **Settings**, the publisher can open **QR code for satsang**. Whoever scans it, or taps the link from **Copy link**, gets in without typing. It works until the publisher makes a new one or changes the passcode; then people who came in with it are locked out the next time they are online. It gives member access only.
 
 ## What the passcode does
 

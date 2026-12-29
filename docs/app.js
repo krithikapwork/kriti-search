@@ -333,21 +333,23 @@ $('sees').onchange = e => { const sees = e.target.value; job(async () => { await
 $('pubbook').onclick = () => job(shareBook);
 $('recode').onsubmit = e => { e.preventDefault(); job(async () => { await group.ask('passcode', state.group.pass, { passcode: $('newpass').value }); state.group.hasPasscode = true; await keep(); return `The group passcode is now: ${$('newpass').value.trim()}. Everyone will need to type it the next time they’re online. The old QR code has stopped too.`; }); };
 // ---- Satsang QR code ----
-let qrFile = null;
+let qrFile = null, qrLink = '';
 async function showQr(fresh) {
   $('qr-say').textContent = fresh ? 'Making a new one…' : 'Getting the QR code…';
-  $('qr-share').disabled = $('qr-new').disabled = true;
+  $('qr-share').disabled = $('qr-copy').disabled = $('qr-new').disabled = true; $('qr-copy').textContent = 'Copy link';
   try {
     const { code } = await group.ask('qr', state.group.pass, { fresh });
-    const blob = await poster(group.inviteLink(code, location.href.split('#')[0]));
+    const link = group.inviteLink(code, location.href.split('#')[0]), blob = await poster(link);
+    qrLink = link;
     URL.revokeObjectURL($('qr-img').src);
     $('qr-img').src = URL.createObjectURL(blob); $('qr-img').hidden = false;
     qrFile = new File([blob], 'satsang-qr.png', { type: 'image/png' });
-    $('qr-say').textContent = (fresh ? 'This is the new QR code. The old one has stopped. ' : '') + 'Anyone who scans it gets in without a passcode, until you make a new one.';
+    $('qr-say').textContent = (fresh ? 'This is the new QR code. The old one has stopped. ' : '') + 'Anyone who scans it or taps the link gets in without a passcode, until you make a new one.';
   } catch (e) { console.error(e); $('qr-say').textContent = e.friendly || 'That didn’t work. Please try again.'; }
-  $('qr-share').disabled = !qrFile; $('qr-new').disabled = false;
+  $('qr-share').disabled = $('qr-copy').disabled = !qrFile; $('qr-new').disabled = false;
 }
 $('qr').onclick = () => { $('book').close(); qrFile = null; $('qr-img').hidden = true; $('qrbox').showModal(); showQr(false); };
+$('qr-copy').onclick = async e => { try { await navigator.clipboard.writeText(qrLink); e.target.textContent = 'Copied. Paste it in your message.'; } catch { e.target.textContent = 'Couldn’t copy'; } };
 $('qr-close').onclick = () => $('qrbox').close();
 $('qr-new').onclick = e => {
   const b = e.target;
@@ -368,7 +370,7 @@ async function scanned(code) {
   catch (e) {
     console.error(e);
     if (!book) $('count').textContent = 'No songbook on this device yet.';
-    openBook(); say(e.code === 'wrong-code' ? 'This QR code has stopped working. Scan the newest one, or type the group passcode.' : e.friendly || 'That didn’t work. Please scan it again.');
+    openBook(); say(e.code === 'wrong-code' ? 'This QR code or link has stopped working. Ask for the newest one, or type the group passcode.' : e.friendly || 'That didn’t work. Please scan it or tap it again.');
   }
   return true;
 }
@@ -393,7 +395,7 @@ async function look() {
   catch (e) {
     if (e.code !== 'wrong-code') return;
     await leave(); openBook();
-    say(guest ? 'The satsang QR code has changed. Scan the newest one, or type the group passcode.' : 'The passcode has changed. Ask your group for the new one.');
+    say(guest ? 'The satsang QR code and link have changed. Ask for the newest one, or type the group passcode.' : 'The passcode has changed. Ask your group for the new one.');
   }
 }
 if (!invite) look();
