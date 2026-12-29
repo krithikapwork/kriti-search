@@ -56,6 +56,7 @@ function update() {
 // ---- Song lists ----
 const getList = id => state.lists.find(l => l.id === id);
 const publisher = () => state.group?.role === 'publisher';
+const mayAdd = () => !group.ready || publisher(); // members only read lists
 const mayEdit = l => !group.ready || publisher() || l.dirty || !l.rev;
 const waiting = () => state.removed.length + state.lists.filter(l => l.dirty).length;
 const keep = () => saveState(state);
@@ -85,7 +86,8 @@ function showLists() {
   const { coming, past } = L.sorted(state.lists);
   $('count').replaceChildren(el('span', { textContent: state.lists.length ? count(state.lists.length, 'song list') : 'No song lists yet.' }), ...publishBar());
   const row = l => { const b = el('button', {}, el('b', { textContent: l.name }), el('span', { textContent: [l.date && L.day(l.date), count(l.songs.length, 'song'), status(l)].filter(Boolean).join(' · ') })); b.dataset.list = l.id; return el('li', {}, b); };
-  $('list').append(el('li', {}, el('button', { className: 'new', textContent: '+ New song list', onclick: () => editList() })), ...coming.map(row));
+  if (mayAdd()) $('list').append(el('li', {}, el('button', { className: 'new', textContent: '+ New song list', onclick: () => editList() })));
+  $('list').append(...coming.map(row));
   if (publisher() && state.group.sees === 'lists') $('list').prepend(el('li', { className: 'hint', textContent: 'Members can see only the songs in your published lists.' }));
   if (past.length) $('list').append(el('li', { className: 'head', textContent: 'Past lists' }), ...past.map(row));
 }
@@ -98,7 +100,7 @@ function showList(l) {
     const text = L.asText({ ...l, songs: l.songs.map(s => ({ ...s, page: byId.get(s.id)?.page })) }, location.href.split('#')[0]);
     try { await navigator.clipboard.writeText(text); e.target.textContent = 'Copied'; } catch { e.target.textContent = 'Couldn’t copy'; }
   } }));
-  if (edit) acts.append(el('button', { textContent: 'Use again', onclick() { const c = { ...structuredClone(l), id: L.newId(), rev: '', date: '', dirty: true }; state.lists.push(c); keep(); openList(c.id); editList(c); } }),
+  if (edit) acts.append(...(mayAdd() ? [el('button', { textContent: 'Use again', onclick() { const c = { ...structuredClone(l), id: L.newId(), rev: '', date: '', dirty: true }; state.lists.push(c); keep(); openList(c.id); editList(c); } })] : []),
     el('button', { textContent: 'Delete', onclick(e) {
       if (e.target.dataset.sure) { state.lists = state.lists.filter(x => x !== l); if (l.rev) state.removed.push({ id: l.id, rev: l.rev }); keep(); listId = null; update(); }
       else { e.target.dataset.sure = 1; e.target.textContent = 'Tap again to delete'; }
