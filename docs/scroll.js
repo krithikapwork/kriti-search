@@ -3,7 +3,7 @@ export const LEVELS = 20, USUAL = 6;
 export const linesAMinute = level => 4 * 1.22 ** (level - 1); // 4 to about 175
 export const clock = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
-// `turned(on)` is called when scrolling starts or stops: its own buttons only show while it runs.
+// `turned(on)` is called when scrolling starts or stops: its speed buttons only show while it runs.
 export function makeScroller(read, store, el, turned) {
   let id = null, level = USUAL, playing = false, begun = false, held = false, awake = null;
   let pos = 0, last = 0, glide = 0, quiet = 0, then = 0, frame = 0, end = 0, line = 32, said = '';
@@ -23,8 +23,8 @@ export function makeScroller(read, store, el, turned) {
     b.onclick = () => { if (long) long = false; else speed(d); };
   }
   const bar = el('div', { id: 'roll', role: 'group', ariaLabel: 'Auto scroll' },
-    button('↑', 'Back a few lines', () => jump(-1)), play, button('↓', 'Forward a few lines', () => jump(1)),
-    el('i'), slow, el('span', {}, num, time), fast);
+    play, slow, el('span', {}, num, time), fast,
+    button('↑', 'Back a few lines', () => jump(-1)), button('↓', 'Forward a few lines', () => jump(1)));
 
   function measure() {
     const words = read.querySelector('#lyrics'); if (!words) return;

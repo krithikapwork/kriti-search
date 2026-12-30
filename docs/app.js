@@ -256,12 +256,13 @@ const roomy = matchMedia('(min-width:761px) and (min-height:560px)'); // a lapto
 let letters = null, note = null; // of the song being shown
 const aside = el('div', { id: 'aside' });
 const bar = el('div', { className: 'bar' }), sizes = el('div', { className: 'sizes' }); // a laptop's top line, and A− A+
-const foot = el('div', { id: 'foot' }); $('read').after(foot); // moving between songs, or auto scroll's buttons while it runs
+const foot = el('div', { id: 'foot' }); $('read').after(foot); // moving between songs, and auto scroll
 function arrange() {
   const title = $('title');
-  if (roomy.matches) { bar.replaceChildren(title, sizes); dock.prepend(bar); } else { bar.remove(); dock.after(title); title.after(sizes); }
+  if (roomy.matches) { bar.replaceChildren(title, sizes); dock.prepend(bar); } else { bar.remove(); dock.after(title); }
   if (letters) roomy.matches ? title.after(letters) : $('lead').after(letters);
   if (note) roomy.matches ? aside.prepend(note) : $('lyrics').before(note);
+  if (!roomy.matches) $('lyrics').before(sizes); // below the note, right at the words
 }
 roomy.addEventListener('change', () => { if (open) { arrange(); scroller.measure(); } });
 const dock = el('div', { id: 'dock' }); // stays in place when a song is drawn again, so a recording plays on
@@ -319,7 +320,7 @@ function show() {
   letters?.remove(); note?.remove();
   letters = kinds.length > 1 ? el('div', { id: 'script', role: 'group', ariaLabel: 'Letters' }, ...kinds.map(([k, name]) => { const b = el('button', { textContent: name, onclick() { store.set('kirtan-script', k); show(); } }); b.setAttribute('aria-pressed', k === kind); return b; })) : null;
   sizes.replaceChildren(el('button', { textContent: 'A−', ariaLabel: 'Smaller text', onclick: size(-2) }), el('button', { textContent: 'A+', ariaLabel: 'Larger text', onclick: size(2) }));
-  foot.replaceChildren(el('div', { id: 'nav' }, el('button', { id: 'back', textContent: 'Back', onclick: () => go('') }), scroller.start, el('i'), ...add, step('Previous', -1), step('Next', 1)), scroller.bar);
+  foot.replaceChildren(el('div', { id: 'nav' }, el('button', { id: 'back', textContent: 'Back', onclick: () => go('') }), scroller.start, scroller.bar, el('i'), ...add, step('Previous', -1), step('Next', 1)));
   dock.hidden = false;
   if (dock.parentNode === read) { for (const x of [...read.children]) if (x !== dock) x.remove(); }
   else { dock.replaceChildren(aside); read.replaceChildren(dock); }
