@@ -139,6 +139,7 @@ export function makePlayer(el, moved) {
     box, close,
     get song() { return song; },
     get busy() { return !!song; },
+    get playing() { return playing; },
     open(s, i = 0) {
       tunes = tunesOf(s); if (!tunes[i]) return;
       song = s.id; box.hidden = false; choose.hidden = tunes.length < 2;

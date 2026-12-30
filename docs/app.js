@@ -299,6 +299,9 @@ function show() {
   if (cats.length) read.append(el('div', { className: 'gap' }), el('p', { className: 'facts', textContent: 'Found in' }), el('div', { className: 'cats' }, ...cats.map(g => el('button', { textContent: g.name, onclick: () => pick(g, true) }))));
   scroller.open(s.id);
   if (first) first.scrollIntoView({ block: 'center' });
+  // After an update, carry on from the same place.
+  let was = null; try { was = JSON.parse(sessionStorage.getItem('kirtan-at')); sessionStorage.removeItem('kirtan-at'); } catch {}
+  if (was?.id === s.id) read.scrollTop = was.top;
 }
 
 const size = +store.get('kirtan-size'); if (size) root.style.setProperty('--size', size + 'px');
@@ -698,13 +701,32 @@ $('fresh').onclick = () => job(async () => {
   location.reload();
   return 'Reloading…';
 });
-// A newer version loads by itself once nobody is in the middle of something.
-let newer = false;
-const swap = () => { if (newer && !busy && !scroller?.busy && !player?.busy && !document.querySelector('dialog[open]') && !$('q').value) location.reload(); };
+// A newer version loads by itself when that won't disturb anyone, and otherwise offers a button. The search, the song and the place in it are kept.
+let newer = false, back = 0, touched = Date.now();
+const writing = () => busy || document.querySelector('#edit[open],#song[open],#star[open]') || (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && document.activeElement.value && Date.now() - touched < (document.activeElement === $('q') ? 4000 : 60000));
+const reload = () => {
+  if (open) try { sessionStorage.setItem('kirtan-at', JSON.stringify({ id: open, top: $('read').scrollTop })); } catch {}
+  location.reload();
+};
+function swap() {
+  if (!newer) return;
+  // Coming back to the app is a good moment, and so is a list that nobody has touched for a while. A song on the screen may be being sung.
+  const calm = Date.now() - back < 15000 || (!open && Date.now() - touched > 20000);
+  if (calm && !writing() && !scroller?.playing && !player?.playing && !document.querySelector('#qrbox[open]')) return reload();
+  $('newer').hidden = false;
+}
+$('newer').onclick = reload;
+for (const e of ['pointerdown', 'keydown', 'wheel']) addEventListener(e, () => { touched = Date.now(); back = 0; }, { capture: true, passive: true });
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { newer = true; swap(); } });
   navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) { swap(); reg.update().catch(() => {}); } });
+    let asked = Date.now();
+    const check = () => { if (document.hidden) return; swap(); if (Date.now() - asked > 5000) { asked = Date.now(); reg.update().catch(() => {}); } };
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { back = Date.now(); check(); } });
+    addEventListener('pageshow', e => { if (e.persisted) { back = Date.now(); check(); } });
+    addEventListener('online', check);
+    setInterval(() => { if (newer) swap(); }, 5000);
+    setInterval(check, 600000); // for an app that is never closed
   }).catch(() => {});
 }

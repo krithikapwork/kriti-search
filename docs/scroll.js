@@ -91,6 +91,7 @@ export function makeScroller(read, store, el) {
 
   return {
     get busy() { return begun; },
+    get playing() { return playing; },
     measure,
     // Called each time the song page is drawn; the bar goes last, so it can stay at the foot of the screen.
     open(song) {
