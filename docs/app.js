@@ -308,7 +308,7 @@ function openBook(to = page) {
   }[page];
   $('have').hidden = !$('have').textContent;
   $('row-songs').textContent = !book ? 'Start here: publish the songbook PDFs' : book && book.from !== 'group' ? 'A book is waiting to be published' : 'Your own song, or a new book PDF';
-  $('row-share').textContent = g?.passcode ? `Passcode ${g.passcode}` : 'Link, QR code and passcode';
+  drawRow();
   $('row-members').textContent = `They see ${g?.sees === 'lists' ? 'only your event songs' : 'the whole book'}`;
   $('row-about').textContent = `${$('ver').textContent.replace('App version', 'Version')}, updates and sign out`;
   $('sees').value = g?.sees || 'all';
@@ -469,10 +469,18 @@ async function openShare() {
     const blob = await poster(group.appLink());
     $('qr-img').src = URL.createObjectURL(blob); qrFile = new File([blob], 'kirtan-qr.png', { type: 'image/png' });
   }
-  // The passcode may have been changed from another of the publisher's devices.
-  const g = state.group, p = g.passcode;
-  if (p) try { await group.ask('get', p, { book: g.sees === 'all' ? g.bookVersion : `${g.bookVersion}/${g.listsVersion}`, lists: g.listsVersion }); }
-  catch (e) { if (e.code === 'wrong-code' && state.group?.passcode === p) { state.group.passcode = undefined; keep(); drawShare('The passcode was changed on another device. To see one here, make a new one.'); } }
+  checkPasscode();
+}
+// The passcode may have been changed from another of the publisher's devices.
+async function checkPasscode() {
+  const g = state.group, p = g?.passcode;
+  if (!p) return;
+  try { await group.ask('get', p, { book: g.sees === 'all' ? g.bookVersion : `${g.bookVersion}/${g.listsVersion}`, lists: g.listsVersion }); }
+  catch (e) { if (e.code === 'wrong-code' && state.group?.passcode === p) { state.group.passcode = undefined; keep(); drawRow(); drawShare('The passcode was changed on another device. To see one here, make a new one.'); } }
+}
+function drawRow() {
+  const p = state.group?.passcode;
+  $('row-share').replaceChildren(...(p ? ['Current passcode', el('strong', { textContent: p })] : ['Link, QR code and passcode']));
 }
 $('qr').onclick = openShare;
 $('qr-new').onclick = async e => {
@@ -482,7 +490,7 @@ $('qr-new').onclick = async e => {
   const p = group.newPasscode(state.group.passcode); let note;
   try { await group.ask('passcode', state.group.pass, { passcode: p }); state.group.passcode = p; await keep(); note = 'This is the new passcode. The old one has stopped, so send this to your group.'; }
   catch (err) { console.error(err); note = err.friendly || 'That didn’t work. Please try again.'; }
-  b.disabled = $('qr-copy').disabled = false; drawShare(note);
+  b.disabled = $('qr-copy').disabled = false; drawShare(note); $('qrbox').scrollTop = 0;
 };
 $('qr-copy').onclick = async e => { try { await navigator.clipboard.writeText(group.message(group.appLink(), state.group.passcode)); e.target.textContent = 'Copied. Paste it in your message.'; } catch { e.target.textContent = 'Couldn’t copy'; } };
 $('qr-close').onclick = () => $('qrbox').close();
@@ -507,7 +515,7 @@ async function scanned(code) {
   return true;
 }
 $('leave').onclick = () => job(async () => { await leave(); return 'Signed out.'; });
-$('update').onclick = () => openBook('menu');
+$('update').onclick = () => { openBook('menu'); if (publisher()) checkPasscode(); };
 $('close').onclick = () => $('book').close();
 
 state = { ...state, ...await loadState() };
