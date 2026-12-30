@@ -139,11 +139,11 @@ dialog .tick{display:flex!important;align-items:center;gap:10px;font-weight:400!
 .view{display:flex;gap:4px;align-items:flex-start}.view button{width:44px;flex:none}.screen{flex:1;min-width:200px;height:200px;background:#000;border-radius:8px;overflow:hidden}.screen iframe{display:block;border:0}
 .line{display:flex;align-items:center;gap:6px;margin-top:4px}.line small{color:var(--soft);font-size:14px;min-width:34px;text-align:center}
 /* One slider: the part between the two handles is yellow, and the thin mark is the place being played. */
-.track{--w:calc(100% - 22px);position:relative;flex:1;height:44px;touch-action:none;cursor:pointer}
-.track::before,.track i{content:'';position:absolute;top:19px;height:6px;border-radius:3px}.track::before{left:0;right:0;background:var(--line)}
-.track i{left:calc(11px + var(--start,0)*var(--w));width:calc((var(--end,1) - var(--start,0))*var(--w));background:var(--hit)}
+.track{--w:calc(100% - 44px);position:relative;flex:1;height:44px;touch-action:none;cursor:pointer}
+.track::before,.track i{content:'';position:absolute;top:19px;height:6px;border-radius:3px}.track::before{left:11px;right:11px;background:var(--line)}
+.track i{left:calc(22px + var(--start,0)*var(--w));width:calc((var(--end,1) - var(--start,0))*var(--w));background:var(--hit)}
 .track span{position:absolute;top:6px;height:32px;width:22px;left:calc(var(--start,0)*var(--w));border-radius:7px;background:var(--band);border:2px solid var(--bg)}
-#player .track .end{height:32px}.track .end{left:calc(var(--end,1)*var(--w))}.track .at{left:calc(var(--at,0)*var(--w) + 9px);width:4px;top:10px;height:24px;border:0;border-radius:2px;background:var(--ink)}
+#player .track .end{height:32px}.track .end{left:calc(22px + var(--end,1)*var(--w))}.track .at{left:calc(var(--at,0)*var(--w) + 17px);width:10px;top:2px;height:40px;border-radius:5px;background:var(--ink)}
 .keys{display:flex;align-items:center;justify-content:space-between;gap:2px}.keys button{flex:1 1 0}.keys b{min-width:46px;text-align:center;font-size:16px}.keys small{font-size:13px;color:var(--soft);margin-left:1px}
 #player .go{background:var(--band);color:#fff;font-size:20px;flex-grow:1.2}#player .keys button:last-child{font-size:16px;font-weight:700;flex-grow:1.3;border:1px solid var(--soft);margin-left:4px}
 #player p{margin:4px 0 0;font-size:15px}#player p:empty{display:none}#player p a{color:var(--red);font-weight:700}

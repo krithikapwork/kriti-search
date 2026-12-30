@@ -30,15 +30,16 @@ const loadApi = () => api ||= new Promise((yes, no) => {
 
 const LEAST = 1; // the shortest part, in seconds
 export const SPEEDS = [.5, .75, 1, 1.25, 1.5];
-// Which of the slider's three points a finger at x takes hold of: an end of the part when it is close to one, or else the place being played.
-export function grab(x, start, end, reach = 24) {
-  const a = Math.abs(x - start), b = Math.abs(x - end);
+// Which of the slider's three points a finger at x takes hold of: a handle when it is on one, or else the place being played.
+// The handles are 22 wide and stand just outside the part, so they never cover the place being played.
+export function grab(x, start, end, reach = 18) {
+  const a = Math.abs(x - (start - 11)), b = Math.abs(x - (end + 11));
   if (Math.min(a, b) > reach) return 'at';
-  return a === b ? (x < start ? 'start' : 'end') : a < b ? 'start' : 'end';
+  return a < b ? 'start' : 'end';
 }
 export function makePlayer(el, moved) {
   let song = null, tunes = [], now = 0, yt = null, ready = false, turn = 0, timer = 0, hint = 0, playing = false, speed = 1, length = 0, at = 0, seen = -1, since = 0;
-  let start = 0, end = null, loop = false, held = null, sent = 0; // `end` is null until it is moved: the whole recording
+  let start = 0, end = null, loop = false, held = null, off = 0, sent = 0; // `end` is null until it is moved: the whole recording
   const button = (text, name, onclick) => el('button', { type: 'button', textContent: text, ariaLabel: name, onclick });
   const go = button('', 'Play', () => { if (playing) yt.pauseVideo(); else { yt.playVideo(); expect(); } });
   const back = button('«', 'Back 30 seconds', () => seek(at - 30)), on = button('»', 'Forward 30 seconds', () => seek(at + 30));
@@ -48,7 +49,7 @@ export function makePlayer(el, moved) {
   const time = el('small'), total = el('small'), note = el('p', { role: 'status' });
   const point = (k, name) => { const x = el('span', { className: k, tabIndex: 0, role: 'slider', ariaLabel: name }); x.onkeydown = e => { const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (d && ready) { e.preventDefault(); put(k, (k === 'at' ? at : k === 'start' ? start : last()) + d); settle(k); } }; return x; };
   const points = { at: point('at', 'Place in the recording'), start: point('start', 'Start of the part'), end: point('end', 'End of the part') };
-  const track = el('div', { className: 'track' }, el('i'), points.at, points.start, points.end);
+  const track = el('div', { className: 'track' }, el('i'), points.start, points.end, points.at);
   const choose = el('div', { className: 'tunes', role: 'group', ariaLabel: 'Tune' }), screen = el('div', { className: 'screen' });
   const box = el('div', { id: 'player', role: 'group', ariaLabel: 'Recording', hidden: true }, choose,
     el('div', { className: 'view' }, screen, button('×', 'Close the recording', () => { close(); moved(); })),
@@ -82,14 +83,14 @@ export function makePlayer(el, moved) {
   }
   // Let go of the end and its last two seconds are heard; anything else plays on from where it was put.
   function settle(k) { if (k === 'end' && end >= length - .5) end = null; seek(k === 'end' ? Math.max(start, last() - 2) : at); }
-  const spotted = e => { const r = track.getBoundingClientRect(); return [e.clientX - r.left - 11, r.width - 22]; }; // the handles are 22 wide
+  const spotted = e => { const r = track.getBoundingClientRect(); return [e.clientX - r.left - 22, r.width - 44]; };
   track.onpointerdown = e => {
     if (!ready || !length || held) return;
-    const [x, w] = spotted(e); held = grab(x, start / length * w, last() / length * w);
+    const [x, w] = spotted(e); held = grab(x, start / length * w, last() / length * w); off = held === 'at' ? 0 : x - (held === 'start' ? start : last()) / length * w; // so a handle doesn't jump when touched
     try { track.setPointerCapture(e.pointerId); } catch {}
     if (held === 'at') put('at', x / w * length); tell();
   };
-  track.onpointermove = e => { if (!held) return; const [x, w] = spotted(e); put(held, x / w * length); };
+  track.onpointermove = e => { if (!held) return; const [x, w] = spotted(e); put(held, (x - off) / w * length); };
   track.onpointerup = track.onpointercancel = () => { if (!held) return; const k = held; held = null; if (ready) settle(k); };
   function seek(t) {
     if (!ready) return;

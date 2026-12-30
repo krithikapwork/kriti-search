@@ -13,6 +13,6 @@ test('tunes are the song link, then the links in its note, each once', () => {
   assert.deepEqual(tunesOf({}), []);
 });
 test('a finger takes the nearer end of the part, or the place being played', () => {
-  assert.equal(grab(5, 0, 300), 'start'); assert.equal(grab(290, 0, 300), 'end'); assert.equal(grab(150, 0, 300), 'at');
-  assert.equal(grab(112, 100, 120), 'end'); assert.equal(grab(90, 100, 100), 'start'); assert.equal(grab(110, 100, 100), 'end');
+  assert.equal(grab(-11, 0, 300), 'start'); assert.equal(grab(311, 0, 300), 'end'); assert.equal(grab(150, 0, 300), 'at');
+  assert.equal(grab(12, 0, 300), 'at'); assert.equal(grab(95, 100, 105), 'start'); assert.equal(grab(110, 100, 105), 'end');
 });
