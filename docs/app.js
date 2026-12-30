@@ -79,6 +79,7 @@ function openList(id) { facet = 'lists'; listId = id; target = null; $('q').valu
 function change(l, f) {
   let now = getList(l.id);
   if (!now) state.lists.push(now = l);
+  if (!now.dirty && now.rev) now.was = L.before(now);
   f(now); now.dirty = true; keep(); update();
 }
 function toggle(l, s) {
@@ -144,7 +145,7 @@ function showList(l) {
     const text = L.asText({ ...l, songs: l.songs.map(s => ({ ...s, page: byId.get(s.id)?.page })) }, location.href.split('#')[0]);
     try { await navigator.clipboard.writeText(text); e.target.textContent = 'Copied'; } catch { e.target.textContent = 'Couldn’t copy'; }
   } }));
-  if (edit) acts.append(...(mayAdd() ? [el('button', { textContent: 'Use again', onclick() { const c = { ...structuredClone(l), id: L.newId(), rev: '', date: '', dirty: true }; state.lists.push(c); keep(); openList(c.id); editList(c); } })] : []),
+  if (edit) acts.append(...(mayAdd() ? [el('button', { textContent: 'Use again', onclick() { const c = { ...structuredClone(l), id: L.newId(), rev: '', was: undefined, date: '', dirty: true }; state.lists.push(c); keep(); openList(c.id); editList(c); } })] : []),
     el('button', { textContent: 'Delete', onclick(e) {
       if (e.target.dataset.sure) { const now = getList(l.id) || l; state.lists = state.lists.filter(x => x.id !== l.id); if (now.rev) state.removed.push({ id: l.id, rev: now.rev }); keep(); listId = null; update(); }
       else { e.target.dataset.sure = 1; e.target.textContent = 'Tap again to delete'; }
@@ -312,7 +313,7 @@ $('q').addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (fac
 $('clear').onclick = () => { setQuery(''); $('q').focus(); };
 $('list').onclick = e => { const d = e.target.closest('button')?.dataset; if (d?.group) pick(groups.byKey.get(d.group)); else if (d?.list) openList(d.list); else if (d?.id) go(d.id); };
 $('more').onclick = () => { advanced = !advanced; facet = listId = null; update(); };
-$('lists').onclick = () => { const on = facet === 'lists'; facet = on ? null : 'lists'; listId = target = null; $('q').value = ''; go(''); update(); };
+$('lists').onclick = () => { const on = facet === 'lists'; facet = on ? null : 'lists'; listId = target = null; $('q').value = ''; go(''); update(); if (on === false) look(); };
 $('left').addEventListener('scroll', e => { const t = e.target; if (!facet && shown < found.hits.length && t.scrollTop + t.clientHeight > t.scrollHeight - 600) more(); });
 addEventListener('hashchange', () => { const code = group.inviteCode(location.hash); if (code) scanned(code); else show(); });
 
@@ -335,8 +336,9 @@ function useBook(b) {
   ix.sorted = [...songs].sort((a, b) => a.title.toLowerCase() < b.title.toLowerCase() ? -1 : 1).map(s => ({ s, line: '' }));
   picks = (book ? picks : v.picks || []).filter(k => groups.byKey.has(k));
   if (!book) { facet = v.facet in FACETS || v.facet === 'lists' ? v.facet : null; listId = v.listId || null; target = v.target || null; $('q').value ||= v.q || ''; }
+  const at = $('read').scrollTop, same = open;
   book = b;
-  update(); show();
+  update(); show(); if (open && open === same) $('read').scrollTop = at; // new words for the song on the screen don't lose the place
 }
 const say = (text, part) => { $('say').textContent = text; $('bar').hidden = part === undefined; if (part !== undefined) $('bar').value = part; };
 const PAGES = { menu: 'Menu', songs: 'Add songs', members: 'Members', about: 'About', join: 'Sign in', local: 'Songbook' };
@@ -472,21 +474,26 @@ $('file').onchange = e => {
   });
 };
 // Fetch whatever is newer than this device has. True if anything changed.
-async function refresh(pass) {
+// `all` asks for the events even if this phone seems to have the newest, in case it was once sent an old copy.
+async function refresh(pass, all) {
   const g = state.group, asked = g?.listsVersion, had = g?.passcode;
-  const r = await group.ask('get', pass, { book: book?.from === 'group' ? g?.bookVersion : 0, lists: g?.listsVersion });
+  const r = await group.ask('get', pass, { book: book?.from === 'group' ? g?.bookVersion : 0, lists: all ? 0 : g?.listsVersion });
   // A newer script tells every publisher device the passcode, unless this one has just changed it.
   const code = r.passcode !== undefined && g?.passcode === had ? group.shown(r.passcode) || undefined : g?.pass === pass ? g.passcode : undefined;
   state.group = { pass, role: r.role, guest: !!r.guest, sees: r.sees, passcode: code, shared: r.passcode !== undefined, bookVersion: r.bookVersion, listsVersion: r.listsVersion };
   // An answer that was overtaken by a publish from this device is out of date.
   if (g && g.pass === pass && (g.listsVersion !== asked || publishing)) { r.lists = undefined; state.group.listsVersion = g.listsVersion; }
+  const seen = JSON.stringify(state.lists);
   if (r.lists) state.lists = L.receive(state.lists, state.removed, r.lists);
   // The publisher may be trying out a book that isn't published yet; don't replace it.
   const take = r.book && !(r.role === 'publisher' && book && book.from !== 'group');
   if (take) { const b = { ...r.book, from: 'group' }; useBook(b); await saveBook(b); }
   await keep();
-  if (r.lists && !take) { const top = $('left').scrollTop; update(); $('left').scrollTop = top; }
-  return !!(r.lists || take);
+  const fresh = r.lists && JSON.stringify(state.lists) !== seen;
+  // Members who see only the event songs get those songs again if the events had been out of date.
+  if (fresh && !take && all && r.role === 'user' && r.sees === 'lists' && g?.listsVersion === r.listsVersion) { state.group.bookVersion = 0; return refresh(pass); }
+  if (fresh && !take) inPlace(update);
+  return !!(fresh || take);
 }
 async function leave() {
   fresh = null; state.group = null; state.lists = state.lists.filter(l => l.dirty); state.removed = []; target = listId = null;
@@ -499,7 +506,7 @@ async function leave() {
   await keep();
 }
 $('join').onsubmit = e => { e.preventDefault(); const pass = group.typedCode($('pass').value.trim()); if (pass.trim()) job(async () => { say('Opening…'); await refresh(pass); page = 'menu'; $('pass').value = ''; if (state.group.role === 'user' && book) { $('book').close(); } return ''; }); };
-$('check').onclick = () => job(async () => { say('Checking…'); return await refresh(state.group.pass) ? 'Updated.' : 'You have the latest book and event songs.'; });
+$('check').onclick = () => job(async () => { say('Checking…'); return await refresh(state.group.pass, true) ? 'Updated.' : 'You have the latest book and event songs.'; });
 $('sees').onchange = e => { const sees = e.target.value; job(async () => { await group.ask('sees', state.group.pass, { sees }); state.group.sees = sees; await keep(); return sees === 'all' ? 'Members can now see the whole book.' : 'Members now see only the songs in your published events.'; }); };
 $('pubbook').onclick = () => job(shareBook);
 // ---- Songs added by hand ----
@@ -674,9 +681,9 @@ else if (!saved) { $('count').textContent = 'No songbook on this device yet.'; o
 // A new passcode locks the group's songs; being offline doesn't.
 let looked = 0;
 async function look() {
-  if (!group.ready || !state.group || busy || scroller?.busy || player?.busy || document.querySelector('#edit[open],#song[open],#qrbox[open],#star[open]') || Date.now() - looked < 60000) return;
+  if (!group.ready || !state.group || busy || scroller?.playing || player?.playing || document.querySelector('#edit[open],#song[open],#qrbox[open],#star[open]') || Date.now() - looked < 20000) return;
   looked = Date.now();
-  try { if (publisher()) { await refresh(state.group.pass); if (!state.group.shared) checkPasscode(); } else await refresh(state.group.pass); }
+  try { if (publisher()) { await refresh(state.group.pass, true); if (!state.group.shared) checkPasscode(); } else await refresh(state.group.pass, true); }
   catch (e) {
     if (e.code !== 'wrong-code') return;
     await leave(); openBook();
@@ -685,6 +692,8 @@ async function look() {
 }
 if (!invite) look();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); });
+for (const e of ['pageshow', 'online']) addEventListener(e, look);
+setInterval(() => { if (!document.hidden) look(); }, 300000); // for an app that is never closed
 // ---- iPhone keyboard ----
 // The keyboard slides the page up and can leave it there with the top out of reach, so put it back,
 // and fit open windows into the space the keyboard leaves.

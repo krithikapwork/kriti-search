@@ -109,3 +109,19 @@ test('every publisher device is told the passcode, and members never are', () =>
   assert.ok(!('passcode' in ask({ action: 'get', pass: 'kirtan4827' })));
   assert.equal(shown('radhekrishna'), 'radhekrishna'); assert.equal(shown(crypto.randomUUID()), '');
 });
+
+test('an unpublished change here does not hold back a new name from someone else', async () => {
+  const { receive, combine, merge, before } = await import('../docs/lists.js');
+  const s = (...n) => n.map(id => ({ id, title: id })), old = { id: 'a', name: 'Hanumath Jayanthi', date: '2027-01-07', note: '', songs: s('1', '2', '3'), rev: 'r1' };
+  const now = { ...old, name: 'Hanumath Jayanthi 2027 Satsang', songs: s('1', '2', '3', '4'), rev: 'r2' };
+  const mine = { ...old, songs: s('1', '3', '9'), dirty: true, was: before(old) };
+  const [got] = receive([mine], [], [now]);
+  assert.equal(got.name, now.name); assert.equal(got.rev, 'r2'); assert.ok(got.dirty); assert.deepEqual(got.songs.map(x => x.id), ['1', '3', '4', '9']);
+  const out = combine([got], [], [now]); assert.equal(out.copies, 0); assert.deepEqual(Object.keys(out.lists[0]).sort(), ['date', 'id', 'name', 'note', 'rev', 'songs']);
+  assert.equal(combine([mine], [], [now]).copies, 0);
+  // From a version that didn't note how the event looked before: its songs are kept.
+  const [plain] = receive([{ ...old, songs: s('1', '9'), dirty: true }], [], [now]); assert.equal(plain.name, now.name); assert.deepEqual(plain.songs.map(x => x.id), ['1', '2', '3', '4', '9']);
+  assert.ok(!receive([{ ...old, dirty: true }], [], [now])[0].dirty); // nothing of its own left
+  assert.equal(merge({ ...mine, name: 'Mine' }, now), null); // both renamed it: both are kept when published
+  assert.deepEqual(merge({ ...old, songs: s('3', '1', '2'), dirty: true, was: before(old) }, { ...old, name: 'New', rev: 'r2' }).songs.map(x => x.id), ['3', '1', '2']);
+});
