@@ -479,7 +479,7 @@ $('qr-new').onclick = async e => {
   const b = e.target;
   if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again: the old one stops for everyone'; return; }
   b.disabled = $('qr-copy').disabled = true; $('qr-say').textContent = 'Making a new passcode…';
-  const p = group.newPasscode(); let note;
+  const p = group.newPasscode(state.group.passcode); let note;
   try { await group.ask('passcode', state.group.pass, { passcode: p }); state.group.passcode = p; await keep(); note = 'This is the new passcode. The old one has stopped, so send this to your group.'; }
   catch (err) { console.error(err); note = err.friendly || 'That didn’t work. Please try again.'; }
   b.disabled = $('qr-copy').disabled = false; drawShare(note);

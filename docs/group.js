@@ -10,18 +10,22 @@ const SAY = {
 };
 // The link and QR code just open the app and never change. The passcode lets people in, and changes whenever the publisher likes.
 export const appLink = (at = location) => at.origin + at.pathname.replace(/index\.html$/, '');
-// Eight letters and figures without look-alikes. The space makes it easier to read out; the script ignores it.
-export function newPasscode() {
-  const from = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', out = [];
-  while (out.length < 8) for (const n of crypto.getRandomValues(new Uint8Array(16))) if (n < 248 && out.length < 8) out.push(from[n % from.length]);
-  return out.slice(0, 4).join('') + ' ' + out.slice(4).join('');
+// Four digits, so it is quick to say and type. Never the one in use now, nor one people would guess first.
+export function newPasscode(now) {
+  for (;;) {
+    const n = crypto.getRandomValues(new Uint16Array(1))[0], p = String(n % 10000).padStart(4, '0');
+    if (n < 60000 && p !== now && p !== '1234' && !/^(.)\1+$/.test(p)) return p;
+  }
 }
+// The script wants at least 8 characters, so four digits travel with a fixed word in front.
+const full = p => /^\s*\d{4}\s*$/.test(p) ? 'kirtan' + p.trim() : p;
 export const message = (link, passcode) => `Kirtan songs: ${link}` + (passcode ? `\nPasscode: ${passcode}` : '');
 // Links shared before this carried a code of their own. They work until the next new passcode.
 export const inviteCode = hash => /^#join=([\w-]{8,64})$/.exec(hash)?.[1] || '';
 // The whole message can be pasted where the passcode is asked for.
-export const typedCode = text => /#join=([\w-]{8,64})/.exec(text)?.[1] || /passcode:\s*([a-z0-9]{4} ?[a-z0-9]{4})\b/i.exec(text)?.[1] || text;
+export const typedCode = text => /#join=([\w-]{8,64})/.exec(text)?.[1] || /passcode:\s*(\d{4}|[a-z0-9]{4} ?[a-z0-9]{4})\b/i.exec(text)?.[1] || text;
 export async function ask(action, pass, more = {}) {
+  pass = full(pass); if (more.passcode) more = { ...more, passcode: full(more.passcode) };
   let r;
   try {
     // Sent as plain text, because the script can't answer the browser's check for other types.
