@@ -1,6 +1,6 @@
 // Scrolls a long song by itself. The speed is in lines a minute, so it keeps time at any text size.
-export const LEVELS = 12, USUAL = 6;
-export const linesAMinute = level => 4 * 1.22 ** (level - 1); // 4 to about 36
+export const LEVELS = 20, USUAL = 6;
+export const linesAMinute = level => 4 * 1.22 ** (level - 1); // 4 to about 175
 export const clock = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 export function makeScroller(read, store, el) {
@@ -10,8 +10,17 @@ export function makeScroller(read, store, el) {
   const button = (text, name, onclick) => el('button', { type: 'button', textContent: text, ariaLabel: name, onclick });
   // Words, not play and pause signs: nothing here plays any sound.
   const play = button('Auto scroll', 'Auto scroll', () => set(!playing)), time = el('small'), num = el('b');
-  const slow = button('−', 'Slower', () => speed(-1)), fast = button('+', 'Faster', () => speed(1));
+  const slow = button('−', 'Slower', null), fast = button('+', 'Faster', null);
   play.className = 'go';
+  // Holding − or + down keeps changing the speed. The tap that ends a hold isn't counted again.
+  for (const [b, d] of [[slow, -1], [fast, 1]]) {
+    let timer = 0, long = false;
+    const stop = () => { clearTimeout(timer); timer = 0; };
+    const again = () => { long = true; speed(d); timer = b.disabled ? 0 : setTimeout(again, 160); };
+    b.addEventListener('pointerdown', () => { stop(); long = false; timer = setTimeout(again, 450); });
+    for (const e of ['pointerup', 'pointerleave', 'pointercancel', 'contextmenu']) b.addEventListener(e, stop);
+    b.onclick = () => { if (long) long = false; else speed(d); };
+  }
   const bar = el('div', { id: 'roll', role: 'group', ariaLabel: 'Auto scroll', hidden: true },
     button('↑', 'Back a few lines', () => jump(-1)), play, button('↓', 'Forward a few lines', () => jump(1)),
     el('i'), slow, el('span', {}, num, time), fast);
@@ -51,7 +60,7 @@ export function makeScroller(read, store, el) {
   function run() { if (!frame && (playing || glide)) { then = performance.now(); frame = requestAnimationFrame(tick); } }
   function tick(now) {
     frame = 0;
-    const dt = Math.min(100, now - then) / 1000, at = read.scrollTop; then = now;
+    const dt = Math.min(100, Math.max(0, now - then)) / 1000, at = read.scrollTop; then = now;
     // A finger or wheel moved the page: follow it, and carry on once it settles.
     if (Math.abs(at - last) > 1.5) { pos = last = at; glide = 0; quiet = now + 350; }
     if (!held && now >= quiet && !document.querySelector('dialog[open]')) {
@@ -62,7 +71,7 @@ export function makeScroller(read, store, el) {
       read.scrollTop = pos; last = read.scrollTop;
       if (playing && pos >= end) { set(false); letSleep(); }
     }
-    draw(); run();
+    draw(); if (playing || glide) frame ||= requestAnimationFrame(tick); // keeps `then` from this frame, so no time is lost
   }
   // The screen stays on from the first start until the song ends or is closed, also through stops.
   async function stayAwake() {
