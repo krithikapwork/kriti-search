@@ -16,3 +16,6 @@ test('a finger takes the nearer end of the part, or the place being played', () 
   assert.equal(grab(-11, 0, 300), 'start'); assert.equal(grab(311, 0, 300), 'end'); assert.equal(grab(150, 0, 300), 'at');
   assert.equal(grab(12, 0, 300), 'at'); assert.equal(grab(95, 100, 105), 'start'); assert.equal(grab(110, 100, 105), 'end');
 });
+test('extra characters after the video number are ignored, as YouTube does', () => {
+  assert.equal(videoSpot(`https://www.youtube.com/watch?v=${ID}8`).id, ID); assert.equal(tunesOf({ video: `https://www.youtube.com/watch?v=${ID}8` }).length, 1);
+});

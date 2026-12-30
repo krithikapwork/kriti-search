@@ -8,11 +8,11 @@ export function videoSpot(link) {
   let u; try { u = new URL(link); } catch { return null; }
   if (!/^(www\.youtube\.com|youtu\.be)$/.test(u.hostname)) return null;
   const id = u.hostname === 'youtu.be' ? u.pathname.slice(1) : /^\/(?:embed|shorts|live|v)\/([^/]+)/.exec(u.pathname)?.[1] || u.searchParams.get('v');
-  if (!/^[\w-]{11}$/.test(id || '')) return null;
+  if (!/^[\w-]{11,}$/.test(id || '')) return null; // like YouTube, only the first 11 characters count
   // Some of the book's links have their start time tucked inside another part of the address.
   let all = u.search + '&' + u.hash.slice(1); try { all = decodeURIComponent(all); } catch {}
   const t = /[?&](?:t|start)=(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?(?=&|$)/.exec(all) || [];
-  return { id, start: (+t[1] || 0) * 3600 + (+t[2] || 0) * 60 + (+t[3] || 0) };
+  return { id: id.slice(0, 11), start: (+t[1] || 0) * 3600 + (+t[2] || 0) * 60 + (+t[3] || 0) };
 }
 // What the player can play at an address, or null.
 export function tuneAt(href) { const a = audioId(href), v = !a && videoSpot(href); return a ? { id: a, start: 0, sound: true, href } : v ? { ...v, href } : null; }
