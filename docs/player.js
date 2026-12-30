@@ -42,7 +42,7 @@ export function makePlayer(el, moved) {
   const button = (text, name, onclick) => el('button', { type: 'button', textContent: text, ariaLabel: name, onclick });
   const go = button('', 'Play', () => { if (playing) yt.pauseVideo(); else { yt.playVideo(); expect(); } });
   const back = button('«', 'Back 30 seconds', () => seek(at - 30)), on = button('»', 'Forward 30 seconds', () => seek(at + 30));
-  const slow = button('−', 'Slower', () => pace(-1)), fast = button('+', 'Faster', () => pace(1)), rate = el('b');
+  const slow = button('−', 'Slower recording', () => pace(-1)), fast = button('+', 'Faster recording', () => pace(1)), rate = el('b');
   const looper = button('Loop', 'Loop the part between the two handles', () => { loop = !loop; if (loop) { seek(start); yt.playVideo(); expect(); } draw(); });
   go.className = 'go'; for (const b of [back, on]) b.append(el('small', { textContent: '30' }));
   const time = el('small'), total = el('small'), note = el('p', { role: 'status' });
