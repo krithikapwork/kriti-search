@@ -1,5 +1,6 @@
 import { prepare, search, mark, words, sound } from './search.js';
 import { makeGroups, findGroups, FACETS, hasVideo, onYouTube } from './groups.js';
+import { makeScroller } from './scroll.js';
 import { loadBook, saveBook, dropBook, loadState, saveState, convert, addScripts } from './book.js';
 import * as group from './group.js';
 import { poster } from './qr.js';
@@ -234,14 +235,17 @@ const SCRIPTS = [['lyrics', 'English'], ['tamil', 'தமிழ்'], ['sanskrit
 const go = id => { location.hash = id ? 'song-' + id : 'songs'; };
 const setQuery = q => { facet = listId = null; picks = []; $('q').value = q; update(); };
 
+let scroller = null;
 function show() {
   if (!ix) return;
+  scroller ||= makeScroller($('read'), store, el);
   const s = byId.get(location.hash.replace('#song-', '')), read = $('read');
   open = s ? s.id : null;
   document.body.classList.toggle('reading', !!s);
   for (const b of $('list').querySelectorAll('button')) b.dataset.id === open ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current');
   read.scrollTop = 0;
   if (!s) {
+    scroller.open(null);
     const tries = ['krsna', 'enna solli alaithal', 'utsavam kirtanai', 'canto 10', 'pancha stuti', 'desh ragam', 'hindi songs', 'கண்ணன்', 'page 611'];
     read.replaceChildren(el('div', { className: 'empty' }, el('h2', { textContent: 'Spell it the way you hear it' }),
       'Search by title, any line of the lyrics, or a page number. To browse by ragam, deity, composer and more, tap Advanced search.',
@@ -285,6 +289,7 @@ function show() {
   read.append(lyrics, ...(s.photos || []).filter(own.isPhoto).map((p, i) => el('img', { className: 'photo', src: p, alt: `Lyrics of ${s.title}, photo ${i + 1}` })));
   const cats = mine.filter(g => g.facet === 'category' || g.facet === 'album');
   if (cats.length) read.append(el('div', { className: 'gap' }), el('p', { className: 'facts', textContent: 'Found in' }), el('div', { className: 'cats' }, ...cats.map(g => el('button', { textContent: g.name, onclick: () => pick(g, true) }))));
+  scroller.open(s.id);
   if (first) first.scrollIntoView({ block: 'center' });
 }
 
@@ -656,7 +661,7 @@ else if (!saved) { $('count').textContent = 'No songbook on this device yet.'; o
 // A new passcode locks the group's songs; being offline doesn't.
 let looked = 0;
 async function look() {
-  if (!group.ready || !state.group || busy || document.querySelector('#edit[open],#song[open],#qrbox[open],#star[open]') || Date.now() - looked < 60000) return;
+  if (!group.ready || !state.group || busy || scroller?.busy || document.querySelector('#edit[open],#song[open],#qrbox[open],#star[open]') || Date.now() - looked < 60000) return;
   looked = Date.now();
   try { if (publisher()) { await refresh(state.group.pass); if (!state.group.shared) checkPasscode(); } else await refresh(state.group.pass); }
   catch (e) {
@@ -687,7 +692,7 @@ $('fresh').onclick = () => job(async () => {
 });
 // A newer version loads by itself once nobody is in the middle of something.
 let newer = false;
-const swap = () => { if (newer && !busy && !document.querySelector('dialog[open]') && !$('q').value) location.reload(); };
+const swap = () => { if (newer && !busy && !scroller?.busy && !document.querySelector('dialog[open]') && !$('q').value) location.reload(); };
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { newer = true; swap(); } });

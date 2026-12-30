@@ -28,7 +28,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(300px,2fr) 3f
 #list span{display:block;font-size:14px;color:var(--soft)}
 #list .ln{color:var(--ink);font-size:15px}
 mark{background:var(--hit);color:inherit;border-radius:2px}
-#read{overflow-y:auto;padding:0 clamp(16px,3vw,44px) 60px}
+#read{overflow-y:auto;padding:0 clamp(16px,3vw,44px)}
 .bar{display:flex;gap:6px;position:sticky;top:0;background:var(--bg);padding:8px 0;align-items:center;border-bottom:1px solid var(--line)}
 .bar button{border:1px solid var(--line);background:var(--bg);border-radius:8px;min-width:44px;padding:0 12px}
 .bar button:disabled{opacity:.35;cursor:default}
@@ -123,3 +123,9 @@ dialog .tick{display:flex!important;align-items:center;gap:10px;font-weight:400!
 #star-lists i{font-style:normal;font-size:28px;line-height:1;color:var(--soft)}#star-lists [aria-pressed=true] i{color:var(--red)}#star-lists b,#star-lists small{display:block}#star-lists small{font-size:15px;color:var(--soft);font-weight:400}
 #code.long{white-space:normal;overflow-wrap:anywhere}#code.long b{display:block}
 .note a{color:var(--red);font-weight:700;display:inline-block;padding:8px 0}
+#read .end{height:60px}#read .empty{padding-bottom:60px}
+#roll{position:sticky;bottom:0;display:flex;align-items:center;gap:6px;background:var(--bg);border-top:1px solid var(--line);padding:8px 0 calc(8px + var(--foot))}
+#roll i{flex:1}#roll button{flex:none;width:46px;min-height:46px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:20px;line-height:1;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#roll .go{width:68px;font-size:15px;line-height:1.2;font-weight:700;white-space:normal;background:var(--band);color:#fff;border-color:var(--band)}#roll button:disabled{opacity:.35}
+#roll span{width:66px;flex:none;text-align:center;line-height:1.25}#roll b,#roll small{display:block;font-size:14px;white-space:nowrap}#roll small{color:var(--soft)}
+@media(max-width:374px){#roll{gap:4px}#roll i{display:none}#roll button{width:38px}#roll .go{width:58px;font-size:14px}#roll span{flex:1;width:auto}#roll b,#roll small{font-size:13px}}

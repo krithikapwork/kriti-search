@@ -30,6 +30,8 @@ The publisher can add songs that aren't in the PDF, as text, photos or both, fro
 
 The star on every song puts it in any event, or takes it out. An event without a date, such as "My bookmarks", works as a list of bookmarks. Only the publisher sees the stars.
 
+Long songs can scroll by themselves (`docs/scroll.js`). The speed is in lines a minute, and each device remembers it for each song.
+
 ## Edits and notes
 
 The publisher can edit any song, or give it a note or a YouTube link, from the buttons on the song. Members who can see the song see all of it. The book's own words are kept in `was` on that song in `songbook.json`, so an edit can be undone.
