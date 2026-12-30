@@ -112,3 +112,9 @@ dialog{inset:auto 0;top:calc(var(--vt,0px) + var(--top) + 12px);margin:0 auto;ma
 #qr-pass{margin:4px 0;font-size:18px}#qr-pass b{display:block;font-size:34px;line-height:1.3;letter-spacing:.06em}#qrbox h3{margin:22px 0 4px;font-size:16px}
 dialog .tick{display:flex!important;align-items:center;gap:10px;font-weight:400!important;min-height:44px;margin-top:4px!important}dialog .tick input{width:22px!important;height:22px!important;margin:0!important;flex:none}
 #row-share strong{display:block;color:var(--ink,inherit);font-size:34px;line-height:1.3;letter-spacing:.06em}
+.only-note .words,.only-note #s-delete{display:none}
+.note{margin-top:14px;padding:10px 14px;border-radius:8px;background:light-dark(#fdf3f4,#2c181d);white-space:pre-line;overflow-wrap:anywhere}.note b{display:block;font-size:14px;color:var(--soft)}
+#c-count{color:var(--soft);font-size:14px;margin:0 0 4px}#c-parts h3{margin:16px 0 0;font-size:16px}#c-parts h4{margin:10px 0 2px;font-size:14px;color:var(--soft)}
+#c-parts div.lines{border:1px solid var(--line);border-radius:8px;padding:8px 12px;overflow-wrap:anywhere}#c-parts del,#c-parts ins{display:block;text-decoration:none}#c-parts del{color:var(--soft);text-decoration:line-through}#c-parts ins{font-weight:700}#c-parts hr{border:0;border-top:1px solid var(--line);margin:8px 0}
+#c-parts+button{margin-top:16px}
+#s-who{color:var(--soft);font-size:15px;margin:8px 0}

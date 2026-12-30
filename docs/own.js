@@ -24,7 +24,8 @@ const clean = t => (t || '').replace(/\r/g, '').replace(/[ \t\u00a0]+$/gm, '').r
 export function makeSong(id, v) {
   const t = k => (v[k] || '').trim();
   return { id, mine: true, title: t('title'), ...split(clean(v.lyrics)), photos: v.photos || [],
-    ragam: t('ragam'), deity: t('deity'), composer: t('composer'), language: t('language'), tags: [], index: '', video: '', page: 0 };
+    ...(t('note') ? { note: t('note') } : {}),
+    ragam: t('ragam'), deity: t('deity'), composer: t('composer'), language: t('language'), tags: [], index: '', video: t('video'), page: 0 };
 }
 export const put = (songs, s) => songs.some(x => x.id === s.id) ? songs.map(x => x.id === s.id ? s : x) : [...songs, s];
 // The PDF's songs from one book with the hand-added songs from another.

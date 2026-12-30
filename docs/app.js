@@ -5,6 +5,7 @@ import * as group from './group.js';
 import { poster } from './qr.js';
 import * as L from './lists.js';
 import * as own from './own.js';
+import * as E from './edits.js';
 const $ = id => document.getElementById(id), root = document.documentElement;
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
@@ -31,7 +32,7 @@ function more() {
 const place = s => s.page ? 'p. ' + s.page : 'custom song';
 const chosen = () => picks.map(k => groups.byKey.get(k));
 const count = (n, one, many = one + 's') => `${n.toLocaleString()} ${n === 1 ? one : many}`;
-const label = g => /^main:(youtube|custom)$/.test(g.key) ? g.name : `${FACETS[g.facet]}: ${g.name}`;
+const label = g => /^main:(youtube|custom|edited)$/.test(g.key) ? g.name : `${FACETS[g.facet]}: ${g.name}`;
 function pick(g, alone) {
   picks = [...(alone ? [] : picks.filter(k => groups.byKey.get(k).facet !== g.facet)), g.key];
   facet = listId = null; advanced = false; $('q').value = ''; update(); go('');
@@ -248,8 +249,10 @@ function show() {
     el('h2', { textContent: s.title }), facts);
   if (hasVideo(s)) read.append(el('a', { className: 'watch', href: s.video, target: '_blank', rel: 'noopener', textContent: 'Listen on YouTube' }));
   if (kinds.length > 1) read.append(el('div', { id: 'script', role: 'group', ariaLabel: 'Letters' }, ...kinds.map(([k, name]) => { const b = el('button', { textContent: name, onclick() { store.set('kirtan-script', k); show(); } }); b.setAttribute('aria-pressed', k === kind); return b; })));
-  if (s.mine && mayAdd()) read.append(el('div', { className: 'own' }, el('button', { textContent: 'Edit song', onclick: () => editSong(s) }),
-    ...(state.group?.sees === 'lists' && !state.lists.some(l => !l.dirty && l.songs.some(x => x.id === s.id)) ? [el('p', { textContent: 'Members can’t see this yet. Add it to an event and publish it.' })] : [])));
+  if (mayAdd()) read.append(el('div', { className: 'own' }, el('button', { textContent: 'Edit song', onclick: () => editSong(s) }), el('button', { textContent: s.note || hasVideo(s) ? 'Edit note or YouTube link' : 'Add note or YouTube link', onclick: () => editSong(s, true) }),
+    ...(s.was ? [el('p', { textContent: 'You’ve edited this song.' })] : []),
+    ...((s.mine || s.was || s.note) && state.group?.sees === 'lists' && !state.lists.some(l => !l.dirty && l.songs.some(x => x.id === s.id)) ? [el('p', { textContent: 'Members can’t see this song yet. Add it to an event and publish it.' })] : [])));
+  if (s.note) read.append(el('div', { className: 'note' }, el('b', { textContent: 'Note' }), s.note));
   read.append(lyrics, ...(s.photos || []).filter(own.isPhoto).map((p, i) => el('img', { className: 'photo', src: p, alt: `Lyrics of ${s.title}, photo ${i + 1}` })));
   const cats = mine.filter(g => g.facet === 'category' || g.facet === 'album');
   if (cats.length) read.append(el('div', { className: 'gap' }), el('p', { className: 'facts', textContent: 'Found in' }), el('div', { className: 'cats' }, ...cats.map(g => el('button', { textContent: g.name, onclick: () => pick(g, true) }))));
@@ -272,8 +275,8 @@ for (const [k, name] of Object.entries(FACETS)) {
 }
 
 // Whole groups with a button of their own, shown once they have any songs.
-for (const [key, name] of [['main:youtube', 'YouTube songs'], ['main:custom', 'Custom songs']]) {
-  const b = el('button', { className: 'wide', textContent: name, hidden: true, onclick() { if (picks.includes(key)) { picks = picks.filter(k => k !== key); update(); go(''); } else pick(groups.byKey.get(key), key === 'main:custom'); } });
+for (const [key, name] of [['main:youtube', 'YouTube songs'], ['main:custom', 'Custom songs'], ['main:edited', 'My edits and notes']]) {
+  const b = el('button', { className: 'wide', textContent: name, hidden: true, onclick() { if (picks.includes(key)) { picks = picks.filter(k => k !== key); update(); go(''); } else pick(groups.byKey.get(key), key !== 'main:youtube'); } });
   b.dataset.group = key; $('tabs').append(b);
 }
 
@@ -281,7 +284,7 @@ let book = null, busy = false;
 function useBook(b) {
   const songs = b.songs;
   let v = {}; try { v = JSON.parse(sessionStorage.getItem('kirtan-view')) || {}; } catch {}
-  ix = prepare(songs); byId = new Map(songs.map(s => [s.id, s])); groups = makeGroups(songs);
+  ix = prepare(songs); byId = new Map(songs.map(s => [s.id, s])); groups = makeGroups(songs, mayAdd());
   ix.sorted = [...songs].sort((a, b) => a.title.toLowerCase() < b.title.toLowerCase() ? -1 : 1).map(s => ({ s, line: '' }));
   picks = (book ? picks : v.picks || []).filter(k => groups.byKey.has(k));
   if (!book) { facet = v.facet in FACETS || v.facet === 'lists' ? v.facet : null; listId = v.listId || null; target = v.target || null; $('q').value ||= v.q || ''; }
@@ -315,8 +318,8 @@ function openBook(to = page) {
   $('row-about').textContent = `${$('ver').textContent.replace('App version', 'Version')}, updates and sign out`;
   $('sees').value = g?.sees || 'all';
   $('check').hidden = $('fresh').hidden = !publisher();
-  $('pubbook').hidden = !(publisher() && book && book.from !== 'group');
-  $('pubbook').textContent = `Publish the ${book?.edition || 'new'} book to everyone`;
+  $('pubbook').hidden = !(publisher() && (fresh || book && book.from !== 'group'));
+  $('pubbook').textContent = `Publish the ${(fresh || book)?.edition || 'new'} book to everyone`;
   $('newsong').hidden = !(book && mayAdd());
   $('pick-text').textContent = publisher() ? 'Publish a new book (choose the PDFs)' : book ? 'Choose a newer PDF from this device' : 'Choose the PDF from this device';
   if (!busy) say('');
@@ -334,15 +337,65 @@ async function job(f) {
   if ($('book').open) openBook();
   say(done || '');
 }
+// A newly read book waits here until it is published, so the old one stays if that fails or is stopped.
+let fresh = null;
 async function shareBook() {
+  let b = fresh || book;
   say('Publishing the book…');
-  // Songs added by hand aren't in the PDF, so carry over the ones already published.
+  // Custom songs, edits and notes aren't in the PDF, so they come from the book already published.
   const now = await group.ask('get', state.group.pass, { lists: state.group.listsVersion });
-  if (now.book) useBook({ ...book, songs: own.keepMine(book.songs, now.book.songs) });
-  const r = await group.ask('book', state.group.pass, { data: { edition: book.edition, scripts: book.scripts || '', name: book.name, songs: book.songs } });
+  const done = await blend(b, now.book?.songs || (book ? book.songs : []));
+  if (!done) return 'Nothing was published, and nothing has changed. To carry on, tap the publish button above.';
+  b = done.book;
+  if (own.tooMany(b.songs)) throw Object.assign(new Error('Too many photos'), { friendly: 'The songbook is full of photos. Remove some from your custom songs first.' });
+  say('Publishing the book…');
+  const r = await group.ask('book', state.group.pass, { data: { edition: b.edition, scripts: b.scripts || '', name: b.name, songs: b.songs } });
+  fresh = null; useBook(b);
   book.from = 'group'; state.group.bookVersion = r.version;
   await saveBook(book); await keep();
-  return `Published: ${book.songs.length.toLocaleString()} songs from ${book.edition}${book.scripts ? ', with Tamil and Sanskrit' : ''}. ${state.group.sees === 'lists' ? 'Members see the songs you add to your events.' : 'Everyone gets it the next time they open the app.'}`;
+  return `Published: ${book.songs.length.toLocaleString()} songs from ${book.edition}${book.scripts ? ', with Tamil and Sanskrit' : ''}. ${done.kept ? `Your edits to ${count(done.kept, 'song')} were kept. ` : ''}${state.group.sees === 'lists' ? 'Members see the songs you add to your events.' : 'Everyone gets it the next time they open the app.'}`;
+}
+// Brings edits, notes and custom songs into a book, asking about any the new book also changed.
+async function blend(b, old) {
+  const { songs, clashes, kept } = E.carry(b.songs.filter(s => !s.mine).map(E.plain), old);
+  if (!clashes.length) return { book: { ...b, songs }, kept };
+  const choices = await review(clashes);
+  return choices && { book: { ...b, songs: E.settle(songs, clashes, choices) }, kept: kept + [...choices].filter(([, c]) => c !== 'book').length };
+}
+function review(clashes) {
+  const choices = new Map(); let at = 0;
+  return new Promise(done => {
+    const end = v => { $('clash').close(); done(v); };
+    const pick = v => { choices.set(clashes[at].id, v); ++at < clashes.length ? draw() : end(choices); };
+    const changes = (title, was, now) => {
+      const box = el('div', { className: 'lines' });
+      E.diff(was, now).forEach((h, i) => { if (i) box.append(el('hr')); box.append(...h.cut.filter(x => x.trim()).map(t => el('del', { textContent: t.trim() })), ...h.add.filter(x => x.trim()).map(t => el('ins', { textContent: t.trim() }))); });
+      if (!box.textContent) box.textContent = 'Only the spacing changed';
+      return [el('h4', { textContent: title }), box];
+    };
+    const buttons = both => { $('c-both').textContent = both ? 'Save this version' : 'Combine them myself'; $('c-both').className = both ? 'main' : ''; $('c-mine').hidden = $('c-book').hidden = both; $('c-back').hidden = !both; };
+    function draw() {
+      const c = clashes[at]; buttons(false);
+      $('c-count').textContent = `Song ${at + 1} of ${clashes.length} to check`;
+      $('c-title').textContent = c.song.title;
+      $('c-why').textContent = c.gone ? `You ${c.song.was ? 'edited' : 'wrote a note on'} this song, but it isn’t in the new book.` : 'You edited this song, and the new book changed the same part. Crossed-out lines are from the old book.';
+      $('c-mine').textContent = c.gone ? 'Keep it as a custom song' : 'Keep my edit'; $('c-book').textContent = c.gone ? 'Let it go' : 'Use the new book’s version';
+      $('c-both').hidden = !!c.gone;
+      $('c-parts').replaceChildren(...c.parts.flatMap(p => [el('h3', { textContent: E.PARTS[p.k] }), ...changes('Your edit', p.was, p.mine), ...changes('The new book', p.was, p.book)]));
+      $('c-mine').onclick = () => pick('mine'); $('c-book').onclick = () => pick('book'); $('c-back').onclick = draw;
+      $('c-both').onclick = () => {
+        const boxes = c.parts.map(p => { const joined = E.combine(p.was, p.mine, p.book); return [p.k, el('textarea', { rows: E.LYRICS.includes(p.k) ? 12 : 2, value: joined ?? p.mine, ariaLabel: E.PARTS[p.k] }), joined, p]; });
+        buttons(true);
+        $('c-parts').replaceChildren(...boxes.flatMap(([k, box, joined, p]) => [el('h3', { textContent: E.PARTS[k] }), el('p', { textContent: joined !== null ? 'Both sets of changes are in here. Check it, then save.' : 'This is your version. Add what you want from the new book’s changes below.' }), box, ...(joined === null ? changes('The new book', p.was, p.book) : [])]));
+        $('c-both').onclick = () => { if (boxes.every(([k, b]) => b.value.trim() || !['title', 'lyrics'].includes(k))) pick(Object.fromEntries(boxes.map(([k, b, , p]) => [k, k === 'video' ? E.videoLink(b.value) ?? p.mine : b.value]))); };
+        $('clash').scrollTop = 0;
+      };
+      $('clash').scrollTop = 0;
+    }
+    $('c-stop').onclick = () => end(null);
+    $('clash').oncancel = e => { e.preventDefault(); end(null); };
+    draw(); $('clash').showModal();
+  });
 }
 $('file').onchange = e => {
   const files = [...e.target.files]; e.target.value = '';
@@ -355,12 +408,17 @@ $('file').onchange = e => {
     }
     const english = got.find(g => g.songs), second = got.find(g => g.scripts);
     if (!english && !book) return 'That’s the Tamil and Sanskrit book. Choose the English PDF too: you can pick both together.';
-    let b = english || book;
+    // Another of the publisher's devices may have a newer book than this one.
+    if (publisher() && book?.from === 'group') await refresh(state.group.pass).catch(console.error);
+    const base = book && book.songs.filter(s => !s.mine).map(E.plain);
+    let b = english || { ...book, songs: base };
     if (second) b = { ...addScripts(b, second.scripts, second.edition), from: undefined };
     // A new English book keeps the Tamil and Sanskrit it already had.
-    else if (book?.scripts) b = addScripts(b, new Map(book.songs.map(s => [s.id, s])), book.scripts);
-    if (book) b = { ...b, songs: own.keepMine(b.songs, book.songs) };
-    useBook(b);
+    else if (book?.scripts) b = addScripts(b, new Map(base.map(s => [s.id, s])), book.scripts);
+    if (publisher() && book?.from === 'group') { fresh = b; return shareBook(); }
+    const done = await blend(b, book ? book.songs : []);
+    if (!done) return 'Nothing has changed.';
+    b = done.book; useBook(b);
     const kept = await saveBook(b);
     if (publisher()) return shareBook();
     return `Ready: ${b.songs.length.toLocaleString()} songs from ${b.edition || b.name}${b.scripts ? ', with Tamil and Sanskrit' : ''}.` + (kept ? '' : ' This browser wouldn’t save it, so you’ll need to choose it again next time.');
@@ -384,7 +442,7 @@ async function refresh(pass) {
   return !!(r.lists || take);
 }
 async function leave() {
-  state.group = null; state.lists = state.lists.filter(l => l.dirty); state.removed = []; target = listId = null;
+  fresh = null; state.group = null; state.lists = state.lists.filter(l => l.dirty); state.removed = []; target = listId = null;
   if (book?.from === 'group') {
     await dropBook(); book = ix = null; facet = null; picks = [];
     for (const id of ['list', 'read', 'picks']) $(id).replaceChildren();
@@ -399,25 +457,32 @@ $('sees').onchange = e => { const sees = e.target.value; job(async () => { await
 $('pubbook').onclick = () => job(shareBook);
 // ---- Songs added by hand ----
 let draft = null; // the song being written: its id, its photos, and how it looked at the start
-const FIELDS = ['title', 'lyrics', 'ragam', 'deity', 'composer', 'language'];
+const FIELDS = [...Object.keys(E.PARTS), 'note'];
 const written = () => ({ ...Object.fromEntries(FIELDS.map(k => [k, $('s-' + k).value])), photos: draft.photos });
 const songSay = t => { $('s-say').textContent = t; };
 function drawPhotos() {
   $('s-photos').replaceChildren(...draft.photos.map((p, i) => el('div', {}, el('img', { src: p, alt: `Photo ${i + 1}` }), el('button', { type: 'button', textContent: '×', ariaLabel: `Remove photo ${i + 1}`, onclick() { draft.photos.splice(i, 1); drawPhotos(); } }))));
 }
-function editSong(s) {
-  if (publisher() && book.from !== 'group') { openBook('songs'); say('Publish this device’s book first. Then you can add songs to it.'); return; }
+function editSong(s, noteOnly = false) {
+  if (publisher() && book.from !== 'group') { openBook('songs'); say('Publish this device’s book first. Then you can add to it.'); return; }
   if ($('book').open) $('book').close();
-  draft = { id: s?.id || own.newSongId(), photos: [...(s?.photos || [])] };
-  $('song-title').textContent = s ? 'Edit custom song' : 'New custom song';
+  const inBook = !!s && !s.mine;
+  draft = { id: s?.id || own.newSongId(), photos: [...(s?.photos || [])], inBook };
+  $('song-title').textContent = noteOnly ? s.title : inBook ? 'Edit song' : s ? 'Edit custom song' : 'New custom song';
+  $('song-form').classList.toggle('only-note', noteOnly);
+  // The book's songs have a box for each kind of letters; a custom song has one box for all of them.
+  $('s-lyrics-label').textContent = inBook ? 'English letters' : 'Lyrics';
+  for (const k of ['tamil', 'sanskrit']) $(`s-${k}-box`).hidden = !(inBook && s[k]);
+  $('s-pick').hidden = $('s-photos').hidden = inBook;
   const lang = $('s-language'); if (s?.language && ![...lang.options].some(o => o.value === s.language)) lang.add(new Option(s.language));
-  for (const k of FIELDS) $('s-' + k).value = (k === 'lyrics' ? own.joined(s) : s?.[k]) || '';
+  for (const k of FIELDS) $('s-' + k).value = (k === 'lyrics' && !inBook ? own.joined(s) : !inBook && ['tamil', 'sanskrit'].includes(k) ? '' : s?.[k]) || '';
   $('s-more').open = !!s && !!(s.ragam || s.deity || s.composer || s.language);
-  $('s-delete').hidden = !s; unsure(); drawPhotos(); songSay('');
-  draft.start = JSON.stringify(written());
-  $('song').showModal();
+  $('s-delete').hidden = !s || (inBook && !s.was); unsure(); drawPhotos(); songSay('');
+  draft.first = written(); draft.start = JSON.stringify(draft.first);
+  $('song').showModal(); $('song').scrollTop = 0;
+  if (noteOnly) $('s-video').focus();
 }
-const unsure = () => { for (const [id, t] of [['s-delete', 'Delete this song'], ['s-close', 'Cancel']]) { delete $(id).dataset.sure; $(id).textContent = t; } };
+const unsure = () => { for (const [id, t] of [['s-delete', draft?.inBook ? 'Go back to the book’s version' : 'Delete this song'], ['s-close', 'Cancel']]) { delete $(id).dataset.sure; $(id).textContent = t; } };
 const sure = (id, t) => { const b = $(id); if (b.dataset.sure) return true; unsure(); b.dataset.sure = 1; b.textContent = t; return false; };
 // Publishes first and changes this device after, so a failure leaves everything as it was, with the words still in the form.
 async function songJob(text, f) {
@@ -437,6 +502,19 @@ async function putSongs(f) {
 }
 $('song-form').onsubmit = async e => {
   e.preventDefault();
+  // Tidied before it is compared or saved, so what is stored is always a plain YouTube address.
+  if ($('s-video').value !== draft.first.video) {
+    const link = E.videoLink($('s-video').value);
+    if (link === null) return songSay('That doesn’t look like a YouTube link. In YouTube, tap Share, then Copy link, and paste it here.');
+    $('s-video').value = link;
+  }
+  if (draft.inBook) {
+    // Only what was changed here counts as an edit.
+    const now = written(), changes = Object.fromEntries(FIELDS.filter(k => now[k] !== draft.first[k]).map(k => [k, now[k]]));
+    if (!now.title.trim() || !now.lyrics.trim()) return songSay('The title and the English letters can’t be empty.');
+    if (!Object.keys(changes).length || await songJob('Saving…', async () => { await putSongs(songs => songs.map(x => x.id === draft.id ? E.edit(x, changes) : x)); return true; })) { $('song').close(); show(); }
+    return;
+  }
   const s = own.makeSong(draft.id, written());
   if (!s.title) return songSay('Please give the song a title.');
   if (!s.lyrics && !s.photos.length) return songSay('Type the lyrics or add a photo.');
@@ -450,7 +528,11 @@ $('s-file').onchange = async e => {
   });
 };
 $('s-delete').onclick = async () => {
-  if (!sure('s-delete', 'Tap again to delete for everyone')) return;
+  if (!sure('s-delete', draft.inBook ? 'Tap again to undo your edits' : 'Tap again to delete for everyone')) return;
+  if (draft.inBook) {
+    if (await songJob('Undoing…', async () => { await putSongs(songs => songs.map(x => x.id === draft.id ? E.withNote(E.plain(x), x.note) : x)); return true; })) { $('song').close(); show(); } else unsure();
+    return;
+  }
   if (await songJob('Deleting…', async () => { await putSongs(songs => songs.filter(x => x.id !== draft.id)); return true; })) { $('song').close(); go(''); } else unsure();
 };
 const cancelSong = () => { if (!busy && (JSON.stringify(written()) === draft.start || sure('s-close', 'Tap again to discard what you wrote'))) $('song').close(); };

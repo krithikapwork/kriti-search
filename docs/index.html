@@ -25,7 +25,7 @@
 </main>
 <dialog id="book" aria-labelledby="book-title">
 <div class="head"><h2 id="book-title">Menu</h2><button id="close">Close</button></div>
-<p id="ver" data-page="about join local">App version 28</p>
+<p id="ver" data-page="about join local">App version 29</p>
 <p id="have"></p>
 <nav data-page="menu" aria-label="Menu">
 <button class="row" id="qr"><b>Share the songs</b><span id="row-share"></span></button>
@@ -62,17 +62,28 @@
 </dialog>
 <dialog id="song" aria-labelledby="song-title">
 <form id="song-form"><h2 id="song-title">New custom song</h2>
-<label for="s-title">Title</label><input id="s-title" required maxlength="150" autocomplete="off">
-<label for="s-lyrics">Lyrics</label><textarea id="s-lyrics" rows="9" placeholder="Type or paste, in English, Tamil or Sanskrit letters. You can paste one after another."></textarea>
+<div class="words"><label for="s-title">Title</label><input id="s-title" required maxlength="150" autocomplete="off">
+<label for="s-lyrics" id="s-lyrics-label">Lyrics</label><textarea id="s-lyrics" rows="9" placeholder="Type or paste, in English, Tamil or Sanskrit letters. You can paste one after another."></textarea>
+<div id="s-tamil-box"><label for="s-tamil">Tamil letters</label><textarea id="s-tamil" rows="7"></textarea></div>
+<div id="s-sanskrit-box"><label for="s-sanskrit">Sanskrit letters</label><textarea id="s-sanskrit" rows="7"></textarea></div>
 <div id="s-photos"></div>
-<label class="pick"><span>Add photos</span><input id="s-file" type="file" accept="image/*" multiple></label>
+<label class="pick" id="s-pick"><span>Add photos</span><input id="s-file" type="file" accept="image/*" multiple></label>
 <details id="s-more"><summary>Ragam, deity and more (optional)</summary>
 <label for="s-ragam">Ragam</label><input id="s-ragam" maxlength="80" autocomplete="off">
 <label for="s-deity">Deity</label><input id="s-deity" maxlength="80" autocomplete="off">
 <label for="s-composer">Composer</label><input id="s-composer" maxlength="80" autocomplete="off">
-<label for="s-language">Language</label><select id="s-language"><option value="">Not set</option><option>Tamil</option><option>Sanskrit</option><option>English</option></select></details>
+<label for="s-language">Language</label><select id="s-language"><option value="">Not set</option><option>Tamil</option><option>Sanskrit</option><option>English</option></select></details></div>
+<label for="s-video">YouTube link</label><input id="s-video" type="text" inputmode="url" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste it here">
+<label for="s-note">Note</label><textarea id="s-note" rows="4" maxlength="2000"></textarea>
+<p id="s-who">Everyone who can see this song will see the link and note.</p>
 <p id="s-say" role="status"></p>
 <button class="main" id="s-save">Save song</button><button type="button" id="s-delete">Delete this song</button><button type="button" id="s-close">Cancel</button></form>
+</dialog>
+<dialog id="clash" aria-labelledby="c-title">
+<p id="c-count"></p><h2 id="c-title"></h2>
+<p id="c-why"></p>
+<div id="c-parts"></div>
+<button class="main" id="c-mine"></button><button id="c-book"></button><button id="c-both">Combine them myself</button><button id="c-back" hidden>Back to the choices</button><button id="c-stop">Stop, and publish nothing</button>
 </dialog>
 <dialog id="qrbox" aria-labelledby="qr-title">
 <div class="head"><h2 id="qr-title">Share the songs</h2><button id="qr-close">Close</button></div>

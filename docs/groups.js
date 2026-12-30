@@ -20,7 +20,7 @@ export const FACETS = { category: 'Category', ragam: 'Ragam', deity: 'Deity', co
 const HONORIFIC = /\b(H\s?H|Sri|Shri|Smt|Srimad|Shrimad|Ji|Mami|Swamigal)\b\.?/gi;
 
 export const hasVideo = s => /^https:\/\/(www\.youtube\.com|youtu\.be)\//.test(s.video || '');
-export function makeGroups(songs) {
+export function makeGroups(songs, editor) {
   const by = new Map();
   const add = (facet, name, s) => {
     name = name.trim(); const k = keyOf(name); if (!k) return;
@@ -49,7 +49,9 @@ export function makeGroups(songs) {
   const custom = { key: 'main:custom', facet: 'category', name: 'Custom songs', says: ['custom', 'my own', 'own'].map(keyOf), parts: [], main: true, songs: new Set(songs.filter(s => s.mine).map(s => s.id)) };
   const tube = { key: 'main:youtube', facet: 'video', // its own kind, so it combines with a ragam or category
     name: 'YouTube songs', says: ['youtube', 'you tube', 'youtube video', 'youtube videos', 'youtube link', 'youtube links', 'video', 'videos'].map(keyOf), parts: [], main: true, songs: new Set(songs.filter(hasVideo).map(s => s.id)) };
-  const all = [...(custom.songs.size ? [custom] : []), ...(tube.songs.size ? [tube] : []), ...main, ...list];
+  // Only the publisher is offered this one.
+  const edited = { key: 'main:edited', facet: 'category', name: 'My edits and notes', says: ['my edits', 'edits', 'edited', 'my notes', 'notes', 'edits and notes'].map(keyOf), parts: [], main: true, songs: new Set(editor ? songs.filter(s => s.was || s.note).map(s => s.id) : []) };
+  const all = [...(custom.songs.size ? [custom] : []), ...(tube.songs.size ? [tube] : []), ...(edited.songs.size ? [edited] : []), ...main, ...list];
   return { all, byKey: new Map(all.map(g => [g.key, g])) };
 }
 
