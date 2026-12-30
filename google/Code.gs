@@ -19,6 +19,7 @@ function doPost(e) {
     const role = pass === tidy(PUBLISHER_PASSWORD) ? 'publisher' : guest || (group && pass === group) ? 'user' : '';
     if (!role) { Utilities.sleep(1500); return reply({ ok: false, error: 'wrong-code' }); }
     if (ask.action === 'get') return get(ask, role, props, guest);
+    if (ask.action === 'audio') return audio(ask, props);
     if (role !== 'publisher') return reply({ ok: false, error: 'not-allowed' });
 
     const lock = LockService.getScriptLock();
@@ -31,6 +32,7 @@ function doPost(e) {
         props.deleteProperty('qr'); // a new passcode shuts out everyone, so the QR code stops too
         return reply({ ok: true });
       }
+      if (ask.action === 'audio-add') return addAudio(ask, props);
       if (ask.action === 'sees') {
         props.setProperty('sees', ask.sees === 'all' ? 'all' : 'lists');
         return reply({ ok: true });
@@ -88,11 +90,54 @@ function read(kind, props) {
 function write(kind, text, props) {
   const id = props.getProperty(kind + 'File');
   if (id) { const f = DriveApp.getFileById(id); if (!f.isTrashed()) { f.setContent(text); return; } }
+  props.setProperty(kind + 'File', appFolder(props).createFile(NAMES[kind], text, 'application/json').getId());
+}
+function appFolder(props) {
   let folder = props.getProperty('folder');
   folder = folder ? DriveApp.getFolderById(folder) : DriveApp.createFolder('Kirtan App');
   props.setProperty('folder', folder.getId());
-  props.setProperty(kind + 'File', folder.createFile(NAMES[kind], text, 'application/json').getId());
+  return folder;
 }
+
+// Recordings. Each one is copied into an "Audio" folder inside "Kirtan App", and only those copies are ever sent out.
+const MOST = 25e6, PART = 8e6; // bytes: the biggest recording, and how much is sent at a time
+function audioType(file) {
+  const all = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav' };
+  const kind = String(file.getMimeType()).toLowerCase(), end = (/\.(\w+)$/.exec(file.getName().toLowerCase()) || [])[1];
+  if (/^video\//.test(kind)) return '';
+  if (/^audio\/(mpeg|mp3)$/.test(kind)) return all.mp3;
+  if (/^audio\/(mp4|x-m4a|m4a)$/.test(kind)) return all.m4a;
+  if (/^audio\/(x-)?wav$/.test(kind)) return all.wav;
+  return all[end] || '';
+}
+function addAudio(ask, props) {
+  const id = String(ask.id || '');
+  if (!/^[\w-]{10,}$/.test(id)) return reply({ ok: false, error: 'no-file' });
+  const had = props.getProperty('audio:' + id) ? id : props.getProperty('copy:' + id); // copied before
+  if (had) { try { if (!DriveApp.getFileById(had).isTrashed()) return reply({ ok: true, id: had }); } catch (err) { /* copy it again */ } }
+  let file;
+  try {
+    file = ask.key ? DriveApp.getFileByIdAndResourceKey(id, String(ask.key)) : DriveApp.getFileById(id);
+    if (!audioType(file)) return reply({ ok: false, error: 'not-audio' });
+    if (file.getSize() > MOST) return reply({ ok: false, error: 'big-audio' });
+  } catch (err) { return reply({ ok: false, error: 'no-file' }); }
+  let folder = props.getProperty('audioFolder');
+  folder = folder ? DriveApp.getFolderById(folder) : appFolder(props).createFolder('Audio');
+  props.setProperty('audioFolder', folder.getId());
+  let copy;
+  try { copy = file.makeCopy(file.getName(), folder).getId(); } catch (err) { console.error(err); return reply({ ok: false, error: 'no-file' }); }
+  props.setProperty('audio:' + copy, '1'); props.setProperty('copy:' + id, copy);
+  return reply({ ok: true, id: copy });
+}
+function audio(ask, props) {
+  const id = String(ask.id || '');
+  if (!props.getProperty('audio:' + id)) return reply({ ok: false, error: 'no-audio' });
+  let file; try { file = DriveApp.getFileById(id); if (file.isTrashed()) file = null; } catch (err) { file = null; }
+  if (!file) return reply({ ok: false, error: 'no-audio' });
+  const bytes = file.getBlob().getBytes(), parts = Math.max(1, Math.ceil(bytes.length / PART)), part = Math.min(parts - 1, Math.max(0, Number(ask.part) || 0));
+  return reply({ ok: true, type: audioType(file), parts: parts, data: Utilities.base64Encode(parts === 1 ? bytes : bytes.slice(part * PART, (part + 1) * PART)) });
+}
+
 // `raw` holds text that is already JSON.
 function reply(o, raw) {
   let s = JSON.stringify(o);

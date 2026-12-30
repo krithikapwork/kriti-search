@@ -1,9 +1,9 @@
 import { prepare, search, mark, words, sound } from './search.js';
 import { makeSplit } from './split.js';
-import { makePlayer, tunesOf, videoSpot } from './player.js';
-import { makeGroups, findGroups, FACETS, hasVideo, onYouTube } from './groups.js';
+import { makePlayer, tunesOf, tuneAt } from './player.js';
+import { makeGroups, findGroups, FACETS, hasVideo, hasAudio, withAudio } from './groups.js';
 import { makeScroller } from './scroll.js';
-import { loadBook, saveBook, dropBook, loadState, saveState, convert, addScripts } from './book.js';
+import { loadBook, saveBook, dropBook, loadState, saveState, convert, addScripts, loadAudio, saveAudio, dropAudio } from './book.js';
 import * as group from './group.js';
 import { poster } from './qr.js';
 import * as L from './lists.js';
@@ -21,7 +21,7 @@ let state = { lists: [], removed: [], group: null }; // kept on this device
 const marked = (text, sounds) => mark(text, sounds).map(p => p.on ? el('mark', { textContent: p.t }) : p.t);
 
 // Before the title of a song that has a recording.
-const ear = s => s && onYouTube(s) ? [el('i', { className: 'ear', role: 'img', ariaLabel: 'Has audio', textContent: '🎧' })] : [];
+const ear = s => s && withAudio(s) ? [el('i', { className: 'ear', role: 'img', ariaLabel: 'Has audio', textContent: '🎧' })] : [];
 function more() {
   const frag = document.createDocumentFragment();
   for (const h of found.hits.slice(shown, shown + 60)) {
@@ -260,7 +260,7 @@ function show() {
     player = makePlayer(el, () => { const b = $('listen'); if (b) b.hidden = player.busy; scroller.measure();
       // On a phone the player covers half the screen, so bring the words up to it.
       if (player.busy && !roomy.matches && getComputedStyle(dock).position === 'sticky') $('read').scrollTop += Math.max(0, $('lyrics').getBoundingClientRect().top - dock.getBoundingClientRect().bottom - 8);
-    });
+    }, getSound);
     new ResizeObserver(() => { root.style.setProperty('--play', aside.offsetHeight + 'px'); if (player.busy && roomy.matches) $('list').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }); }).observe(aside);
     aside.append(player.box);
   }
@@ -313,12 +313,12 @@ function show() {
   if (tunes.length) read.append(el('button', { id: 'listen', className: 'listen', textContent: '🎧 Listen to this song', hidden: player.busy, onclick: () => player.open(s) }));
   else if (hasVideo(s)) read.append(el('a', { className: 'watch', href: s.video, target: '_blank', rel: 'noopener', textContent: 'Listen on YouTube' }));
   read.append(el('i', { id: 'lead', hidden: true }));
-  if (mayAdd()) read.append(el('div', { className: 'own' }, el('button', { textContent: eventsOf(s).length ? `★ In ${count(eventsOf(s).length, 'event')}` : '☆ Add to event', onclick: () => openStar(s) }), el('button', { textContent: 'Edit song', onclick: () => editSong(s) }), el('button', { textContent: s.note || hasVideo(s) ? 'Edit note or YouTube link' : 'Add note or YouTube link', onclick: () => editSong(s, true) }),
+  if (mayAdd()) read.append(el('div', { className: 'own' }, el('button', { textContent: eventsOf(s).length ? `★ In ${count(eventsOf(s).length, 'event')}` : '☆ Add to event', onclick: () => openStar(s) }), el('button', { textContent: 'Edit song', onclick: () => editSong(s) }), el('button', { textContent: s.note || hasAudio(s) ? 'Edit note or audio' : 'Add note or audio', onclick: () => editSong(s, true) }),
     ...(s.was ? [el('p', { textContent: 'You’ve edited this song.' })] : []),
     ...((s.mine || s.was || s.note) && state.group?.sees === 'lists' && !state.lists.some(l => !l.dirty && l.songs.some(x => x.id === s.id)) ? [el('p', { textContent: 'Members can’t see this song yet. Add it to an event and publish it.' })] : [])));
-  note = s.note ? el('div', { className: 'note' }, el('b', { textContent: 'Note' }), ...E.noteParts(s.note).map(p => { const i = p.tube ? tunes.findIndex(t => t.id === videoSpot(p.href)?.id && t.start === videoSpot(p.href).start) : -1; return i >= 0 ? el('button', { textContent: tunes.length > 1 ? `🎧 Listen to tune ${i + 1}` : '🎧 Listen', onclick: () => player.open(s, i) }) : p.href ? el('a', { href: p.href, target: '_blank', rel: 'noopener', textContent: p.text }) : p; })) : null;
-  // A phone doesn't need a second way to listen when the note already has one.
-  $('listen')?.classList.toggle('twice', !!note?.querySelector('button'));
+  note = s.note ? el('div', { className: 'note' }, el('b', { textContent: 'Note' }), ...E.noteParts(s.note).map(p => { const v = (p.tube || p.audio) && tuneAt(p.href), i = v ? tunes.findIndex(t => t.id === v.id && t.start === v.start) : -1; return i >= 0 ? el('button', { textContent: tunes.length > 1 ? `🎧 Listen to tune ${i + 1}` : '🎧 Listen', onclick: () => player.open(s, i) }) : p.href ? el('a', { href: p.href, target: '_blank', rel: 'noopener', textContent: p.text }) : p; })) : null;
+  // A phone doesn't need a second way to listen when the note already has every tune.
+  $('listen')?.classList.toggle('twice', !!note && note.querySelectorAll('button').length >= tunes.length);
   read.append(lyrics, ...(s.photos || []).filter(own.isPhoto).map((p, i) => el('img', { className: 'photo', src: p, alt: `Lyrics of ${s.title}, photo ${i + 1}` })));
   arrange();
   const cats = mine.filter(g => g.facet === 'category' || g.facet === 'album');
@@ -460,7 +460,7 @@ function review(clashes) {
         const boxes = c.parts.map(p => { const joined = E.combine(p.was, p.mine, p.book); return [p.k, el('textarea', { rows: E.LYRICS.includes(p.k) ? 12 : 2, value: joined ?? p.mine, ariaLabel: E.PARTS[p.k] }), joined, p]; });
         buttons(true);
         $('c-parts').replaceChildren(...boxes.flatMap(([k, box, joined, p]) => [el('h3', { textContent: E.PARTS[k] }), el('p', { textContent: joined !== null ? 'Both sets of changes are in here. Check it, then save.' : 'This is your version. Add what you want from the new book’s changes below.' }), box, ...(joined === null ? changes('The new book', p.was, p.book) : [])]));
-        $('c-both').onclick = () => { if (boxes.every(([k, b]) => b.value.trim() || !['title', 'lyrics'].includes(k))) pick(Object.fromEntries(boxes.map(([k, b, , p]) => [k, k === 'video' ? E.videoLink(b.value) ?? p.mine : b.value]))); };
+        $('c-both').onclick = () => { if (boxes.every(([k, b]) => b.value.trim() || !['title', 'lyrics'].includes(k))) pick(Object.fromEntries(boxes.map(([k, b, , p]) => [k, k === 'video' ? E.audioId(b.value.trim()) ? b.value.trim() : E.videoLink(b.value) ?? p.mine : b.value]))); };
         $('clash').scrollTop = 0;
       };
       $('clash').scrollTop = 0;
@@ -520,6 +520,7 @@ async function refresh(pass, all) {
   return !!(fresh || take);
 }
 async function leave() {
+  player?.close(); await dropAudio();
   fresh = null; state.group = null; state.lists = state.lists.filter(l => l.dirty); state.removed = []; target = listId = null;
   if (book?.from === 'group') {
     await dropBook(); book = ix = null; facet = null; picks = [];
@@ -578,14 +579,43 @@ async function putSongs(f) {
   if (publisher()) { const r = await group.ask('book', state.group.pass, { data: { edition: b.edition, scripts: b.scripts || '', name: b.name, songs: b.songs } }); state.group.bookVersion = r.version; }
   useBook(b); await saveBook(b); await keep();
 }
+// Drive recordings are copied into the group's folder, because phones can't play straight from someone's Drive.
+async function takeAudio() {
+  const copy = async (f, inNote) => {
+    if (draft.links?.has(f.id)) return '';
+    if (!publisher()) throw Object.assign(new Error('No group'), { friendly: 'Drive recordings only work in a group’s songbook. Sign in first, or use a YouTube link.' });
+    try { return (await group.ask('audio-add', state.group.pass, f)).id; } catch (e) {
+      if (inNote && e.code === 'not-audio') return ''; // some other kind of file: it stays a link
+      // Saving again keeps a file in the note that Google can't open as a plain link.
+      if (inNote && e.code === 'no-file') { (draft.links ||= new Set()).add(f.id); e.friendly += ' Or tap Save song again to keep it as a plain link.'; }
+      throw e;
+    }
+  };
+  if ($('s-video').value !== draft.first.video && !E.audioId($('s-video').value) && E.driveFile($('s-video').value)) $('s-video').value = E.audioLink(await copy(E.driveFile($('s-video').value)));
+  $('s-note').value = await E.copyAudio($('s-note').value, f => copy(f, true));
+  return true;
+}
+async function getSound(id, progress) {
+  const kept = await loadAudio(id); if (kept) return kept;
+  if (!state.group) throw Object.assign(new Error('No group'), { friendly: 'Sign in to the group to hear this recording.' });
+  const bits = []; let type = '', parts = 1;
+  for (let part = 0; part < parts; part++) {
+    let r; for (let tries = 0; !r; tries++) try { r = await group.ask('audio', state.group.pass, { id, part }); } catch (e) { if (tries || !['offline', 'script-failed'].includes(e.code)) throw e; }
+    const text = atob(r.data), bytes = new Uint8Array(text.length); for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+    bits.push(bytes); type = r.type; parts = r.parts; progress(Math.round((part + 1) / parts * 100));
+  }
+  const blob = new Blob(bits, { type }); if (state.group) await saveAudio(id, type, await blob.arrayBuffer());
+  return blob;
+}
 $('song-form').onsubmit = async e => {
   e.preventDefault();
   // Tidied before it is compared or saved, so what is stored is always a plain YouTube address.
   if ($('s-video').value !== draft.first.video) {
-    const link = E.videoLink($('s-video').value);
-    if (link === null) return songSay('That doesn’t look like a YouTube link. In YouTube, tap Share, then Copy link, and paste it here.');
-    $('s-video').value = link;
+    const typed = $('s-video').value.trim(), link = E.audioId(typed) ? typed : E.videoLink(typed);
+    if (link === null && !E.driveFile(typed)) return songSay('That doesn’t look like a YouTube or Google Drive audio link. Tap Share there, then Copy link, and paste it here.');
+    if (link !== null) $('s-video').value = link;
   }
+  if (['s-video', 's-note'].some(id => $(id).value !== draft.first[id.slice(2)] && /(drive|docs)\.google\.com/i.test($(id).value))) { if (!await songJob('Copying the recording…', takeAudio)) return; }
   if (draft.inBook) {
     // Only what was changed here counts as an edit.
     const now = written(), changes = Object.fromEntries(FIELDS.filter(k => now[k] !== draft.first[k]).map(k => [k, now[k]]));

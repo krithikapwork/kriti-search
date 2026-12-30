@@ -1,7 +1,7 @@
 // The publisher's edits and notes on the book's own songs.
 // An edited song holds the new words, and `was` holds the book's words for each part that was changed.
 import { newSongId } from './own.js';
-export const PARTS = { title: 'Title', lyrics: 'English', tamil: 'Tamil', sanskrit: 'Sanskrit', ragam: 'Ragam', deity: 'Deity', composer: 'Composer', language: 'Language', video: 'YouTube link' };
+export const PARTS = { title: 'Title', lyrics: 'English', tamil: 'Tamil', sanskrit: 'Sanskrit', ragam: 'Ragam', deity: 'Deity', composer: 'Composer', language: 'Language', video: 'Audio link' };
 export const LYRICS = ['lyrics', 'tamil', 'sanskrit'];
 export const clean = t => (t || '').replace(/\r/g, '').replace(/[ \t\u00a0]+$/gm, '').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '');
 
@@ -14,6 +14,25 @@ export function videoLink(text) {
   for (const k of ['si', 'feature', 'pp']) u.searchParams.delete(k);
   return u.pathname === '/' ? null : u.href;
 }
+// A file in someone's Google Drive: { id, key }, or null. Not folders or Google documents.
+export function driveFile(text) {
+  const m = /https?:\/\/(?:drive|docs)\.google\.com\/[^\s<>"]+/i.exec(text || ''); if (!m) return null;
+  let u; try { u = new URL(m[0]); } catch { return null; }
+  const id = /\/file\/(?:u\/\d+\/)?d\/([\w-]{10,})/.exec(u.pathname)?.[1] || (/^\/(open|uc)$/.test(u.pathname) ? u.searchParams.get('id') : '');
+  return /^[\w-]{10,}$/.test(id || '') ? { id, key: u.searchParams.get('resourcekey') || '' } : null;
+}
+// Recordings copied into the group's own folder carry this mark, so the app knows it can play them.
+export const audioLink = id => `https://drive.google.com/file/d/${id}/view#audio`;
+export const audioId = link => /^https:\/\/drive\.google\.com\/file\/d\/([\w-]{10,})\/view#audio$/.exec(link || '')?.[1] || '';
+// Copies each Drive recording in a text with `copy`, which gives the new number, or '' to leave that link as it is.
+export async function copyAudio(text, copy) {
+  let out = '', at = 0;
+  for (const m of text.matchAll(/https?:\/\/(?:drive|docs)\.google\.com\/[^\s<>"]+/gi)) {
+    const link = m[0].replace(/[.,;:!?)\]]+$/, ''), file = !audioId(link) && driveFile(link), id = file && await copy(file);
+    out += text.slice(at, m.index) + (id ? audioLink(id) : link); at = m.index + link.length;
+  }
+  return out + text.slice(at);
+}
 // A note as plain text and links, so each address in it can be tapped. YouTube ones get a short name in place of the address.
 export function noteParts(note) {
   const out = []; let at = 0;
@@ -21,11 +40,12 @@ export function noteParts(note) {
     if (/[\w.\/@-]/.test(note[m.index - 1] || '')) continue; // part of some other address
     const text = m[0].replace(/[.,;:!?)\]]+$/, ''), tube = videoLink(text);
     if (!tube && !/^https?:\/\/[^/]*\w/i.test(text)) continue;
-    out.push(note.slice(at, m.index), { href: tube || text, text, tube: !!tube }); at = m.index + text.length;
+    out.push(note.slice(at, m.index), { href: tube || text, text, tube: !!tube, ...(audioId(text) ? { audio: true } : {}) }); at = m.index + text.length;
   }
   out.push(note.slice(at));
   const tubes = out.filter(p => p.tube);
   tubes.forEach((p, i) => { p.text = tubes.length > 1 ? `▶ YouTube link ${i + 1}` : '▶ Listen on YouTube'; });
+  for (const p of out) if (p.audio) p.text = '▶ Recording';
   return out.filter(Boolean);
 }
 // The song as the book has it.

@@ -1,6 +1,6 @@
 // Groups songs by category, ragam, deity, composer, language and album, and recognises searches such as "utsavam kirtanai" or "canto 10".
 import { sound, words, near } from './search.js';
-import { noteParts } from './edits.js';
+import { noteParts, audioId } from './edits.js';
 const keyOf = s => words(s).map(sound).join('');
 const SKIP = /^(youtube|audiolinks?|namavali|\d*|byaltsongtitle)$/i;
 
@@ -22,7 +22,8 @@ const HONORIFIC = /\b(H\s?H|Sri|Shri|Smt|Srimad|Shrimad|Ji|Mami|Swamigal)\b\.?/g
 
 export const hasVideo = s => /^https:\/\/(www\.youtube\.com|youtu\.be)\//.test(s.video || '');
 // With a link of its own, or one in its note.
-export const onYouTube = s => hasVideo(s) || noteParts(s.note || '').some(p => p.tube);
+export const hasAudio = s => hasVideo(s) || !!audioId(s.video);
+export const withAudio = s => hasAudio(s) || noteParts(s.note || '').some(p => p.tube || p.audio);
 export function makeGroups(songs, editor) {
   const by = new Map();
   const add = (facet, name, s) => {
@@ -51,7 +52,7 @@ export function makeGroups(songs, editor) {
   // Songs added by hand, kept apart from the book's own.
   const custom = { key: 'main:custom', facet: 'category', name: 'Custom songs', says: ['custom', 'my own', 'own'].map(keyOf), parts: [], main: true, songs: new Set(songs.filter(s => s.mine).map(s => s.id)) };
   const tube = { key: 'main:youtube', facet: 'video', // its own kind, so it combines with a ragam or category
-    name: 'Songs with audio', says: ['audio', 'audio link', 'audio links', 'recording', 'recordings', 'listen', 'youtube', 'you tube', 'youtube video', 'youtube videos', 'youtube link', 'youtube links', 'video', 'videos'].map(keyOf), parts: [], main: true, songs: new Set(songs.filter(onYouTube).map(s => s.id)) };
+    name: 'Songs with audio', says: ['audio', 'audio link', 'audio links', 'recording', 'recordings', 'listen', 'youtube', 'you tube', 'youtube video', 'youtube videos', 'youtube link', 'youtube links', 'video', 'videos'].map(keyOf), parts: [], main: true, songs: new Set(songs.filter(withAudio).map(s => s.id)) };
   // Only the publisher is offered this one.
   const edited = { key: 'main:edited', facet: 'category', name: 'My edits and notes', says: ['my edits', 'edits', 'edited', 'my notes', 'notes', 'edits and notes'].map(keyOf), parts: [], main: true, songs: new Set(editor ? songs.filter(s => s.was || s.note).map(s => s.id) : []) };
   const all = [...(custom.songs.size ? [custom] : []), ...(tube.songs.size ? [tube] : []), ...(edited.songs.size ? [edited] : []), ...main, ...list];

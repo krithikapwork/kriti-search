@@ -15,6 +15,27 @@ export const loadBook = () => tx('readonly', s => s.get('english')).catch(() => 
 export const dropBook = () => tx('readwrite', s => s.delete('english')).catch(() => {});
 export const loadState = () => tx('readonly', s => s.get('state')).catch(() => null);
 export const saveState = state => tx('readwrite', s => s.put(JSON.parse(JSON.stringify(state)), 'state')).catch(() => {});
+// Recordings are kept once played, the least used making way for new ones. `audios` lists what is here: { id, size, used }.
+const ROOM = 200e6;
+const listAudio = () => tx('readonly', s => s.get('audios')).then(l => l || []);
+export async function loadAudio(id) {
+  try {
+    const a = await tx('readonly', s => s.get('audio:' + id)); if (!a) return null;
+    const all = await listAudio(); for (const x of all) if (x.id === id) x.used = Date.now();
+    tx('readwrite', s => s.put(all, 'audios')).catch(() => {});
+    return new Blob([a.bytes], { type: a.type });
+  } catch { return null; }
+}
+export async function saveAudio(id, type, bytes) {
+  try {
+    const all = (await listAudio()).filter(x => x.id !== id).sort((a, b) => b.used - a.used), gone = []; let sum = bytes.byteLength;
+    const keep = all.filter(x => (sum += x.size) <= ROOM || !gone.push(x));
+    await tx('readwrite', s => { for (const x of gone) s.delete('audio:' + x.id); s.put({ type, bytes }, 'audio:' + id); return s.put([{ id, size: bytes.byteLength, used: Date.now() }, ...keep], 'audios'); });
+  } catch {} // no room: it still plays, and is fetched again next time
+}
+export async function dropAudio() {
+  try { const all = await listAudio(); await tx('readwrite', s => { for (const x of all) s.delete('audio:' + x.id); return s.delete('audios'); }); } catch {}
+}
 export async function saveBook(book) {
   try { await tx('readwrite', s => s.put(book, 'english')); navigator.storage?.persist?.().catch(() => {}); return true; }
   catch { return false; }

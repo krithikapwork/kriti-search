@@ -1,5 +1,6 @@
-// A small player for a song's recordings. They play in YouTube's own player, which its rules say must stay in view.
-import { noteParts } from './edits.js';
+// A small player for a song's recordings. YouTube ones play in YouTube's own player, which its rules say must stay in view.
+// Ones from the group's Drive folder are sound only.
+import { noteParts, audioId } from './edits.js';
 import { clock } from './scroll.js';
 
 // The video in a YouTube address and the second it starts at, or null for a playlist or channel.
@@ -13,11 +14,13 @@ export function videoSpot(link) {
   const t = /[?&](?:t|start)=(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?(?=&|$)/.exec(all) || [];
   return { id, start: (+t[1] || 0) * 3600 + (+t[2] || 0) * 60 + (+t[3] || 0) };
 }
+// What the player can play at an address, or null.
+export function tuneAt(href) { const a = audioId(href), v = !a && videoSpot(href); return a ? { id: a, start: 0, sound: true, href } : v ? { ...v, href } : null; }
 // The song's own link first, then any in its note.
 export function tunesOf(s) {
   const out = [];
-  for (const href of [s.video || '', ...noteParts(s.note || '').filter(p => p.tube).map(p => p.href)]) {
-    const v = videoSpot(href); if (v && !out.some(o => o.id === v.id && o.start === v.start)) out.push({ ...v, href });
+  for (const href of [s.video || '', ...noteParts(s.note || '').filter(p => p.tube || p.audio).map(p => p.href)]) {
+    const v = tuneAt(href); if (v && !out.some(o => o.id === v.id && o.start === v.start)) out.push(v);
   }
   return out;
 }
@@ -28,6 +31,23 @@ const loadApi = () => api ||= new Promise((yes, no) => {
   s.src = 'https://www.youtube.com/iframe_api'; s.onerror = fail; document.head.append(s);
 });
 
+// An audio element that answers like YouTube's player. It is woken by a moment of silence within the tap,
+// because phones won't let it start by itself once the recording has arrived.
+const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+function makeSound(changed, failed) {
+  const a = new Audio(); let url = '', want = 1;
+  a.src = SILENCE; a.play().catch(() => {});
+  const on = (e, f) => a.addEventListener(e, () => { if (url) f(); });
+  on('playing', () => changed({ data: 1 })); on('pause', () => { if (!a.ended) changed({ data: 2 }); }); on('ended', () => changed({ data: 0 })); on('error', () => failed({ data: 'sound' }));
+  return {
+    use(blob) { return new Promise(ok => { url = URL.createObjectURL(blob); a.addEventListener('loadedmetadata', ok, { once: true }); a.src = url; a.playbackRate = a.defaultPlaybackRate = want; a.load(); }); },
+    playVideo() { a.play().catch(() => {}); }, pauseVideo() { a.pause(); }, seekTo(t) { a.currentTime = t; },
+    getCurrentTime: () => a.currentTime, getDuration: () => Number.isFinite(a.duration) ? a.duration : 0,
+    getPlaybackRate: () => a.playbackRate, setPlaybackRate(r) { want = r; a.playbackRate = a.defaultPlaybackRate = r; },
+    destroy() { const old = url; url = ''; a.pause(); a.removeAttribute('src'); a.load(); if (old) URL.revokeObjectURL(old); },
+  };
+}
+
 const LEAST = 1; // the shortest part, in seconds
 export const SPEEDS = [.5, .75, 1, 1.25, 1.5];
 // Which of the slider's three points a finger at x takes hold of: a handle when it is on one, or else the place being played.
@@ -37,7 +57,8 @@ export function grab(x, start, end, reach = 18) {
   if (Math.min(a, b) > reach) return 'at';
   return a < b ? 'start' : 'end';
 }
-export function makePlayer(el, moved) {
+// `getSound(id, progress)` gives a Drive recording as a Blob.
+export function makePlayer(el, moved, getSound) {
   let song = null, tunes = [], now = 0, yt = null, ready = false, turn = 0, timer = 0, hint = 0, playing = false, speed = 1, length = 0, at = 0, seen = -1, since = 0;
   let start = 0, end = null, loop = false, held = null, off = 0, sent = 0; // `end` is null until it is moved: the whole recording
   const button = (text, name, onclick) => el('button', { type: 'button', textContent: text, ariaLabel: name, onclick });
@@ -105,7 +126,7 @@ export function makePlayer(el, moved) {
     tell();
   }
   function expect() { // phones may refuse to start a video until it has been tapped itself
-    clearTimeout(hint); hint = setTimeout(() => { if (ready && !playing) say('Tap the video once to start it.'); }, 3500);
+    clearTimeout(hint); hint = setTimeout(() => { if (ready && !playing) say(tunes[now].sound ? 'Tap ▶ to start it.' : 'Tap the video once to start it.'); }, 3500);
   }
   function changed(e) {
     playing = e.data === 1 || (e.data === 3 && playing);
@@ -115,12 +136,23 @@ export function makePlayer(el, moved) {
   }
   function failed(e) {
     clearTimeout(hint); playing = false; ready = false; draw();
+    if (e.data === 'sound') { say('This recording can’t be played here. Ask for it as an m4a or mp3 file.'); return moved(); }
     say(e.data === 100 ? 'This video is no longer on YouTube. ' : [101, 150, 153].includes(e.data) ? 'The owner of this video only lets it play in YouTube. ' : 'This video couldn’t play here. ', tunes[now].href); moved();
   }
   async function load(i) {
     const mine = ++turn; drop(); now = i;
     [...choose.children].forEach((x, n) => x.setAttribute('aria-pressed', n === i));
+    const was = box.classList.contains('sound'); box.classList.toggle('sound', !!tunes[i].sound); if (was !== !!tunes[i].sound) moved();
     say('Loading…'); draw();
+    if (tunes[i].sound) {
+      const a = yt = makeSound(e => { if (mine === turn) changed(e); }, e => { if (mine === turn) failed(e); });
+      try {
+        const blob = await getSound(tunes[i].id, n => { if (mine === turn) say(`Getting the recording… ${n}%`); });
+        if (mine !== turn) return; await a.use(blob); if (mine !== turn) return;
+        ready = true; a.setPlaybackRate(speed); say(''); draw(); a.playVideo(); expect(); timer = setInterval(tick, 100);
+      } catch (e) { if (mine === turn) say(e.friendly || 'Couldn’t get the recording. Check your internet, then close this and try again.'); }
+      return;
+    }
     let YT; try { YT = await loadApi(); } catch { if (mine === turn) say('Couldn’t reach YouTube. Check your internet, then close this and try again.'); return; }
     if (mine !== turn) return;
     const spot = el('div'); screen.replaceChildren(spot);

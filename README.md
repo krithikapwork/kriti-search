@@ -34,7 +34,9 @@ Long songs can scroll by themselves (`docs/scroll.js`). The speed is in lines a 
 
 ## Edits and notes
 
-Songs with a YouTube link have a small player (`docs/player.js`): pause, move, loop a part, and slow down. It uses YouTube's own player and loads nothing from YouTube until someone taps Listen.
+Songs with a YouTube link or a recording have a small player (`docs/player.js`): pause, move, loop a part, and slow down. YouTube links use YouTube's own player, and nothing is loaded from YouTube until someone taps Listen.
+
+A Google Drive link to an m4a, mp3, aac or wav file (up to 25 MB) can go in the same box, or in the note. It must be shared as "Anyone with the link" while saving. The script copies it into an "Audio" folder inside "Kirtan App" and sends out only those copies, only to people with the passcode. Each phone keeps what it has played, up to 200 MB.
 
 The publisher can edit any song, or give it a note or a YouTube link, from the buttons on the song. Members who can see the song see all of it. The book's own words are kept in `was` on that song in `songbook.json`, so an edit can be undone.
 
