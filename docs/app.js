@@ -255,22 +255,20 @@ let scroller = null, player = null;
 const roomy = matchMedia('(min-width:761px) and (min-height:560px)'); // a laptop: the note and the player sit under the song list, away from the words
 let letters = null, note = null; // of the song being shown
 const aside = el('div', { id: 'aside' });
-const slim = matchMedia('(max-width:760px)'); // a phone: Back, ‹ and › stay at the foot of the screen, by the thumb
-let bar = null;
-const foot = el('div', { id: 'foot' }); $('read').after(foot);
+const bar = el('div', { className: 'bar' }), sizes = el('div', { className: 'sizes' }); // a laptop's top line, and A− A+
+const foot = el('div', { id: 'foot' }); $('read').after(foot); // moving between songs, or auto scroll's buttons while it runs
 function arrange() {
   const title = $('title');
-  slim.matches ? foot.replaceChildren(bar) : dock.prepend(bar);
-  roomy.matches ? bar.prepend(title) : dock.after(title);
-  if (letters) roomy.matches ? bar.querySelector('i').after(letters) : $('lead').after(letters);
+  if (roomy.matches) { bar.replaceChildren(title, sizes); dock.prepend(bar); } else { bar.remove(); dock.after(title); title.after(sizes); }
+  if (letters) roomy.matches ? title.after(letters) : $('lead').after(letters);
   if (note) roomy.matches ? aside.prepend(note) : $('lyrics').before(note);
 }
-for (const m of [roomy, slim]) m.addEventListener('change', () => { if (open) { arrange(); scroller.measure(); } });
+roomy.addEventListener('change', () => { if (open) { arrange(); scroller.measure(); } });
 const dock = el('div', { id: 'dock' }); // stays in place when a song is drawn again, so a recording plays on
 
 function show() {
   if (!ix) return;
-  scroller ||= makeScroller($('read'), store, el);
+  scroller ||= makeScroller($('read'), store, el, on => foot.classList.toggle('rolling', on));
   if (!player) {
     player = makePlayer(el, jump => { const b = $('listen'); if (b) b.hidden = player.busy; scroller.measure();
       // On a phone the player covers half the screen, so bring the words up to it.
@@ -295,7 +293,7 @@ function show() {
     return;
   }
   const at = found.hits.findIndex(h => h.s.id === s.id);
-  const step = (label, d) => el('button', { textContent: d < 0 ? '‹' : '›', className: 'step', ariaLabel: label + ' song', title: label + ' song', disabled: at < 0 || !found.hits[at + d], onclick: () => go(found.hits[at + d].s.id) });
+  const step = (label, d) => el('button', { className: d < 0 ? 'step back' : 'step', textContent: d < 0 ? '‹' : 'Next ›', ariaLabel: label + ' song', title: label + ' song', disabled: at < 0 || !found.hits[at + d], onclick: () => go(found.hits[at + d].s.id) });
   const size = d => () => { const v = Math.min(36, Math.max(14, (+store.get('kirtan-size') || 20) + d)); store.set('kirtan-size', v); root.style.setProperty('--size', v + 'px'); };
   const facts = el('p', { className: 'facts' });
   const mine = groups.all.filter(g => !g.main && g.songs.has(s.id));
@@ -320,9 +318,8 @@ function show() {
   if (goal) { add[0].className = ''; add[0].addEventListener('click', show); }
   letters?.remove(); note?.remove();
   letters = kinds.length > 1 ? el('div', { id: 'script', role: 'group', ariaLabel: 'Letters' }, ...kinds.map(([k, name]) => { const b = el('button', { textContent: name, onclick() { store.set('kirtan-script', k); show(); } }); b.setAttribute('aria-pressed', k === kind); return b; })) : null;
-  bar?.remove();
-  bar = el('div', { className: 'bar' }, el('button', { id: 'back', textContent: 'Back', onclick: () => go('') }), step('Previous', -1), step('Next', 1), el('i'), ...add,
-      el('button', { textContent: 'A−', ariaLabel: 'Smaller text', onclick: size(-2) }), el('button', { textContent: 'A+', ariaLabel: 'Larger text', onclick: size(2) }));
+  sizes.replaceChildren(el('button', { textContent: 'A−', ariaLabel: 'Smaller text', onclick: size(-2) }), el('button', { textContent: 'A+', ariaLabel: 'Larger text', onclick: size(2) }));
+  foot.replaceChildren(el('div', { id: 'nav' }, el('button', { id: 'back', textContent: 'Back', onclick: () => go('') }), scroller.start, el('i'), ...add, step('Previous', -1), step('Next', 1)), scroller.bar);
   dock.hidden = false;
   if (dock.parentNode === read) { for (const x of [...read.children]) if (x !== dock) x.remove(); }
   else { dock.replaceChildren(aside); read.replaceChildren(dock); }
@@ -339,6 +336,9 @@ function show() {
   $('listen')?.classList.toggle('twice', !!note && note.querySelectorAll('button').length >= tunes.length);
   read.append(lyrics, ...(s.photos || []).filter(own.isPhoto).map((p, i) => el('img', { className: 'photo', src: p, alt: `Lyrics of ${s.title}, photo ${i + 1}` })));
   arrange();
+  // In an event the songs are sung one after another, so the end of one leads to the next.
+  const after = facet === 'lists' && at >= 0 && found.hits[at + 1]?.s;
+  if (after) read.append(el('button', { className: 'after', onclick: () => go(after.id) }, 'Next: ', el('b', { textContent: after.title }), ' ›'));
   const cats = mine.filter(g => g.facet === 'category' || g.facet === 'album');
   if (cats.length) read.append(el('div', { className: 'gap' }), el('p', { className: 'facts', textContent: 'Found in' }), el('div', { className: 'cats' }, ...cats.map(g => el('button', { textContent: g.name, onclick: () => pick(g, true) }))));
   scroller.open(s.id); player.move(s);

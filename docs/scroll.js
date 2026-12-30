@@ -3,15 +3,16 @@ export const LEVELS = 20, USUAL = 6;
 export const linesAMinute = level => 4 * 1.22 ** (level - 1); // 4 to about 175
 export const clock = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
-export function makeScroller(read, store, el) {
+// `turned(on)` is called when scrolling starts or stops: its own buttons only show while it runs.
+export function makeScroller(read, store, el, turned) {
   let id = null, level = USUAL, playing = false, begun = false, held = false, awake = null;
   let pos = 0, last = 0, glide = 0, quiet = 0, then = 0, frame = 0, end = 0, line = 32, said = '';
   const speeds = () => { try { return JSON.parse(store.get('kirtan-speeds')) || {}; } catch { return {}; } };
   const button = (text, name, onclick) => el('button', { type: 'button', textContent: text, ariaLabel: name, onclick });
   // Words, not play and pause signs: nothing here plays any sound.
-  const play = button('Auto scroll', 'Auto scroll', () => set(!playing)), time = el('small'), num = el('b');
+  const start = button('Auto scroll', 'Auto scroll', () => set(true)), play = button('Stop scroll', 'Stop scroll', () => set(false)), time = el('small'), num = el('b');
   const slow = button('−', 'Slower', null), fast = button('+', 'Faster', null);
-  play.className = 'go';
+  start.className = play.className = 'go';
   // Holding − or + down keeps changing the speed. The tap that ends a hold isn't counted again.
   for (const [b, d] of [[slow, -1], [fast, 1]]) {
     let timer = 0, long = false;
@@ -21,7 +22,7 @@ export function makeScroller(read, store, el) {
     for (const e of ['pointerup', 'pointerleave', 'pointercancel', 'contextmenu']) b.addEventListener(e, stop);
     b.onclick = () => { if (long) long = false; else speed(d); };
   }
-  const bar = el('div', { id: 'roll', role: 'group', ariaLabel: 'Auto scroll', hidden: true },
+  const bar = el('div', { id: 'roll', role: 'group', ariaLabel: 'Auto scroll' },
     button('↑', 'Back a few lines', () => jump(-1)), play, button('↓', 'Forward a few lines', () => jump(1)),
     el('i'), slow, el('span', {}, num, time), fast);
 
@@ -30,9 +31,9 @@ export function makeScroller(read, store, el) {
     const tail = [...read.querySelectorAll('.photo')].at(-1) || words;
     // Finish when the last line is in view, not at the very bottom of the page.
     const bottom = tail.getBoundingClientRect().bottom - read.getBoundingClientRect().top + read.scrollTop;
-    end = Math.min(bottom + 24 + (bar.offsetHeight || 70), read.scrollHeight) - read.clientHeight;
+    end = Math.min(bottom + 24, read.scrollHeight) - read.clientHeight;
     line = parseFloat(getComputedStyle(words).lineHeight) || 32;
-    bar.hidden = end < 20;
+    start.hidden = end < 20;
     draw();
   }
   const rate = () => linesAMinute(level) / 60 * line; // pixels a second
@@ -54,7 +55,7 @@ export function makeScroller(read, store, el) {
   function set(on) {
     if (on && read.scrollTop >= end - 2) { read.scrollTop = 0; glide = 0; }
     playing = on; if (on) { begun = true; stayAwake(); }
-    play.textContent = play.ariaLabel = on ? 'Stop scroll' : 'Auto scroll';
+    const had = document.activeElement === (on ? start : play); turned(on); if (had) (on ? play : start).focus({ preventScroll: true });
     pos = last = read.scrollTop; quiet = 0; run();
   }
   function run() { if (!frame && (playing || glide)) { then = performance.now(); frame = requestAnimationFrame(tick); } }
@@ -85,20 +86,21 @@ export function makeScroller(read, store, el) {
   // Once it has started, tapping the words stops it and carries on.
   read.addEventListener('click', e => { if (begun && e.target.closest('#lyrics') && !String(getSelection())) set(!playing); });
   read.addEventListener('scroll', () => { if (!frame) draw(); }, { passive: true });
-  document.addEventListener('keydown', e => { if (e.key === ' ' && id && !bar.hidden && !e.target.closest('button,a,input,textarea,select,dialog')) { e.preventDefault(); set(!playing); } });
+  document.addEventListener('keydown', e => { if (e.key === ' ' && id && !start.hidden && !e.target.closest('button,a,input,textarea,select,dialog')) { e.preventDefault(); set(!playing); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && begun) stayAwake(); });
   const watch = new ResizeObserver(measure);
 
   return {
+    bar, start,
     get busy() { return begun; },
     get playing() { return playing; },
     measure,
-    // Called each time the song page is drawn; the bar goes last, so it can stay at the foot of the screen.
+    // Called each time the song page is drawn.
     open(song) {
-      watch.disconnect(); if (playing) set(false); letSleep(); glide = 0; held = false; bar.hidden = true;
+      watch.disconnect(); if (playing) set(false); letSleep(); glide = 0; held = false; start.hidden = true;
       id = song; if (!id) return;
       level = Math.min(LEVELS, Math.max(1, speeds()[id] | 0 || USUAL));
-      read.append(el('div', { className: 'end' }), bar); pos = last = read.scrollTop;
+      read.append(el('div', { className: 'end' })); pos = last = read.scrollTop;
       watch.observe(read); watch.observe(read.querySelector('#lyrics')); for (const p of read.querySelectorAll('.photo')) watch.observe(p);
       measure();
     },

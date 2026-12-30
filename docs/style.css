@@ -193,11 +193,16 @@ padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-rig
 #player.full .line,#player.full .keys{width:100%;max-width:760px;margin-left:auto;margin-right:auto;flex:none}
 #dock:has(.full){z-index:20}
 @media(max-height:520px){#player.full{display:grid;grid-template:auto 1fr auto/1fr 1fr;column-gap:12px}#player.full .tunes{grid-row:1;grid-column:1/-1}#player.full .view{grid-row:2;grid-column:1/-1}#player.full .line{grid-row:3}#player.full .keys{grid-row:3}#player.full p{grid-row:4;grid-column:1/-1}}
-/* Phones: moving between songs is done at the foot of the screen, by the thumb. */
-#foot{display:none}
-@media(max-width:760px){
-.reading main{display:flex;flex-direction:column}.reading #read{flex:1;min-height:0;height:auto}
-.reading #foot{display:block;flex:none;padding:0 16px var(--foot);background:var(--bg);border-top:1px solid var(--line)}
-#foot .bar{position:static;border:0;padding:6px 0}#foot .bar i{order:1}#foot .step{order:2;min-width:58px;border-color:var(--soft)}
-#roll{padding:6px 0}
-}
+/* The foot of the screen: moving between songs, or auto scroll's own buttons while it runs. */
+#foot{display:none;background:var(--bg);border-top:1px solid var(--line);padding:0 16px var(--foot)}
+.reading #foot{display:block}
+#roll{position:static;border:0;padding:6px 0}#foot:not(.rolling) #roll,#foot.rolling #nav{display:none}
+#nav{display:flex;align-items:center;gap:6px;padding:6px 0}#nav i{flex:1}
+#nav button{flex:none;min-height:46px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}#nav button:disabled{opacity:.35;cursor:default}
+#nav .go{width:68px;padding:0;font-size:15px;line-height:1.2;font-weight:700}
+#nav .step{min-width:46px;font-weight:700;border-color:var(--soft)}#nav .step:last-child{min-width:92px;background:var(--band);border-color:var(--band);color:#fff}#nav .step.back{font-size:26px;line-height:1;padding:0 0 4px}
+.sizes{display:flex;gap:6px}.sizes button{min-width:44px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--bg)}#read>.sizes{float:right;margin:0 0 6px 10px}
+.after{display:block;width:100%;margin:22px 0 4px;padding:12px 14px;text-align:left;border:1px solid var(--soft);border-radius:8px;background:var(--pick)}.after b{color:var(--red)}
+@media(max-width:760px){.reading main{display:flex;flex-direction:column}.reading #read{flex:1;min-height:0;height:auto}}
+@media(min-width:761px){main{grid-template-rows:minmax(0,1fr) auto}#left,.split{grid-row:1/3}#read{grid-area:1/3}#foot{grid-area:2/3;padding:0 clamp(16px,3vw,44px) var(--foot)}#read:last-child{grid-row:1/3}}
+@media(max-width:350px){#nav{gap:4px}#nav button{padding:0 9px}#nav .go{width:62px}#nav .step:last-child{min-width:80px}}
