@@ -257,9 +257,9 @@ function show() {
   if (!ix) return;
   scroller ||= makeScroller($('read'), store, el);
   if (!player) {
-    player = makePlayer(el, () => { const b = $('listen'); if (b) b.hidden = player.busy; scroller.measure();
+    player = makePlayer(el, jump => { const b = $('listen'); if (b) b.hidden = player.busy; scroller.measure();
       // On a phone the player covers half the screen, so bring the words up to it.
-      if (player.busy && !roomy.matches && getComputedStyle(dock).position === 'sticky') $('read').scrollTop += Math.max(0, $('lyrics').getBoundingClientRect().top - dock.getBoundingClientRect().bottom - 8);
+      if (jump && !roomy.matches && getComputedStyle(dock).position === 'sticky') $('read').scrollTop += Math.max(0, $('lyrics').getBoundingClientRect().top - dock.getBoundingClientRect().bottom - 8);
     }, getSound);
     new ResizeObserver(() => { root.style.setProperty('--play', aside.offsetHeight + 'px'); if (player.busy && roomy.matches) $('list').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }); }).observe(aside);
     aside.append(player.box);
@@ -269,11 +269,12 @@ function show() {
   document.body.classList.toggle('reading', !!s);
   for (const b of $('list').querySelectorAll('button')) b.dataset.id === open ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current');
   read.scrollTop = 0;
-  if (player.song !== s?.id) player.close();
   if (!s) {
+    player.move(null); dock.hidden = true; // hidden rather than taken away, so YouTube's player isn't lost
     scroller.open(null);
     const tries = ['krsna', 'enna solli alaithal', 'utsavam kirtanai', 'canto 10', 'pancha stuti', 'desh ragam', 'hindi songs', 'கண்ணன்', 'page 611'];
-    read.replaceChildren(el('div', { className: 'empty' }, el('h2', { textContent: 'Spell it the way you hear it' }),
+    for (const x of [...read.children]) if (x !== dock) x.remove();
+    read.append(el('div', { className: 'empty' }, el('h2', { textContent: 'Spell it the way you hear it' }),
       'Search by title, any line of the lyrics, or a page number. To browse by ragam, deity, composer and more, tap Advanced search.',
       el('div', { className: 'try' }, ...tries.map(t => el('button', { textContent: t, onclick: () => setQuery(t) })))));
     return;
@@ -306,6 +307,7 @@ function show() {
   letters = kinds.length > 1 ? el('div', { id: 'script', role: 'group', ariaLabel: 'Letters' }, ...kinds.map(([k, name]) => { const b = el('button', { textContent: name, onclick() { store.set('kirtan-script', k); show(); } }); b.setAttribute('aria-pressed', k === kind); return b; })) : null;
   const bar = el('div', { className: 'bar' }, el('button', { id: 'back', textContent: 'Back', onclick: () => go('') }), step('Previous', -1), step('Next', 1), el('i'), ...add,
       el('button', { textContent: 'A−', ariaLabel: 'Smaller text', onclick: size(-2) }), el('button', { textContent: 'A+', ariaLabel: 'Larger text', onclick: size(2) }));
+  dock.hidden = false;
   if (dock.parentNode === read) { for (const x of [...read.children]) if (x !== dock) x.remove(); dock.querySelector('.bar').replaceWith(bar); }
   else { dock.replaceChildren(bar, aside); read.replaceChildren(dock); }
   read.append(el('h2', { id: 'title', textContent: s.title }), facts);
@@ -323,7 +325,7 @@ function show() {
   arrange();
   const cats = mine.filter(g => g.facet === 'category' || g.facet === 'album');
   if (cats.length) read.append(el('div', { className: 'gap' }), el('p', { className: 'facts', textContent: 'Found in' }), el('div', { className: 'cats' }, ...cats.map(g => el('button', { textContent: g.name, onclick: () => pick(g, true) }))));
-  scroller.open(s.id);
+  scroller.open(s.id); player.move(s);
   if (first) first.scrollIntoView({ block: 'center' });
   // After an update, carry on from the same place.
   let was = null; try { was = JSON.parse(sessionStorage.getItem('kirtan-at')); sessionStorage.removeItem('kirtan-at'); } catch {}

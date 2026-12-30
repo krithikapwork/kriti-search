@@ -35,16 +35,16 @@ const loadApi = () => api ||= new Promise((yes, no) => {
 // because phones won't let it start by itself once the recording has arrived.
 const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 function makeSound(changed, failed) {
-  const a = new Audio(); let url = '', want = 1;
-  a.src = SILENCE; a.play().catch(() => {});
+  const a = new Audio(); let url = '', rate = 1;
   const on = (e, f) => a.addEventListener(e, () => { if (url) f(); });
   on('playing', () => changed({ data: 1 })); on('pause', () => { if (!a.ended) changed({ data: 2 }); }); on('ended', () => changed({ data: 0 })); on('error', () => failed({ data: 'sound' }));
+  const stop = () => { const old = url; url = ''; a.pause(); a.removeAttribute('src'); a.load(); if (old) URL.revokeObjectURL(old); };
   return {
-    use(blob) { return new Promise(ok => { url = URL.createObjectURL(blob); a.addEventListener('loadedmetadata', ok, { once: true }); a.src = url; a.playbackRate = a.defaultPlaybackRate = want; a.load(); }); },
+    stop, wake() { a.src = SILENCE; a.play().catch(() => {}); },
+    use(blob) { return new Promise(ok => { url = URL.createObjectURL(blob); a.addEventListener('loadedmetadata', ok, { once: true }); a.src = url; a.playbackRate = a.defaultPlaybackRate = rate; a.load(); }); },
     playVideo() { a.play().catch(() => {}); }, pauseVideo() { a.pause(); }, seekTo(t) { a.currentTime = t; },
     getCurrentTime: () => a.currentTime, getDuration: () => Number.isFinite(a.duration) ? a.duration : 0,
-    getPlaybackRate: () => a.playbackRate, setPlaybackRate(r) { want = r; a.playbackRate = a.defaultPlaybackRate = r; },
-    destroy() { const old = url; url = ''; a.pause(); a.removeAttribute('src'); a.load(); if (old) URL.revokeObjectURL(old); },
+    getPlaybackRate: () => a.playbackRate, setPlaybackRate(r) { rate = r; a.playbackRate = a.defaultPlaybackRate = r; },
   };
 }
 
@@ -61,19 +61,33 @@ export function grab(x, start, end, reach = 18) {
 export function makePlayer(el, moved, getSound) {
   let song = null, tunes = [], now = 0, yt = null, ready = false, turn = 0, timer = 0, hint = 0, playing = false, speed = 1, length = 0, at = 0, seen = -1, since = 0;
   let start = 0, end = null, loop = false, held = null, off = 0, sent = 0; // `end` is null until it is moved: the whole recording
+  let tube = null, tubeReady = false, dead = false, loaded = '', sound = null; // `yt` is whichever of `tube` and `sound` is in use
+  let staying = false, want = true, began = 0; // whether the player goes along to the next song, and whether it plays there
   const button = (text, name, onclick) => el('button', { type: 'button', textContent: text, ariaLabel: name, onclick });
-  const go = button('', 'Play', () => { if (playing) yt.pauseVideo(); else { yt.playVideo(); expect(); } });
+  const go = button('', 'Play', () => { want = !playing; if (playing) yt.pauseVideo(); else { yt.playVideo(); expect(); } });
   const back = button('«', 'Back 30 seconds', () => seek(at - 30)), on = button('»', 'Forward 30 seconds', () => seek(at + 30));
   const slow = button('−', 'Slower recording', () => pace(-1)), fast = button('+', 'Faster recording', () => pace(1)), rate = el('b');
   const looper = button('Loop', 'Loop the part between the two handles', () => { loop = !loop; if (loop) { seek(start); yt.playVideo(); expect(); } draw(); });
   go.className = 'go'; for (const b of [back, on]) b.append(el('small', { textContent: '30' }));
   const time = el('small'), total = el('small'), note = el('p', { role: 'status' });
+  // The whole player fills the screen, so its slider and buttons stay in reach. iPhones only let it fill the app's own window.
+  let full = false;
+  const wide = button('', 'Full screen', () => fill(!full)); wide.className = 'wide';
+  wide.innerHTML = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/></svg>';
+  function fill(on) {
+    if (on === full) return;
+    full = on; box.classList.toggle('full', on); wide.ariaLabel = on ? 'Leave full screen' : 'Full screen';
+    if (on) box.requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement === box) document.exitFullscreen().catch(() => {});
+    if (!on) moved();
+  }
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) fill(false); });
+  document.addEventListener('keydown', e => { if (full && e.key === 'Escape') fill(false); });
   const point = (k, name) => { const x = el('span', { className: k, tabIndex: 0, role: 'slider', ariaLabel: name }); x.onkeydown = e => { const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (d && ready) { e.preventDefault(); put(k, (k === 'at' ? at : k === 'start' ? start : last()) + d); settle(k); } }; return x; };
   const points = { at: point('at', 'Place in the recording'), start: point('start', 'Start of the part'), end: point('end', 'End of the part') };
   const track = el('div', { className: 'track' }, el('i'), points.start, points.end, points.at);
   const choose = el('div', { className: 'tunes', role: 'group', ariaLabel: 'Tune' }), screen = el('div', { className: 'screen' });
   const box = el('div', { id: 'player', role: 'group', ariaLabel: 'Recording', hidden: true }, choose,
-    el('div', { className: 'view' }, screen, button('×', 'Close the recording', () => { close(); moved(); })),
+    el('div', { className: 'view' }, screen, el('div', { className: 'ends' }, button('×', 'Close the recording', () => { if (full) return fill(false); close(); moved(); }), wide)),
     el('div', { className: 'line' }, time, track, total), el('div', { className: 'keys' }, back, go, on, slow, rate, fast, looper), note);
 
   const last = () => end ?? length;
@@ -129,54 +143,75 @@ export function makePlayer(el, moved, getSound) {
     clearTimeout(hint); hint = setTimeout(() => { if (ready && !playing) say(tunes[now].sound ? 'Tap ▶ to start it.' : 'Tap the video once to start it.'); }, 3500);
   }
   function changed(e) {
+    if (e.data === 1) want = true; else if (e.data === 2 && playing && performance.now() - began > 1000) want = false; // paused on the video itself
     playing = e.data === 1 || (e.data === 3 && playing);
     if (e.data === 1) { clearTimeout(hint); say(''); if (yt.getPlaybackRate() !== speed) yt.setPlaybackRate(speed); since = performance.now(); seen = -1; }
     if (e.data === 0 && loop) { seek(start); yt.playVideo(); }
     draw();
   }
   function failed(e) {
+    if (e.data !== 'sound') dead = true;
     clearTimeout(hint); playing = false; ready = false; draw();
     if (e.data === 'sound') { say('This recording can’t be played here. Ask for it as an m4a or mp3 file.'); return moved(); }
     say(e.data === 100 ? 'This video is no longer on YouTube. ' : [101, 150, 153].includes(e.data) ? 'The owner of this video only lets it play in YouTube. ' : 'This video couldn’t play here. ', tunes[now].href); moved();
   }
   async function load(i) {
-    const mine = ++turn; drop(); now = i;
+    const mine = ++turn; halt(); now = i; began = performance.now();
     [...choose.children].forEach((x, n) => x.setAttribute('aria-pressed', n === i));
-    const was = box.classList.contains('sound'); box.classList.toggle('sound', !!tunes[i].sound); if (was !== !!tunes[i].sound) moved();
+    const was = box.classList.contains('sound'); box.classList.toggle('sound', !!tunes[i].sound); if (tunes[i].sound) fill(false); if (was !== !!tunes[i].sound) moved();
     say('Loading…'); draw();
     if (tunes[i].sound) {
-      const a = yt = makeSound(e => { if (mine === turn) changed(e); }, e => { if (mine === turn) failed(e); });
+      sound ||= makeSound(e => { if (yt === sound && ready) changed(e); }, e => { if (yt === sound) failed(e); });
+      yt = sound; if (want) sound.wake();
       try {
         const blob = await getSound(tunes[i].id, n => { if (mine === turn) say(`Getting the recording… ${n}%`); });
-        if (mine !== turn) return; await a.use(blob); if (mine !== turn) return;
-        ready = true; a.setPlaybackRate(speed); say(''); draw(); a.playVideo(); expect(); timer = setInterval(tick, 100);
+        if (mine !== turn) return; await sound.use(blob); if (mine !== turn) return;
+        ready = true; sound.setPlaybackRate(speed); say(''); draw(); if (want) { sound.playVideo(); expect(); } timer = setInterval(tick, 100);
       } catch (e) { if (mine === turn) say(e.friendly || 'Couldn’t get the recording. Check your internet, then close this and try again.'); }
       return;
     }
     let YT; try { YT = await loadApi(); } catch { if (mine === turn) say('Couldn’t reach YouTube. Check your internet, then close this and try again.'); return; }
     if (mine !== turn) return;
-    const spot = el('div'); screen.replaceChildren(spot);
-    yt = new YT.Player(spot, { width: '100%', height: '100%', videoId: tunes[i].id,
+    // The same YouTube player goes from tune to tune, so a phone that has let it play once lets it carry on.
+    if (tube && dead) { try { tube.destroy(); } catch {} tube = null; }
+    if (tube) { yt = tube; if (tubeReady) begin(); return; }
+    const spot = el('div'); screen.replaceChildren(spot); tubeReady = dead = false; loaded = tunes[i].href;
+    const p = tube = yt = new YT.Player(spot, { width: '100%', height: '100%', videoId: tunes[i].id,
       playerVars: { playsinline: 1, controls: 0, rel: 0, disablekb: 1, start: tunes[i].start, origin: location.origin },
       events: {
-        onReady() { if (mine !== turn) return; ready = true; at = tunes[i].start; say(''); draw(); yt.playVideo(); expect(); timer = setInterval(tick, 100); },
-        onStateChange(e) { if (mine === turn) changed(e); }, onError(e) { if (mine === turn) failed(e); } } });
+        onReady() { if (tube !== p) return; tubeReady = true; if (yt === p) begin(); },
+        onStateChange(e) { if (yt === p && ready) changed(e); }, onError(e) { if (yt === p) failed(e); } } });
   }
-  function drop() {
-    clearInterval(timer); clearTimeout(hint); try { yt?.destroy(); } catch {}
-    yt = null; ready = playing = loop = false; length = at = start = 0; seen = -1; end = held = null; screen.replaceChildren();
+  function begin() {
+    const t = tunes[now], video = { videoId: t.id, startSeconds: t.start };
+    ready = true; at = t.start; say('');
+    if (want) { if (loaded === t.href) yt.playVideo(); else yt.loadVideoById(video); expect(); } else if (loaded !== t.href) yt.cueVideoById(video);
+    loaded = ''; draw(); timer = setInterval(tick, 100);
   }
-  function close() { turn++; drop(); song = null; box.hidden = true; }
+  function halt() {
+    clearInterval(timer); clearTimeout(hint); ready = false;
+    try { if (yt && yt === sound) sound.stop(); else yt?.pauseVideo(); } catch {}
+    yt = null; playing = loop = false; length = at = start = 0; seen = -1; end = held = null;
+  }
+  function close() { turn++; fill(false); halt(); try { tube?.destroy(); } catch {} tube = null; tubeReady = false; screen.replaceChildren(); song = null; staying = false; box.hidden = true; }
+  function open(s, i, jump) {
+    tunes = tunesOf(s); if (!tunes[i]) return;
+    song = s.id; staying = true; box.hidden = false; choose.hidden = tunes.length < 2; box.classList.toggle('many', tunes.length > 2);
+    choose.replaceChildren(...tunes.map((t, n) => button(`Tune ${n + 1}`, `Tune ${n + 1}`, () => { if (n !== now) { want = true; load(n); } })));
+    load(i); moved(jump);
+  }
   return {
     box, close,
     get song() { return song; },
     get busy() { return !!song; },
     get playing() { return playing; },
-    open(s, i = 0) {
-      tunes = tunesOf(s); if (!tunes[i]) return;
-      song = s.id; box.hidden = false; choose.hidden = tunes.length < 2;
-      choose.replaceChildren(...tunes.map((t, n) => button(`Tune ${n + 1}`, `Tune ${n + 1}`, () => { if (n !== now) load(n); })));
-      load(i); moved();
+    open(s, i = 0) { want = true; open(s, i, true); },
+    // Another song is on the screen, or none. An open player goes along, and waits out of sight while there is nothing to play.
+    move(s) {
+      const same = song && song === s?.id && tunes.map(t => t.href).join() === tunesOf(s).map(t => t.href).join(); // false once its links are edited
+      if (!staying || same) return;
+      if (s && tunesOf(s).length) return open(s, 0, false);
+      turn++; fill(false); halt(); song = null; box.hidden = true; moved();
     },
   };
 }

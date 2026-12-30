@@ -34,7 +34,7 @@ Long songs can scroll by themselves (`docs/scroll.js`). The speed is in lines a 
 
 ## Edits and notes
 
-Songs with a YouTube link or a recording have a small player (`docs/player.js`): pause, move, loop a part, and slow down. YouTube links use YouTube's own player, and nothing is loaded from YouTube until someone taps Listen.
+Songs with a YouTube link or a recording have a small player (`docs/player.js`): pause, move, loop a part, and slow down. Once open it goes along from song to song until it is closed, and videos can fill the screen. YouTube links use YouTube's own player, and nothing is loaded from YouTube until someone taps Listen.
 
 A Google Drive link to an m4a, mp3, aac or wav file (up to 25 MB) can go in the same box, or in the note. It must be shared as "Anyone with the link" while saving. The script copies it into an "Audio" folder inside "Kirtan App" and sends out only those copies, only to people with the passcode. Each phone keeps what it has played, up to 200 MB.
 
