@@ -19,14 +19,16 @@ let state = { lists: [], removed: [], group: null }; // kept on this device
 
 const marked = (text, sounds) => mark(text, sounds).map(p => p.on ? el('mark', { textContent: p.t }) : p.t);
 
+// Before the title of a song that has a recording.
+const ear = s => s && onYouTube(s) ? [el('i', { className: 'ear', role: 'img', ariaLabel: 'Has audio', textContent: '🎧' })] : [];
 function more() {
   const frag = document.createDocumentFragment();
   for (const h of found.hits.slice(shown, shown + 60)) {
-    const b = el('button', {}, el('b', {}, ...marked(h.s.title, found.sounds)));
+    const b = el('button', {}, el('b', {}, ...ear(h.s), ...marked(h.s.title, found.sounds)));
     b.dataset.id = h.s.id;
     if (h.s.id === open) b.setAttribute('aria-current', 'true');
     if (h.line) b.append(el('span', { className: 'ln' }, ...marked(h.line, found.sounds)));
-    b.append(el('span', { textContent: [h.s.deity, h.s.ragam, place(h.s), onYouTube(h.s) && '🎧 Listen'].filter(Boolean).join(' · ') }));
+    b.append(el('span', { textContent: [h.s.deity, h.s.ragam, place(h.s)].filter(Boolean).join(' · ') }));
     frag.append(target ? el('li', { className: 'row' }, b, addButton(h.s)) : mayAdd() ? el('li', { className: 'row' }, b, starButton(h.s)) : el('li', {}, b));
   }
   shown += 60; $('list').append(frag);
@@ -151,7 +153,7 @@ function showList(l) {
   $('list').append(el('li', { className: 'listhead' }, el('h2', { textContent: l.name }), el('p', { textContent: [l.date && L.day(l.date), count(l.songs.length, 'song'), status(l)].filter(Boolean).join(' · ') }), ...(l.note ? [el('p', { textContent: l.note })] : []), acts));
   l.songs.forEach((x, i) => {
     const s = byId.get(x.id);
-    const b = el('button', { disabled: !s }, el('b', { textContent: `${i + 1}. ${s ? s.title : x.title}` }), el('span', { textContent: s ? [s.deity, s.ragam, place(s)].filter(Boolean).join(' · ') : 'Not in the book on this device' }));
+    const b = el('button', { disabled: !s }, el('b', {}, ...ear(s), `${i + 1}. ${s ? s.title : x.title}`), el('span', { textContent: s ? [s.deity, s.ragam, place(s)].filter(Boolean).join(' · ') : 'Not in the book on this device' }));
     if (s) b.dataset.id = s.id;
     const li = el('li', { className: 'row' }, b);
     if (edit) {
