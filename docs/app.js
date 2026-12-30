@@ -66,7 +66,7 @@ const mayAdd = () => !group.ready || publisher(); // members only read lists
 const mayEdit = l => !group.ready || publisher() || l.dirty || !l.rev;
 const waiting = () => state.removed.length + state.lists.filter(l => l.dirty).length;
 const member = () => state.group?.role === 'user';
-const keep = () => { nameMenu(); return saveState(state); };
+const keep = () => { nameMenu(); drawCode(); return saveState(state); };
 // Members only have About, so their button says so. The publisher gets a menu.
 const nameMenu = () => { const t = member() ? 'About' : group.ready && !state.group ? 'Sign in' : '☰', b = $('update'); b.textContent = t; b.classList.toggle('burger', t === '☰'); t === '☰' ? b.setAttribute('aria-label', 'Menu') : b.removeAttribute('aria-label'); };
 function openList(id) { facet = 'lists'; listId = id; target = null; $('q').value = ''; update(); go(''); }
@@ -478,6 +478,12 @@ async function checkPasscode() {
   try { await group.ask('get', p, { book: g.sees === 'all' ? g.bookVersion : `${g.bookVersion}/${g.listsVersion}`, lists: g.listsVersion }); }
   catch (e) { if (e.code === 'wrong-code' && state.group?.passcode === p) { state.group.passcode = undefined; keep(); drawRow(); drawShare('The passcode was changed on another device. To see one here, make a new one.'); } }
 }
+// The publisher sees the passcode beside the app's name. Members never do.
+function drawCode() {
+  const p = publisher() && state.group.passcode;
+  $('code').hidden = !p; $('code').replaceChildren(...(p ? ['Passcode ', el('b', { textContent: p })] : []));
+}
+$('code').onclick = () => openShare();
 function drawRow() {
   const p = state.group?.passcode;
   $('row-share').replaceChildren(...(p ? ['Current passcode', el('strong', { textContent: p })] : ['Link, QR code and passcode']));
@@ -519,7 +525,7 @@ $('update').onclick = () => { openBook('menu'); if (publisher()) checkPasscode()
 $('close').onclick = () => $('book').close();
 
 state = { ...state, ...await loadState() };
-nameMenu();
+nameMenu(); drawCode();
 const saved = await loadBook(), invite = group.inviteCode(location.hash);
 if (saved) useBook(saved);
 if (invite && await scanned(invite)) { /* refreshed already */ }
@@ -530,7 +536,7 @@ let looked = 0;
 async function look() {
   if (!group.ready || !state.group || busy || document.querySelector('#edit[open],#song[open],#qrbox[open]') || Date.now() - looked < 60000) return;
   looked = Date.now();
-  try { await refresh(state.group.pass); }
+  try { await refresh(state.group.pass); if (publisher()) checkPasscode(); }
   catch (e) {
     if (e.code !== 'wrong-code') return;
     await leave(); openBook();

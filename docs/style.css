@@ -53,7 +53,7 @@ h2{font-size:clamp(24px,3vw,34px);line-height:1.15;margin:20px 0 8px;overflow-wr
 #also{display:flex;gap:6px;padding:3px 16px 12px;overflow-x:auto}#also button{flex:none}#also button,.cats button,#picks button{border:1px solid var(--line);background:none;border-radius:8px;padding:0 10px;font-size:14px;text-align:left}
 .cats{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}.top h1{margin:0}
-#update,#lists{border:1px solid #ffffff80;border-radius:8px;background:none;color:#fff;padding:0 12px;font-size:15px;flex:none}.top h1{flex:1}
+#update,#lists{border:1px solid #ffffff80;border-radius:8px;background:none;color:#fff;padding:0 12px;font-size:15px;flex:none}.name{flex:1;min-width:0}
 #lists[aria-pressed=true]{background:#ffd84d;color:#2a1218;border-color:#ffd84d;font-weight:700}
 dialog{border:0;border-radius:12px;background:var(--bg);color:var(--ink);padding:22px;width:min(440px,calc(100vw - 32px))}
 dialog::backdrop{background:#1c0f13b0}dialog h2{margin:0 0 6px;font-size:26px}dialog p{margin:0 0 14px}
@@ -77,7 +77,9 @@ dialog button:disabled{opacity:.5}.pick:focus-within{outline:3px solid var(--hit
 dialog label:not(.pick){display:block;margin-top:12px;font-weight:700}dialog input:not([type=file]){width:100%;height:48px;border:1px solid var(--soft);border-radius:8px;padding:0 12px;background:var(--bg);color:var(--ink);margin-top:4px}
 dialog{max-height:calc(100dvh - 24px);overflow-y:auto}
 #list .acts button{display:inline-block;width:auto;border:1px solid var(--line);border-radius:8px;padding:0 12px}#list .acts .main{background:var(--band);color:#fff;border-color:var(--band)}#count .main{border:0;border-radius:8px;background:var(--band);color:#fff;font-weight:700;padding:0 14px}
-.top h1{display:flex;align-items:center;gap:10px;line-height:1.1}.top h1 img{border-radius:9px;flex:none}
+.name{display:flex;align-items:center;gap:10px}.name img{border-radius:9px;flex:none}
+#code{display:block;border:0;background:none;color:#fff;text-align:left;white-space:nowrap;font-size:14px;line-height:1.2;min-height:0;padding:5px 0 7px;margin:0 0 -7px}#code[hidden]{display:none}#code b{font-size:17px;letter-spacing:.03em}
+@media(max-width:374px){.name img{display:none}.top{gap:8px}#code{font-size:13px}#code b{font-size:16px}}
 #qr-img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:10px;margin:8px 0}
 dialog select{width:100%;height:48px;border:1px solid var(--soft);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink);font:inherit;margin:4px 0 8px}
 #list .hint{padding:10px 16px;color:var(--soft)}
