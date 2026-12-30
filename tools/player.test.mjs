@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { videoSpot, tunesOf, around } from '../docs/player.js';
+import { videoSpot, tunesOf, grab } from '../docs/player.js';
 const ID = 'abcdefghi_-';
 test('the video and its starting time are read from every kind of YouTube link', () => {
   for (const [u, start] of [[`https://youtu.be/${ID}`, 0], [`https://www.youtube.com/watch?v=${ID}&t=73s`, 73], [`https://youtu.be/${ID}?t=155`, 155], [`https://www.youtube.com/watch?v=${ID}#t=2m28s`, 148], [`https://www.youtube.com/watch?v=${ID}&t=1h2m3s`, 3723],
@@ -12,6 +12,7 @@ test('tunes are the song link, then the links in its note, each once', () => {
   assert.deepEqual(t.map(x => [x.id, x.start]), [[ID, 0], [b, 5]]);
   assert.deepEqual(tunesOf({}), []);
 });
-test('the loop handles move in a short stretch around the loop', () => {
-  assert.deepEqual(around([100, 110], 3600), [92, 118]); assert.deepEqual(around([2, 6], 10), [0, 10]); assert.deepEqual(around([100, 160], 3600), [70, 190]);
+test('a finger takes the nearer end of the part, or the place being played', () => {
+  assert.equal(grab(5, 0, 300), 'start'); assert.equal(grab(290, 0, 300), 'end'); assert.equal(grab(150, 0, 300), 'at');
+  assert.equal(grab(112, 100, 120), 'end'); assert.equal(grab(90, 100, 100), 'start'); assert.equal(grab(110, 100, 100), 'end');
 });

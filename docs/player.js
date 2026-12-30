@@ -21,9 +21,6 @@ export function tunesOf(s) {
   }
   return out;
 }
-// The stretch of time around a loop that its handles move in, so a short part of a long recording is easy to adjust.
-export function around([a, b], length) { const room = Math.max(8, (b - a) / 2); return [Math.max(0, a - room), Math.min(length, b + room)]; }
-
 let api = null;
 const loadApi = () => api ||= new Promise((yes, no) => {
   const s = document.createElement('script'), fail = () => { clearTimeout(timer); s.remove(); api = null; no(new Error('offline')); }, timer = setTimeout(fail, 15000);
@@ -31,70 +28,79 @@ const loadApi = () => api ||= new Promise((yes, no) => {
   s.src = 'https://www.youtube.com/iframe_api'; s.onerror = fail; document.head.append(s);
 });
 
-const LEAST = 1; // the shortest loop, in seconds
+const LEAST = 1; // the shortest part, in seconds
+export const SPEEDS = [.5, .75, 1, 1.25, 1.5];
+// Which of the slider's three points a finger at x takes hold of: an end of the part when it is close to one, or else the place being played.
+export function grab(x, start, end, reach = 24) {
+  const a = Math.abs(x - start), b = Math.abs(x - end);
+  if (Math.min(a, b) > reach) return 'at';
+  return a === b ? (x < start ? 'start' : 'end') : a < b ? 'start' : 'end';
+}
 export function makePlayer(el, moved) {
-  let song = null, tunes = [], now = 0, yt = null, ready = false, turn = 0, timer = 0, hint = 0, playing = false, speed = 1, length = 0, at = 0, seen = -1, since = 0, from = null, loop = null, sliding = false;
+  let song = null, tunes = [], now = 0, yt = null, ready = false, turn = 0, timer = 0, hint = 0, playing = false, speed = 1, length = 0, at = 0, seen = -1, since = 0;
+  let start = 0, end = null, loop = false, held = null, sent = 0; // `end` is null until it is moved: the whole recording
   const button = (text, name, onclick) => el('button', { type: 'button', textContent: text, ariaLabel: name, onclick });
-  const range = (name, step) => el('input', { type: 'range', min: 0, max: 1, step, value: 0, ariaLabel: name });
-  const go = button('', 'Play', () => { if (!ready) return; if (playing) yt.pauseVideo(); else { yt.playVideo(); expect(); } });
-  const back = button('« 5s', 'Back 5 seconds', () => seek(at - 5)), on = button('5s »', 'Forward 5 seconds', () => seek(at + 5));
-  const looper = button('', 'Loop', mark), line = range('Place in the recording', .5), time = el('small'), total = el('small'), note = el('p', { role: 'status' });
-  const speeds = [.5, .75, 1].map(v => button(v + '×', `Speed ${v}`, () => { speed = v; if (ready) yt.setPlaybackRate(v); draw(); }));
-  const a = range('Loop start', .1), b = range('Loop end', .1), at1 = el('small'), at2 = el('small');
-  const ends = el('div', { className: 'ends' }, at1, el('div', { className: 'two' }, a, b), at2);
-  const choose = el('div', { className: 'seg tunes', role: 'group', ariaLabel: 'Tune' }), screen = el('div', { className: 'screen' });
-  go.className = 'go'; looper.className = 'loop';
-  const box = el('div', { id: 'player', role: 'group', ariaLabel: 'Recording', hidden: true },
-    el('div', { className: 'ptop' }, choose, el('i'), button('Close', 'Close the recording', () => { close(); moved(); })),
-    el('div', { className: 'pmain' }, screen, el('div', { className: 'keys' }, go, el('div', {}, back, on), looper, el('div', { className: 'seg', role: 'group', ariaLabel: 'Speed' }, ...speeds))),
-    el('div', { className: 'pline' }, time, line, total), ends, note);
+  const go = button('', 'Play', () => { if (playing) yt.pauseVideo(); else { yt.playVideo(); expect(); } });
+  const back = button('«', 'Back 30 seconds', () => seek(at - 30)), on = button('»', 'Forward 30 seconds', () => seek(at + 30));
+  const slow = button('−', 'Slower', () => pace(-1)), fast = button('+', 'Faster', () => pace(1)), rate = el('b');
+  const looper = button('Loop', 'Loop the part between the two handles', () => { loop = !loop; if (loop) { seek(start); yt.playVideo(); expect(); } draw(); });
+  go.className = 'go'; for (const b of [back, on]) b.append(el('small', { textContent: '30' }));
+  const time = el('small'), total = el('small'), note = el('p', { role: 'status' });
+  const point = (k, name) => { const x = el('span', { className: k, tabIndex: 0, role: 'slider', ariaLabel: name }); x.onkeydown = e => { const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (d && ready) { e.preventDefault(); put(k, (k === 'at' ? at : k === 'start' ? start : last()) + d); settle(k); } }; return x; };
+  const points = { at: point('at', 'Place in the recording'), start: point('start', 'Start of the part'), end: point('end', 'End of the part') };
+  const track = el('div', { className: 'track' }, el('i'), points.at, points.start, points.end);
+  const choose = el('div', { className: 'tunes', role: 'group', ariaLabel: 'Tune' }), screen = el('div', { className: 'screen' });
+  const box = el('div', { id: 'player', role: 'group', ariaLabel: 'Recording', hidden: true }, choose,
+    el('div', { className: 'view' }, screen, button('×', 'Close the recording', () => { close(); moved(); })),
+    el('div', { className: 'line' }, time, track, total), el('div', { className: 'keys' }, back, go, on, slow, rate, fast, looper), note);
 
+  const last = () => end ?? length;
   const say = (text, link) => note.replaceChildren(...[text, link && el('a', { href: link, target: '_blank', rel: 'noopener', textContent: 'Open in YouTube' })].filter(Boolean));
   function draw() {
     go.textContent = playing ? '❚❚' : '▶\uFE0E'; go.ariaLabel = playing ? 'Pause' : 'Play';
-    for (const x of [go, back, on, looper, line, ...speeds]) x.disabled = !ready;
-    looper.textContent = loop ? 'Stop loop' : from === null ? 'Loop' : 'End loop here'; looper.ariaLabel = loop ? 'Stop loop' : from === null ? 'Start a loop here' : 'End the loop here';
-    looper.setAttribute('aria-pressed', !!loop || from !== null);
-    speeds.forEach((x, i) => x.setAttribute('aria-pressed', [.5, .75, 1][i] === speed));
-    ends.hidden = !loop; if (loop) { at1.textContent = clock(loop[0]); at2.textContent = clock(loop[1]); }
-    tell();
+    for (const x of [go, back, on, looper]) x.disabled = !ready;
+    slow.disabled = !ready || speed <= SPEEDS[0]; fast.disabled = !ready || speed >= SPEEDS.at(-1);
+    rate.textContent = speed + '×'; looper.setAttribute('aria-pressed', loop); tell();
   }
   function tell() {
-    line.max = Math.max(1, length); if (!sliding) { line.value = at; time.textContent = clock(at); } total.textContent = clock(length);
-    line.setAttribute('aria-valuetext', clock(at));
-  }
-  function handles() { const [x, y] = around(loop, length); for (const r of [a, b]) { r.min = x; r.max = y; } a.value = loop[0]; b.value = loop[1]; }
-  function mark() {
-    if (loop) { loop = null; }
-    else if (from === null) { from = at; say('Tap again where the loop should end.'); draw(); moved(); return; }
-    else {
-      const x = Math.min(from, at), y = Math.max(from, at);
-      if (y - x < LEAST) return say('Let it play a little further, then tap to end the loop.');
-      loop = [x, y]; handles(); seek(x); yt.playVideo();
+    const share = t => length ? Math.min(1, Math.max(0, t / length)) : 0;
+    for (const [k, t] of [['at', at], ['start', start], ['end', last()]]) {
+      track.style.setProperty('--' + k, k === 'end' && !length ? 1 : share(t));
+      const p = points[k]; p.ariaValueMin = 0; p.ariaValueMax = Math.round(length); p.ariaValueNow = Math.round(t); p.ariaValueText = clock(t);
     }
-    from = null; say(''); draw(); moved();
+    // While an end is being moved, its own time is shown.
+    time.textContent = clock(held === 'start' ? start : held === 'end' ? last() : at); total.textContent = clock(length);
   }
-  for (const r of [a, b]) {
-    r.oninput = () => {
-      if (!loop) return;
-      if (r === a) { loop[0] = Math.min(+a.value, loop[1] - LEAST); a.value = loop[0]; } else { loop[1] = Math.max(+b.value, loop[0] + LEAST); b.value = loop[1]; }
-      draw();
-    };
-    // Heard at once: from the new start, or just before the new end.
-    r.onchange = () => { if (!loop) return; handles(); seek(r === a ? loop[0] : Math.max(loop[0], loop[1] - 2)); };
+  function pace(d) { speed = SPEEDS[Math.min(SPEEDS.length - 1, Math.max(0, SPEEDS.indexOf(speed) + d))]; yt.setPlaybackRate(speed); draw(); }
+  // Moves one point, and the video with it.
+  function put(k, t) {
+    t = Math.min(length, Math.max(0, t));
+    if (k === 'start') start = t = Math.min(t, last() - LEAST); else if (k === 'end') end = t = Math.max(t, start + LEAST);
+    at = Math.min(t, Math.max(0, length - .5)); const n = performance.now();
+    if (n - sent > 200) { sent = n; yt.seekTo(at, false); }
+    tell();
   }
-  line.oninput = () => { sliding = true; time.textContent = clock(+line.value); };
-  line.onchange = () => { sliding = false; seek(+line.value); };
+  // Let go of the end and its last two seconds are heard; anything else plays on from where it was put.
+  function settle(k) { if (k === 'end' && end >= length - .5) end = null; seek(k === 'end' ? Math.max(start, last() - 2) : at); }
+  const spotted = e => { const r = track.getBoundingClientRect(); return [e.clientX - r.left - 11, r.width - 22]; }; // the handles are 22 wide
+  track.onpointerdown = e => {
+    if (!ready || !length || held) return;
+    const [x, w] = spotted(e); held = grab(x, start / length * w, last() / length * w);
+    try { track.setPointerCapture(e.pointerId); } catch {}
+    if (held === 'at') put('at', x / w * length); tell();
+  };
+  track.onpointermove = e => { if (!held) return; const [x, w] = spotted(e); put(held, x / w * length); };
+  track.onpointerup = track.onpointercancel = () => { if (!held) return; const k = held; held = null; if (ready) settle(k); };
   function seek(t) {
     if (!ready) return;
     at = Math.min(Math.max(0, t), length ? Math.max(0, length - .5) : t); seen = -1; since = performance.now(); yt.seekTo(at, true); tell();
   }
   function tick() {
-    if (!ready) return;
+    if (!ready || held) return;
     const n = performance.now(), t = yt.getCurrentTime() || 0; length = yt.getDuration() || length;
     // YouTube reports the time only a few times a second, so it is carried on in between.
     if (t !== seen) { if (n - since > 400 || seen >= 0) { at = t; since = n; } seen = t; } else if (playing) { at += (n - since) / 1000 * speed; since = n; }
-    if (loop && playing && at >= loop[1]) seek(loop[0]);
+    if (loop && playing && at >= last()) seek(start);
     tell();
   }
   function expect() { // phones may refuse to start a video until it has been tapped itself
@@ -102,15 +108,15 @@ export function makePlayer(el, moved) {
   }
   function changed(e) {
     playing = e.data === 1 || (e.data === 3 && playing);
-    if (e.data === 1) { clearTimeout(hint); if (from === null) say(''); if (yt.getPlaybackRate() !== speed) yt.setPlaybackRate(speed); since = performance.now(); seen = -1; }
-    if (e.data === 0 && loop) { seek(loop[0]); yt.playVideo(); }
+    if (e.data === 1) { clearTimeout(hint); say(''); if (yt.getPlaybackRate() !== speed) yt.setPlaybackRate(speed); since = performance.now(); seen = -1; }
+    if (e.data === 0 && loop) { seek(start); yt.playVideo(); }
     draw();
   }
   function failed(e) {
     clearTimeout(hint); playing = false; ready = false; draw();
     say(e.data === 100 ? 'This video is no longer on YouTube. ' : [101, 150, 153].includes(e.data) ? 'The owner of this video only lets it play in YouTube. ' : 'This video couldn’t play here. ', tunes[now].href); moved();
   }
-  async function start(i) {
+  async function load(i) {
     const mine = ++turn; drop(); now = i;
     [...choose.children].forEach((x, n) => x.setAttribute('aria-pressed', n === i));
     say('Loading…'); draw();
@@ -125,7 +131,7 @@ export function makePlayer(el, moved) {
   }
   function drop() {
     clearInterval(timer); clearTimeout(hint); try { yt?.destroy(); } catch {}
-    yt = null; ready = playing = sliding = false; length = at = 0; seen = -1; from = loop = null; screen.replaceChildren();
+    yt = null; ready = playing = loop = false; length = at = start = 0; seen = -1; end = held = null; screen.replaceChildren();
   }
   function close() { turn++; drop(); song = null; box.hidden = true; }
   return {
@@ -135,8 +141,8 @@ export function makePlayer(el, moved) {
     open(s, i = 0) {
       tunes = tunesOf(s); if (!tunes[i]) return;
       song = s.id; box.hidden = false; choose.hidden = tunes.length < 2;
-      choose.replaceChildren(...tunes.map((t, n) => button(`Tune ${n + 1}`, `Tune ${n + 1}`, () => { if (n !== now) start(n); })));
-      start(i); moved();
+      choose.replaceChildren(...tunes.map((t, n) => button(`Tune ${n + 1}`, `Tune ${n + 1}`, () => { if (n !== now) load(n); })));
+      load(i); moved();
     },
   };
 }
