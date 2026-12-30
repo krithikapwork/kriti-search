@@ -118,3 +118,8 @@ dialog .tick{display:flex!important;align-items:center;gap:10px;font-weight:400!
 #c-parts div.lines{border:1px solid var(--line);border-radius:8px;padding:8px 12px;overflow-wrap:anywhere}#c-parts del,#c-parts ins{display:block;text-decoration:none}#c-parts del{color:var(--soft);text-decoration:line-through}#c-parts ins{font-weight:700}#c-parts hr{border:0;border-top:1px solid var(--line);margin:8px 0}
 #c-parts+button{margin-top:16px}
 #s-who{color:var(--soft);font-size:15px;margin:8px 0}
+#list button.star{width:52px;flex:none;border:0;padding:0;text-align:center;font-size:26px;line-height:1;color:var(--soft)}#list button.star.on{color:var(--red)}
+#star-lists{list-style:none;margin:8px 0 12px;padding:0;border-top:1px solid var(--line)}#star-lists button{display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;margin:0;padding:10px 2px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;text-align:left}
+#star-lists i{font-style:normal;font-size:28px;line-height:1;color:var(--soft)}#star-lists [aria-pressed=true] i{color:var(--red)}#star-lists b,#star-lists small{display:block}#star-lists small{font-size:15px;color:var(--soft);font-weight:400}
+#code.long{white-space:normal;overflow-wrap:anywhere}#code.long b{display:block}
+.note a{color:var(--red);font-weight:700;display:inline-block;padding:8px 0}

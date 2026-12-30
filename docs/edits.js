@@ -14,6 +14,20 @@ export function videoLink(text) {
   for (const k of ['si', 'feature', 'pp']) u.searchParams.delete(k);
   return u.pathname === '/' ? null : u.href;
 }
+// A note as plain text and links, so each address in it can be tapped. YouTube ones get a short name in place of the address.
+export function noteParts(note) {
+  const out = []; let at = 0;
+  for (const m of note.matchAll(/(?:https?:\/\/|(?:www\.|m\.|music\.)?youtube\.com\/|youtu\.be\/)[^\s<>"]+/gi)) {
+    if (/[\w.\/@-]/.test(note[m.index - 1] || '')) continue; // part of some other address
+    const text = m[0].replace(/[.,;:!?)\]]+$/, ''), tube = videoLink(text);
+    if (!tube && !/^https?:\/\/[^/]*\w/i.test(text)) continue;
+    out.push(note.slice(at, m.index), { href: tube || text, text, tube: !!tube }); at = m.index + text.length;
+  }
+  out.push(note.slice(at));
+  const tubes = out.filter(p => p.tube);
+  tubes.forEach((p, i) => { p.text = tubes.length > 1 ? `▶ YouTube link ${i + 1}` : '▶ Listen on YouTube'; });
+  return out.filter(Boolean);
+}
 // The song as the book has it.
 export function plain(s) { const { was, note, ...rest } = s; return { ...rest, ...was }; }
 export function edit(s, changes) {

@@ -25,7 +25,7 @@
 </main>
 <dialog id="book" aria-labelledby="book-title">
 <div class="head"><h2 id="book-title">Menu</h2><button id="close">Close</button></div>
-<p id="ver" data-page="about join local">App version 29</p>
+<p id="ver" data-page="about join local">App version 30</p>
 <p id="have"></p>
 <nav data-page="menu" aria-label="Menu">
 <button class="row" id="qr"><b>Share the songs</b><span id="row-share"></span></button>
@@ -53,6 +53,13 @@
 <div id="about" data-page="about join local"><p>App © 2026 Krithika Prakash</p><p>Songs and lyrics © their owners, including Global Organization for Divinity.</p></div>
 <button id="to-menu" hidden>‹ Menu</button>
 </dialog>
+<dialog id="star" aria-labelledby="star-title">
+<div class="head"><h2 id="star-title"></h2><button id="star-close">Close</button></div>
+<p id="star-say" role="status"></p>
+<ul id="star-lists"></ul>
+<button id="star-new">+ New event with this song</button>
+<button id="star-publish" class="main" hidden></button>
+</dialog>
 <dialog id="edit" aria-labelledby="edit-title">
 <form id="edit-form"><h2 id="edit-title">New event</h2>
 <label for="l-name">Name</label><input id="l-name" required maxlength="80" placeholder="Wednesday satsang">
@@ -74,7 +81,7 @@
 <label for="s-composer">Composer</label><input id="s-composer" maxlength="80" autocomplete="off">
 <label for="s-language">Language</label><select id="s-language"><option value="">Not set</option><option>Tamil</option><option>Sanskrit</option><option>English</option></select></details></div>
 <label for="s-video">YouTube link</label><input id="s-video" type="text" inputmode="url" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste it here">
-<label for="s-note">Note</label><textarea id="s-note" rows="4" maxlength="2000"></textarea>
+<label for="s-note">Note</label><textarea id="s-note" rows="5" maxlength="2000" placeholder="We will be singing this in two tunes. You can paste links here too, as many as you like."></textarea>
 <p id="s-who">Everyone who can see this song will see the link and note.</p>
 <p id="s-say" role="status"></p>
 <button class="main" id="s-save">Save song</button><button type="button" id="s-delete">Delete this song</button><button type="button" id="s-close">Cancel</button></form>

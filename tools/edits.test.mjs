@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { plain, edit, withNote, carry, settle, diff, combine, videoLink } from '../docs/edits.js';
+import { plain, edit, withNote, carry, settle, diff, combine, videoLink, noteParts } from '../docs/edits.js';
 const a = { id: '1', title: 'one', lyrics: 'l1\nl2\nl3\nl4\nl5', tamil: 'அ', tags: [], page: 3 }, b = { id: '2', title: 'two', lyrics: 'x', tags: [] };
 test('an edit remembers the book, and undoing it leaves nothing behind', () => {
   const e = edit(a, { lyrics: 'l1\nL2\nl3\nl4\nl5', note: ' slow ' });
@@ -45,4 +45,12 @@ test('a YouTube link is tidied, added to a song, and carried into the next book'
   assert.equal(carry([{ ...v, lyrics: 'new' }], [e]).songs[0].video, 'https://youtu.be/x');
   assert.equal(carry([{ ...v, video: 'https://youtu.be/y' }], [e]).clashes.length, 1, 'the new book has a different link');
   assert.deepEqual(edit(e, { video: '' }), v, 'taking it away leaves nothing behind');
+});
+test('links in a note can be tapped, and nothing else is changed', () => {
+  const p = noteParts('Two tunes:\nfast https://youtu.be/a1?si=x\nslow (youtube.com/watch?v=b2), ok?');
+  assert.deepEqual(p.map(x => x.href || x), ['Two tunes:\nfast ', 'https://youtu.be/a1', '\nslow (', 'https://www.youtube.com/watch?v=b2', '), ok?']);
+  assert.deepEqual(p.filter(x => x.href).map(x => x.text), ['▶ YouTube link 1', '▶ YouTube link 2']);
+  assert.equal(noteParts('https://youtu.be/a1')[0].text, '▶ Listen on YouTube');
+  assert.deepEqual(noteParts('See https://example.com/x.')[1], { href: 'https://example.com/x', text: 'https://example.com/x', tube: false });
+  for (const s of ['plain words', 'javascript:alert(1)', 'a@youtube.com/x', 'notyoutube.com/x', 'https://']) assert.deepEqual(noteParts(s), [s]);
 });

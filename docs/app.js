@@ -1,5 +1,5 @@
 import { prepare, search, mark, words, sound } from './search.js';
-import { makeGroups, findGroups, FACETS, hasVideo } from './groups.js';
+import { makeGroups, findGroups, FACETS, hasVideo, onYouTube } from './groups.js';
 import { loadBook, saveBook, dropBook, loadState, saveState, convert, addScripts } from './book.js';
 import * as group from './group.js';
 import { poster } from './qr.js';
@@ -24,8 +24,8 @@ function more() {
     b.dataset.id = h.s.id;
     if (h.s.id === open) b.setAttribute('aria-current', 'true');
     if (h.line) b.append(el('span', { className: 'ln' }, ...marked(h.line, found.sounds)));
-    b.append(el('span', { textContent: [h.s.deity, h.s.ragam, place(h.s), hasVideo(h.s) && '▶ YouTube'].filter(Boolean).join(' · ') }));
-    frag.append(target ? el('li', { className: 'row' }, b, addButton(h.s)) : el('li', {}, b));
+    b.append(el('span', { textContent: [h.s.deity, h.s.ragam, place(h.s), onYouTube(h.s) && '▶ YouTube'].filter(Boolean).join(' · ') }));
+    frag.append(target ? el('li', { className: 'row' }, b, addButton(h.s)) : mayAdd() ? el('li', { className: 'row' }, b, starButton(h.s)) : el('li', {}, b));
   }
   shown += 60; $('list').append(frag);
 }
@@ -80,14 +80,38 @@ function change(l, f) {
 function toggle(l, s) {
   change(l, l => { const i = l.songs.findIndex(x => x.id === s.id); if (i < 0) l.songs.push({ id: s.id, title: s.title }); else l.songs.splice(i, 1); });
 }
+// Redraws the list without losing the place in it.
+function inPlace(f) { const top = $('left').scrollTop, n = shown; f(); while (shown < n && shown < found.hits.length) more(); $('left').scrollTop = top; }
 function addButton(s) {
   const l = getList(target), on = l.songs.some(x => x.id === s.id);
-  const b = el('button', { className: 'add', textContent: on ? 'Added' : 'Add', ariaLabel: `${on ? 'Remove' : 'Add'} ${s.title}`, onclick() {
-    const top = $('left').scrollTop, n = shown; toggle(l, s); while (shown < n && shown < found.hits.length) more(); $('left').scrollTop = top;
-  } });
+  const b = el('button', { className: 'add', textContent: on ? 'Added' : 'Add', ariaLabel: `${on ? 'Remove' : 'Add'} ${s.title}`, onclick: () => inPlace(() => toggle(l, s)) });
   b.setAttribute('aria-pressed', on);
   return b;
 }
+// ---- The star: puts a song in any event, so an event can also be someone's list of bookmarks ----
+let starred = null; // the song whose events are being chosen
+const eventsOf = s => state.lists.filter(l => l.songs.some(x => x.id === s.id));
+function starButton(s) {
+  const on = eventsOf(s).length;
+  return el('button', { className: on ? 'star on' : 'star', textContent: on ? '★' : '☆', ariaLabel: `${on ? `In ${count(on, 'event')}. Change events` : 'Add to an event'}: ${s.title}`, onclick: () => openStar(s) });
+}
+function openStar(s) { starred = s; $('star-title').textContent = s.title; drawStar(); $('star').showModal(); $('star').scrollTop = 0; }
+function drawStar(trouble) {
+  const { coming, past } = L.sorted(state.lists), all = [...coming, ...past];
+  $('star-say').textContent = trouble || (all.length ? 'Tap an event to add this song, or to take it out.' : 'You have no events yet. Make one below, such as “My bookmarks”.');
+  $('star-lists').replaceChildren(...all.map(l => {
+    const on = l.songs.some(x => x.id === starred.id);
+    const b = el('button', { type: 'button', onclick() { inPlace(() => toggle(l, starred)); drawStar(); show(); [...$('star-lists').querySelectorAll('button')][all.indexOf(l)]?.focus(); } },
+      el('i', { textContent: on ? '★' : '☆', ariaHidden: 'true' }), el('span', {}, el('b', { textContent: l.name }), el('small', { textContent: [l.date && L.day(l.date), count(l.songs.length, 'song'), status(l)].filter(Boolean).join(' · ') })));
+    b.setAttribute('aria-pressed', on);
+    return el('li', {}, b);
+  }));
+  const n = waiting(), p = $('star-publish');
+  p.hidden = !(publisher() && n); p.disabled = publishing; p.textContent = publishing ? 'Publishing…' : 'Publish all events to everyone';
+}
+$('star-publish').onclick = async () => { const done = publishLists(); drawStar(); const trouble = await done; if ($('star').open) { drawStar(trouble || 'Published.'); show(); } };
+$('star-new').onclick = () => editList();
+$('star-close').onclick = () => $('star').close();
 function status(l) { return !l.dirty ? '' : publisher() ? 'not published yet' : 'only on this device'; }
 function publishBar() {
   const n = waiting();
@@ -149,7 +173,11 @@ $('edit-form').onsubmit = e => {
   if (!v.name) return;
   $('edit').close();
   if (editing) change(editing, l => Object.assign(l, v));
-  else { const l = { id: L.newId(), ...v, songs: [], rev: '', dirty: true }; state.lists.push(l); keep(); openList(l.id); }
+  else {
+    const s = $('star').open && starred, l = { id: L.newId(), ...v, songs: s ? [{ id: s.id, title: s.title }] : [], rev: '', dirty: true };
+    state.lists.push(l); keep();
+    if (s) { inPlace(update); drawStar(); show(); } else openList(l.id);
+  }
 };
 let publishing = false;
 async function publishLists() {
@@ -173,6 +201,7 @@ async function publishLists() {
   publishing = false; update();
   if (copied) trouble = 'Someone else had changed the same event, so both copies are here.';
   if (trouble) $('count').prepend(el('span', { textContent: trouble + ' ' }));
+  return trouble;
 }
 
 function browse(q) {
@@ -249,10 +278,10 @@ function show() {
     el('h2', { textContent: s.title }), facts);
   if (hasVideo(s)) read.append(el('a', { className: 'watch', href: s.video, target: '_blank', rel: 'noopener', textContent: 'Listen on YouTube' }));
   if (kinds.length > 1) read.append(el('div', { id: 'script', role: 'group', ariaLabel: 'Letters' }, ...kinds.map(([k, name]) => { const b = el('button', { textContent: name, onclick() { store.set('kirtan-script', k); show(); } }); b.setAttribute('aria-pressed', k === kind); return b; })));
-  if (mayAdd()) read.append(el('div', { className: 'own' }, el('button', { textContent: 'Edit song', onclick: () => editSong(s) }), el('button', { textContent: s.note || hasVideo(s) ? 'Edit note or YouTube link' : 'Add note or YouTube link', onclick: () => editSong(s, true) }),
+  if (mayAdd()) read.append(el('div', { className: 'own' }, el('button', { textContent: eventsOf(s).length ? `★ In ${count(eventsOf(s).length, 'event')}` : '☆ Add to event', onclick: () => openStar(s) }), el('button', { textContent: 'Edit song', onclick: () => editSong(s) }), el('button', { textContent: s.note || hasVideo(s) ? 'Edit note or YouTube link' : 'Add note or YouTube link', onclick: () => editSong(s, true) }),
     ...(s.was ? [el('p', { textContent: 'You’ve edited this song.' })] : []),
     ...((s.mine || s.was || s.note) && state.group?.sees === 'lists' && !state.lists.some(l => !l.dirty && l.songs.some(x => x.id === s.id)) ? [el('p', { textContent: 'Members can’t see this song yet. Add it to an event and publish it.' })] : [])));
-  if (s.note) read.append(el('div', { className: 'note' }, el('b', { textContent: 'Note' }), s.note));
+  if (s.note) read.append(el('div', { className: 'note' }, el('b', { textContent: 'Note' }), ...E.noteParts(s.note).map(p => p.href ? el('a', { href: p.href, target: '_blank', rel: 'noopener', textContent: p.text }) : p)));
   read.append(lyrics, ...(s.photos || []).filter(own.isPhoto).map((p, i) => el('img', { className: 'photo', src: p, alt: `Lyrics of ${s.title}, photo ${i + 1}` })));
   const cats = mine.filter(g => g.facet === 'category' || g.facet === 'album');
   if (cats.length) read.append(el('div', { className: 'gap' }), el('p', { className: 'facts', textContent: 'Found in' }), el('div', { className: 'cats' }, ...cats.map(g => el('button', { textContent: g.name, onclick: () => pick(g, true) }))));
@@ -574,7 +603,7 @@ async function checkPasscode() {
 // The publisher sees the passcode beside the app's name. Members never do.
 function drawCode() {
   const p = publisher() && state.group.passcode;
-  $('code').hidden = !p; $('code').replaceChildren(...(p ? ['Passcode ', el('b', { textContent: p })] : []));
+  $('code').hidden = !p; $('code').classList.toggle('long', !!p && p.length > 4); $('code').replaceChildren(...(p ? ['Passcode ', el('b', { textContent: p })] : []));
 }
 $('code').onclick = () => openShare();
 function drawRow() {
@@ -627,7 +656,7 @@ else if (!saved) { $('count').textContent = 'No songbook on this device yet.'; o
 // A new passcode locks the group's songs; being offline doesn't.
 let looked = 0;
 async function look() {
-  if (!group.ready || !state.group || busy || document.querySelector('#edit[open],#song[open],#qrbox[open]') || Date.now() - looked < 60000) return;
+  if (!group.ready || !state.group || busy || document.querySelector('#edit[open],#song[open],#qrbox[open],#star[open]') || Date.now() - looked < 60000) return;
   looked = Date.now();
   try { if (publisher()) { await refresh(state.group.pass); if (!state.group.shared) checkPasscode(); } else await refresh(state.group.pass); }
   catch (e) {

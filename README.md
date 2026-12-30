@@ -28,6 +28,8 @@ Word mislabels some letters in the second PDF, so its copied text is scrambled. 
 
 The publisher can add songs that aren't in the PDF, as text, photos or both, from **☰ > Add songs**. They are saved in the same `songbook.json`, marked `mine`, and have their own **Custom songs** button. Lyrics pasted in more than one alphabet, one version after another, get the same letter switch as the book's songs. Publishing a newer PDF keeps them.
 
+The star on every song puts it in any event, or takes it out. An event without a date, such as "My bookmarks", works as a list of bookmarks. Only the publisher sees the stars.
+
 ## Edits and notes
 
 The publisher can edit any song, or give it a note or a YouTube link, from the buttons on the song. Members who can see the song see all of it. The book's own words are kept in `was` on that song in `songbook.json`, so an edit can be undone.
