@@ -34,7 +34,7 @@ Only the songs in the published events. The script leaves the rest out, so other
 
 ## Satsang QR code
 
-**☰ > Share the songs** has the link and QR code, which only open the app and never change, and the current passcode. **New passcode** makes another four digits; the old one then stops for everyone the next time they are online. Passcodes give member access only. The current one is shown only on the device that made it.
+**☰ > Share the songs** has the link and QR code, which only open the app and never change, and the current passcode. **New passcode** makes another four digits; the old one then stops for everyone the next time they are online. Passcodes give member access only. Every device signed in with the publisher password shows the current one. With a script from before this was added, only the device that made it does.
 
 ## What the passcode does
 

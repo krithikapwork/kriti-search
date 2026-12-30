@@ -64,7 +64,10 @@ function get(ask, role, props, guest) {
   if (some && v.book) v.book = v.book + '/' + v.lists;
   const raw = {};
   for (const k of ['book', 'lists']) if (v[k] && v[k] !== ask[k]) raw[k] = some && k === 'book' ? listedSongs(props) : read(k, props);
-  return reply({ ok: true, role: role, guest: guest, sees: all ? 'all' : 'lists', hasPasscode: !!props.getProperty('passcode'), bookVersion: v.book, listsVersion: v.lists }, raw);
+  return reply({ ok: true, role: role, guest: guest, sees: all ? 'all' : 'lists', hasPasscode: !!props.getProperty('passcode'),
+    // Every device signed in as the publisher shows the same passcode. Members are never sent it.
+    passcode: role === 'publisher' ? props.getProperty('passcode') || '' : undefined,
+    bookVersion: v.book, listsVersion: v.lists }, raw);
 }
 
 function listedSongs(props) {

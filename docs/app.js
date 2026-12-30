@@ -366,9 +366,11 @@ $('file').onchange = e => {
 };
 // Fetch whatever is newer than this device has. True if anything changed.
 async function refresh(pass) {
-  const g = state.group, asked = g?.listsVersion;
+  const g = state.group, asked = g?.listsVersion, had = g?.passcode;
   const r = await group.ask('get', pass, { book: book?.from === 'group' ? g?.bookVersion : 0, lists: g?.listsVersion });
-  state.group = { pass, role: r.role, guest: !!r.guest, sees: r.sees, passcode: g?.pass === pass ? g.passcode : undefined, bookVersion: r.bookVersion, listsVersion: r.listsVersion };
+  // A newer script tells every publisher device the passcode, unless this one has just changed it.
+  const code = r.passcode !== undefined && g?.passcode === had ? group.shown(r.passcode) || undefined : g?.pass === pass ? g.passcode : undefined;
+  state.group = { pass, role: r.role, guest: !!r.guest, sees: r.sees, passcode: code, shared: r.passcode !== undefined, bookVersion: r.bookVersion, listsVersion: r.listsVersion };
   // An answer that was overtaken by a publish from this device is out of date.
   if (g && g.pass === pass && (g.listsVersion !== asked || publishing)) { r.lists = undefined; state.group.listsVersion = g.listsVersion; }
   if (r.lists) state.lists = L.receive(state.lists, state.removed, r.lists);
@@ -459,7 +461,7 @@ let qrFile = null;
 function drawShare(note) {
   const p = state.group.passcode;
   $('qr-pass').replaceChildren(...(p ? ['Current passcode', el('b', { textContent: p })] : ['No passcode to show yet']));
-  $('qr-say').textContent = note || (p ? 'It works until you make a new one.' : 'Tap New passcode to make one. Any passcode, link or QR code you shared before will stop letting people in.');
+  $('qr-say').textContent = note || (p ? 'It works until you make a new one.' : (state.group.shared ? '' : 'If another publisher made one, ask them for it. ') + 'Tap New passcode to make one. Any passcode, link or QR code you shared before will stop letting people in.');
   $('qr-copy').textContent = p ? 'Copy link and passcode' : 'Copy link';
   delete $('qr-new').dataset.sure; $('qr-new').textContent = 'New passcode';
 }
@@ -473,8 +475,15 @@ async function openShare() {
 }
 // The passcode may have been changed from another of the publisher's devices.
 async function checkPasscode() {
-  const g = state.group, p = g?.passcode;
-  if (!p) return;
+  const p = state.group?.passcode;
+  try { await refresh(state.group.pass); } catch { return; } // offline: keep showing the last one known
+  const g = state.group;
+  if (g?.shared) {
+    if (g.passcode !== p) { drawRow(); drawShare(p && g.passcode ? 'The passcode was changed on another device. This is the current one.' : ''); }
+    return;
+  }
+  // The older script doesn't say what the passcode is, only whether this one still works.
+  if (!p || g?.passcode !== p) return;
   try { await group.ask('get', p, { book: g.sees === 'all' ? g.bookVersion : `${g.bookVersion}/${g.listsVersion}`, lists: g.listsVersion }); }
   catch (e) { if (e.code === 'wrong-code' && state.group?.passcode === p) { state.group.passcode = undefined; keep(); drawRow(); drawShare('The passcode was changed on another device. To see one here, make a new one.'); } }
 }
@@ -536,7 +545,7 @@ let looked = 0;
 async function look() {
   if (!group.ready || !state.group || busy || document.querySelector('#edit[open],#song[open],#qrbox[open]') || Date.now() - looked < 60000) return;
   looked = Date.now();
-  try { await refresh(state.group.pass); if (publisher()) checkPasscode(); }
+  try { if (publisher()) { await refresh(state.group.pass); if (!state.group.shared) checkPasscode(); } else await refresh(state.group.pass); }
   catch (e) {
     if (e.code !== 'wrong-code') return;
     await leave(); openBook();

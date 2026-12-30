@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sorted, next, receive, combine, asText } from '../docs/lists.js';
-import { newPasscode, typedCode, message, appLink } from '../docs/group.js';
+import { shown, newPasscode, typedCode, message, appLink } from '../docs/group.js';
 import { fakeGoogle } from './fake-google.mjs';
 const l = (id, more = {}) => ({ id, name: id, date: '', note: '', songs: [{ id: '800', title: 'enna solli' }], rev: 'r1', ...more });
 
@@ -99,4 +99,13 @@ test('passcodes are four digits, and found in a pasted message', () => {
   for (const p of seen) { assert.match(p, /^\d{4}$/); assert.ok(!['4827', '1234', '0000', '7777'].includes(p)); assert.equal(typedCode(message('https://x.io/k/', p)), p); }
   assert.equal(typedCode('Passcode: K7MP 4XRD'), 'K7MP 4XRD', 'one made by the version before still works');
   assert.equal(typedCode('radhe krishna'), 'radhe krishna'); assert.equal(appLink(new URL('https://x.io/k/index.html?a#song-1')), 'https://x.io/k/');
+});
+
+test('every publisher device is told the passcode, and members never are', () => {
+  const g = fakeGoogle(), ask = b => JSON.parse(g.post(b)), P = 'publisher-secret';
+  assert.equal(ask({ action: 'get', pass: P }).passcode, '');
+  ask({ action: 'passcode', pass: P, passcode: 'kirtan4827' });
+  assert.equal(shown(ask({ action: 'get', pass: P }).passcode), '4827');
+  assert.ok(!('passcode' in ask({ action: 'get', pass: 'kirtan4827' })));
+  assert.equal(shown('radhekrishna'), 'radhekrishna'); assert.equal(shown(crypto.randomUUID()), '');
 });
