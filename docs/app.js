@@ -240,15 +240,30 @@ const SCRIPTS = [['lyrics', 'English'], ['tamil', 'தமிழ்'], ['sanskrit
 const go = id => { location.hash = id ? 'song-' + id : 'songs'; };
 const setQuery = q => { facet = listId = null; picks = []; $('q').value = q; update(); };
 
-let scroller = null, player = null, sizer = null;
+let scroller = null, player = null;
+const roomy = matchMedia('(min-width:761px) and (min-height:560px)'); // a laptop: the note and the player sit under the song list, away from the words
+let letters = null, note = null; // of the song being shown
+const aside = el('div', { id: 'aside' });
+function arrange() {
+  const title = $('title'), bar = dock.querySelector('.bar');
+  roomy.matches ? bar.prepend(title) : dock.after(title);
+  if (letters) roomy.matches ? bar.querySelector('i').after(letters) : $('lead').after(letters);
+  if (note) roomy.matches ? aside.prepend(note) : $('lyrics').before(note);
+}
+roomy.addEventListener('change', () => { if (open) { arrange(); scroller.measure(); } });
 const dock = el('div', { id: 'dock' }); // stays in place when a song is drawn again, so a recording plays on
 
 function show() {
   if (!ix) return;
   scroller ||= makeScroller($('read'), store, el);
-  player ||= makePlayer(el, () => { const b = $('listen'); if (b) b.hidden = player.busy; scroller.measure(); });
-  sizer ||= makeSplit(el, store, { key: 'kirtan-video', name: 'Height of the video', className: 'under', now: () => player.box.querySelector('.screen').offsetHeight, limits: () => [200, $('read').clientHeight - 350], set: v => { v ? root.style.setProperty('--video', v + 'px') : root.style.removeProperty('--video'); scroller.measure(); } });
-  if (!sizer.parentNode) player.box.append(sizer);
+  if (!player) {
+    player = makePlayer(el, () => { const b = $('listen'); if (b) b.hidden = player.busy; scroller.measure();
+      // On a phone the player covers half the screen, so bring the words up to it.
+      if (player.busy && !roomy.matches && getComputedStyle(dock).position === 'sticky') $('read').scrollTop += Math.max(0, $('lyrics').getBoundingClientRect().top - dock.getBoundingClientRect().bottom - 8);
+    });
+    new ResizeObserver(() => { root.style.setProperty('--play', aside.offsetHeight + 'px'); if (player.busy && roomy.matches) $('list').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }); }).observe(aside);
+    aside.append(player.box);
+  }
   const s = byId.get(location.hash.replace('#song-', '')), read = $('read');
   open = s ? s.id : null;
   document.body.classList.toggle('reading', !!s);
@@ -264,7 +279,7 @@ function show() {
     return;
   }
   const at = found.hits.findIndex(h => h.s.id === s.id);
-  const step = (label, d) => el('button', { textContent: label, disabled: at < 0 || !found.hits[at + d], onclick: () => go(found.hits[at + d].s.id) });
+  const step = (label, d) => el('button', { textContent: d < 0 ? '‹' : '›', className: 'step', ariaLabel: label + ' song', title: label + ' song', disabled: at < 0 || !found.hits[at + d], onclick: () => go(found.hits[at + d].s.id) });
   const size = d => () => { const v = Math.min(36, Math.max(14, (+store.get('kirtan-size') || 20) + d)); store.set('kirtan-size', v); root.style.setProperty('--size', v + 'px'); };
   const facts = el('p', { className: 'facts' });
   const mine = groups.all.filter(g => !g.main && g.songs.has(s.id));
@@ -287,20 +302,25 @@ function show() {
   const goal = target && getList(target);
   const add = goal ? [addButton(s)] : [];
   if (goal) { add[0].className = ''; add[0].addEventListener('click', show); }
+  letters?.remove(); note?.remove();
+  letters = kinds.length > 1 ? el('div', { id: 'script', role: 'group', ariaLabel: 'Letters' }, ...kinds.map(([k, name]) => { const b = el('button', { textContent: name, onclick() { store.set('kirtan-script', k); show(); } }); b.setAttribute('aria-pressed', k === kind); return b; })) : null;
   const bar = el('div', { className: 'bar' }, el('button', { id: 'back', textContent: 'Back', onclick: () => go('') }), step('Previous', -1), step('Next', 1), el('i'), ...add,
       el('button', { textContent: 'A−', ariaLabel: 'Smaller text', onclick: size(-2) }), el('button', { textContent: 'A+', ariaLabel: 'Larger text', onclick: size(2) }));
   if (dock.parentNode === read) { for (const x of [...read.children]) if (x !== dock) x.remove(); dock.querySelector('.bar').replaceWith(bar); }
-  else { dock.replaceChildren(bar, player.box); read.replaceChildren(dock); }
-  read.append(el('h2', { textContent: s.title }), facts);
+  else { dock.replaceChildren(bar, aside); read.replaceChildren(dock); }
+  read.append(el('h2', { id: 'title', textContent: s.title }), facts);
   const tunes = tunesOf(s);
   if (tunes.length) read.append(el('button', { id: 'listen', className: 'listen', textContent: '🎧 Listen to this song', hidden: player.busy, onclick: () => player.open(s) }));
   else if (hasVideo(s)) read.append(el('a', { className: 'watch', href: s.video, target: '_blank', rel: 'noopener', textContent: 'Listen on YouTube' }));
-  if (kinds.length > 1) read.append(el('div', { id: 'script', role: 'group', ariaLabel: 'Letters' }, ...kinds.map(([k, name]) => { const b = el('button', { textContent: name, onclick() { store.set('kirtan-script', k); show(); } }); b.setAttribute('aria-pressed', k === kind); return b; })));
+  read.append(el('i', { id: 'lead', hidden: true }));
   if (mayAdd()) read.append(el('div', { className: 'own' }, el('button', { textContent: eventsOf(s).length ? `★ In ${count(eventsOf(s).length, 'event')}` : '☆ Add to event', onclick: () => openStar(s) }), el('button', { textContent: 'Edit song', onclick: () => editSong(s) }), el('button', { textContent: s.note || hasVideo(s) ? 'Edit note or YouTube link' : 'Add note or YouTube link', onclick: () => editSong(s, true) }),
     ...(s.was ? [el('p', { textContent: 'You’ve edited this song.' })] : []),
     ...((s.mine || s.was || s.note) && state.group?.sees === 'lists' && !state.lists.some(l => !l.dirty && l.songs.some(x => x.id === s.id)) ? [el('p', { textContent: 'Members can’t see this song yet. Add it to an event and publish it.' })] : [])));
-  if (s.note) read.append(el('div', { className: 'note' }, el('b', { textContent: 'Note' }), ...E.noteParts(s.note).map(p => { const i = p.tube ? tunes.findIndex(t => t.id === videoSpot(p.href)?.id && t.start === videoSpot(p.href).start) : -1; return i >= 0 ? el('button', { textContent: tunes.length > 1 ? `🎧 Listen to tune ${i + 1}` : '🎧 Listen', onclick: () => player.open(s, i) }) : p.href ? el('a', { href: p.href, target: '_blank', rel: 'noopener', textContent: p.text }) : p; })));
+  note = s.note ? el('div', { className: 'note' }, el('b', { textContent: 'Note' }), ...E.noteParts(s.note).map(p => { const i = p.tube ? tunes.findIndex(t => t.id === videoSpot(p.href)?.id && t.start === videoSpot(p.href).start) : -1; return i >= 0 ? el('button', { textContent: tunes.length > 1 ? `🎧 Listen to tune ${i + 1}` : '🎧 Listen', onclick: () => player.open(s, i) }) : p.href ? el('a', { href: p.href, target: '_blank', rel: 'noopener', textContent: p.text }) : p; })) : null;
+  // A phone doesn't need a second way to listen when the note already has one.
+  $('listen')?.classList.toggle('twice', !!note?.querySelector('button'));
   read.append(lyrics, ...(s.photos || []).filter(own.isPhoto).map((p, i) => el('img', { className: 'photo', src: p, alt: `Lyrics of ${s.title}, photo ${i + 1}` })));
+  arrange();
   const cats = mine.filter(g => g.facet === 'category' || g.facet === 'album');
   if (cats.length) read.append(el('div', { className: 'gap' }), el('p', { className: 'facts', textContent: 'Found in' }), el('div', { className: 'cats' }, ...cats.map(g => el('button', { textContent: g.name, onclick: () => pick(g, true) }))));
   scroller.open(s.id);
@@ -310,7 +330,7 @@ function show() {
   if (was?.id === s.id) read.scrollTop = was.top;
 }
 
-$('left').after(makeSplit(el, store, { key: 'kirtan-side', name: 'Width of the song list', className: 'beside', across: true, now: () => $('left').offsetWidth, limits: () => [260, innerWidth - 420], set: v => v ? root.style.setProperty('--side', v + 'px') : root.style.removeProperty('--side') }));
+$('left').after(makeSplit(el, store, { key: 'kirtan-side', name: 'Width of the song list', now: () => $('left').offsetWidth, limits: () => [300, innerWidth - 420], set: v => v ? root.style.setProperty('--side', v + 'px') : root.style.removeProperty('--side') }));
 const size = +store.get('kirtan-size'); if (size) root.style.setProperty('--size', size + 'px');
 $('q').addEventListener('input', () => { if (facet === 'lists') facet = listId = null; update(); });
 $('q').addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (facet && facet !== 'lists') { $('list').querySelector('button')?.click(); return; } if (found.hits[0]) { go(found.hits[0].s.id); e.target.blur(); } });

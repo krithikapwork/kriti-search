@@ -32,7 +32,7 @@ mark{background:var(--hit);color:inherit;border-radius:2px}
 .bar{display:flex;gap:6px;position:sticky;top:0;background:var(--bg);padding:8px 0;align-items:center;border-bottom:1px solid var(--line)}
 .bar button{border:1px solid var(--line);background:var(--bg);border-radius:8px;min-width:44px;padding:0 12px}
 .bar button:disabled{opacity:.35;cursor:default}
-.bar i{flex:1}
+.bar i{flex:1}.bar .step{font-size:26px;line-height:1;padding:0 0 4px}
 #back{display:none}
 h2{font-size:clamp(24px,3vw,34px);line-height:1.15;margin:20px 0 8px;overflow-wrap:anywhere;text-wrap:balance}
 .facts{color:var(--soft);margin:0 0 4px}
@@ -132,7 +132,7 @@ dialog .tick{display:flex!important;align-items:center;gap:10px;font-weight:400!
 /* The recording and the row of buttons stay at the top while the words scroll. */
 #dock{position:sticky;top:0;z-index:2;background:var(--bg)}#dock .bar{position:static}
 .listen{display:block;min-height:48px;margin-top:10px;padding:0 18px;border:0;border-radius:8px;background:var(--band);color:#fff;font-weight:700;font-size:17px}
-#player{border-bottom:1px solid var(--line);padding:8px 0;max-width:560px;touch-action:manipulation}#player [hidden]{display:none}
+#player{position:relative;border-bottom:1px solid var(--line);padding:8px 0;max-width:560px;touch-action:manipulation}#player [hidden]{display:none}
 #player button{min-height:46px;padding:0;border:0;border-radius:8px;background:none;color:var(--ink);font-size:24px;line-height:1}#player button:disabled{opacity:.35}
 #player .tunes{display:flex;gap:6px;margin-bottom:8px}#player .tunes[hidden]{display:none}#player .tunes button{font-size:16px;font-weight:700;padding:0 14px;min-height:44px;border:1px solid var(--line)}
 #player [aria-pressed=true]{background:var(--hit)}
@@ -152,20 +152,31 @@ dialog .tick{display:flex!important;align-items:center;gap:10px;font-weight:400!
 @media(max-width:351px){#dock:has(#player:not([hidden])){position:static}}
 #newer{flex:none;min-height:52px;padding:8px 16px calc(8px + var(--foot));border:0;border-top:1px solid var(--line);background:var(--hit);color:var(--ink);font-size:16px}#newer[hidden]{display:none}#newer b{text-decoration:underline;text-underline-offset:3px}
 #list .ear{font-style:normal;font-weight:400;margin-right:7px}
-/* Laptops: a slim top, and bars to drag between the list, the song and the video. Phones don't have these. */
+/* Laptops: a slim top, and a bar to drag between the list and the song. Phones don't have these. */
 .split{display:none}
 @media(min-width:761px){
-main{grid-template-columns:clamp(260px,var(--side,40vw),calc(100vw - 420px)) 11px 1fr}#left{border-right:0}
-.split{display:block;position:relative;touch-action:none;background:none}.split::before,.split::after{content:'';position:absolute;border-radius:3px}
-.split.beside{cursor:col-resize}.split.beside::before{left:5px;top:0;bottom:0;width:1px;background:var(--line)}.split.beside::after{left:3px;top:calc(50% - 24px);width:5px;height:48px;background:var(--soft)}
-.split.under{cursor:row-resize;height:14px;margin:4px 0 -8px}.split.under::after{left:calc(50% - 24px);top:5px;width:48px;height:5px;background:var(--soft)}
+main{position:relative;--w:clamp(300px,var(--side,34vw),calc(100vw - 420px));grid-template-columns:var(--w) 11px 1fr}#left{border-right:0}
+.split{display:block;position:relative;touch-action:none;cursor:col-resize}.split::before,.split::after{content:'';position:absolute;border-radius:3px}
+.split::before{left:5px;top:0;bottom:0;width:1px;background:var(--line)}.split::after{left:3px;top:calc(50% - 24px);width:5px;height:48px;background:var(--soft)}
 .split:hover::after,.dragging .split:focus::after{background:var(--red)}.dragging{user-select:none;-webkit-user-select:none}.dragging iframe{pointer-events:none}
-#read{container-type:size}#player{max-width:none;--h:max(200px,min(var(--video,200px),100cqh - 350px,(100cqw - 48px)*9/16))}#player>.line,#player>.keys{max-width:600px}
-.screen{flex:0 1 auto;height:var(--h);width:calc(var(--h)*16/9)}
-header{display:grid;grid-template-columns:auto minmax(180px,1fr) auto auto;align-items:center;column-gap:18px;padding-top:calc(10px + var(--top));padding-bottom:10px}
-header .top{display:contents}header .name{grid-area:1/1}header h1{margin:0}header .box{grid-area:1/2}header #lists{grid-area:1/4;margin-right:62px}header #update{grid-area:1/4;justify-self:end;min-width:52px}
-header #q{height:46px}header #clear{top:1px}header #more{grid-area:1/3;margin:0}header #tabs{grid-area:2/1/3/5;margin:10px 0 0}
+header{display:grid;grid-template-columns:auto minmax(180px,1fr) auto auto auto;align-items:center;column-gap:14px;padding-top:calc(10px + var(--top));padding-bottom:10px}
+header .top{display:contents}header .name{grid-area:1/1}header h1{margin:0}header .box{grid-area:1/2}header #more{grid-area:1/3;margin:0}header #lists{grid-area:1/4}header #update{grid-area:1/5;min-width:52px}
+header #q{height:46px}header #clear{top:1px}header #tabs{grid-area:2/1/3/6;margin:10px 0 0}
 }
-/* With room to spare, the controls stand beside the video, which leaves more of the words in view. */
-@container (min-width:680px){#player{--h:max(200px,min(var(--video,200px),100cqh - 350px,(100cqw - 400px)*9/16));display:grid;grid-template-columns:min(var(--h)*16/9 + 48px,100cqw - 330px) minmax(300px,600px);column-gap:14px;align-content:start}#player .tunes,#player p,#player .split{grid-column:1/-1}
-#player .view{grid-area:2/1/4/2}#player .line{grid-area:2/2;align-self:end;margin:0}#player .keys{grid-area:3/2;align-self:start}#player p{grid-row:4}#player .split{grid-row:5}}
+/* The note and the recording go under the song list, so the words keep the full height. */
+@media(min-width:761px) and (min-height:560px){
+#dock{display:contents}#dock .bar{position:sticky;z-index:2;flex-wrap:wrap}.bar button{flex:none}
+#left{margin-bottom:var(--play,0px)}
+#aside{position:absolute;left:0;bottom:0;width:var(--w);background:var(--bg)}
+#aside .note{margin:0;border-radius:0;border-top:1px solid var(--line);max-height:max(84px,40vh);overflow-y:auto}#aside:has(#player:not([hidden])) .note{max-height:max(84px,calc(100vh - 620px))}
+#player{max-width:none;padding:6px 12px calc(6px + var(--foot));border:0;border-top:1px solid var(--line)}
+#player .tunes,#player .tunes[hidden]{display:flex;min-height:44px;margin:0 48px 6px 0}#player .tunes[hidden]{visibility:hidden}
+.view button{position:absolute;top:6px;right:8px}.screen{height:max(200px,min(calc((var(--w) - 24px)*9/16),calc(100vh - 540px)))}
+.bar #script{margin:0 8px 0 0}#read .bar h2{flex:1 1 220px;margin:0}.bar h2~i{display:none}#aside .note button{min-height:32px;margin:1px 0}
+}
+/* Phones: the tunes stand under the × beside the video, which leaves a line more for the words. */
+@media(max-width:760px),(max-height:559px){
+.bar{padding:4px 0}#read h2{margin-top:10px}
+.twice,#aside{display:contents}.twice{display:none}
+.view button{width:54px}#player .tunes{position:absolute;right:0;top:58px;width:54px;max-height:150px;overflow-y:auto;flex-direction:column;margin:0}#player .tunes button{flex:none;width:54px;padding:0;font-size:14px;line-height:1.15}
+}
