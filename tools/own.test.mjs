@@ -35,3 +35,8 @@ test('lyrics that alternate between alphabets are left alone', () => {
   const t = 'a b\nபாடு\nc d\nஇங்கு\ne f\nவா'; assert.deepEqual(split(t), { lyrics: t });
   const u = 'பாடு\nஇங்கு\nவா'; assert.deepEqual(split(u), { lyrics: u });
 });
+test('songs the publisher edited or wrote a note on are a group for everyone', () => {
+  const s = (id, x) => ({ id, title: id, lyrics: 'a', ragam: '', deity: '', composer: '', language: '', tags: [], index: '', video: '', ...x });
+  const g = makeGroups([s('1', { was: { title: 'b' } }), s('2', { note: 'slow' }), s('3')]).all.find(g => g.name === 'Songs with edits');
+  assert.deepEqual([...g.songs], ['1', '2']);
+});

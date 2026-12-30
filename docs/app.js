@@ -255,13 +255,17 @@ let scroller = null, player = null;
 const roomy = matchMedia('(min-width:761px) and (min-height:560px)'); // a laptop: the note and the player sit under the song list, away from the words
 let letters = null, note = null; // of the song being shown
 const aside = el('div', { id: 'aside' });
+const slim = matchMedia('(max-width:760px)'); // a phone: Back, ‹ and › stay at the foot of the screen, by the thumb
+let bar = null;
+const foot = el('div', { id: 'foot' }); $('read').after(foot);
 function arrange() {
-  const title = $('title'), bar = dock.querySelector('.bar');
+  const title = $('title');
+  slim.matches ? foot.replaceChildren(bar) : dock.prepend(bar);
   roomy.matches ? bar.prepend(title) : dock.after(title);
   if (letters) roomy.matches ? bar.querySelector('i').after(letters) : $('lead').after(letters);
   if (note) roomy.matches ? aside.prepend(note) : $('lyrics').before(note);
 }
-roomy.addEventListener('change', () => { if (open) { arrange(); scroller.measure(); } });
+for (const m of [roomy, slim]) m.addEventListener('change', () => { if (open) { arrange(); scroller.measure(); } });
 const dock = el('div', { id: 'dock' }); // stays in place when a song is drawn again, so a recording plays on
 
 function show() {
@@ -316,11 +320,12 @@ function show() {
   if (goal) { add[0].className = ''; add[0].addEventListener('click', show); }
   letters?.remove(); note?.remove();
   letters = kinds.length > 1 ? el('div', { id: 'script', role: 'group', ariaLabel: 'Letters' }, ...kinds.map(([k, name]) => { const b = el('button', { textContent: name, onclick() { store.set('kirtan-script', k); show(); } }); b.setAttribute('aria-pressed', k === kind); return b; })) : null;
-  const bar = el('div', { className: 'bar' }, el('button', { id: 'back', textContent: 'Back', onclick: () => go('') }), step('Previous', -1), step('Next', 1), el('i'), ...add,
+  bar?.remove();
+  bar = el('div', { className: 'bar' }, el('button', { id: 'back', textContent: 'Back', onclick: () => go('') }), step('Previous', -1), step('Next', 1), el('i'), ...add,
       el('button', { textContent: 'A−', ariaLabel: 'Smaller text', onclick: size(-2) }), el('button', { textContent: 'A+', ariaLabel: 'Larger text', onclick: size(2) }));
   dock.hidden = false;
-  if (dock.parentNode === read) { for (const x of [...read.children]) if (x !== dock) x.remove(); dock.querySelector('.bar').replaceWith(bar); }
-  else { dock.replaceChildren(bar, aside); read.replaceChildren(dock); }
+  if (dock.parentNode === read) { for (const x of [...read.children]) if (x !== dock) x.remove(); }
+  else { dock.replaceChildren(aside); read.replaceChildren(dock); }
   read.append(el('h2', { id: 'title', textContent: s.title }), facts);
   const tunes = tunesOf(s);
   if (tunes.length) read.append(el('button', { id: 'listen', className: 'listen', textContent: '🎧 Listen to this song', hidden: player.busy, onclick: () => player.open(s) }));
@@ -360,8 +365,8 @@ for (const [k, name] of Object.entries(FACETS)) {
 }
 
 // Whole groups with a button of their own, shown once they have any songs.
-for (const [key, name] of [['main:youtube', 'Songs with audio'], ['main:custom', 'Custom songs'], ['main:edited', 'My edits and notes']]) {
-  const b = el('button', { className: 'wide', textContent: name, hidden: true, onclick() { if (picks.includes(key)) { picks = picks.filter(k => k !== key); update(); go(''); } else pick(groups.byKey.get(key), key !== 'main:youtube'); } });
+for (const [key, name] of [['main:youtube', 'Songs with audio'], ['main:custom', 'Custom songs'], ['main:edited', 'Songs with edits']]) {
+  const b = el('button', { textContent: name, hidden: true, onclick() { if (picks.includes(key)) { picks = picks.filter(k => k !== key); update(); go(''); } else pick(groups.byKey.get(key), key !== 'main:youtube'); } });
   b.dataset.group = key; $('tabs').append(b);
 }
 
@@ -369,7 +374,7 @@ let book = null, busy = false;
 function useBook(b) {
   const songs = b.songs;
   let v = {}; try { v = JSON.parse(sessionStorage.getItem('kirtan-view')) || {}; } catch {}
-  ix = prepare(songs); byId = new Map(songs.map(s => [s.id, s])); groups = makeGroups(songs, mayAdd());
+  ix = prepare(songs); byId = new Map(songs.map(s => [s.id, s])); groups = makeGroups(songs);
   ix.sorted = [...songs].sort((a, b) => a.title.toLowerCase() < b.title.toLowerCase() ? -1 : 1).map(s => ({ s, line: '' }));
   picks = (book ? picks : v.picks || []).filter(k => groups.byKey.has(k));
   if (!book) { facet = v.facet in FACETS || v.facet === 'lists' ? v.facet : null; listId = v.listId || null; target = v.target || null; $('q').value ||= v.q || ''; }
