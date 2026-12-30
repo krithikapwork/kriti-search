@@ -14,11 +14,12 @@ const FAMILIES = [
   { name: 'Kalyanam (all)', test: /kalyana/i, says: ['kalyanam', 'kalyana', 'wedding'] },
   { name: 'Canto 10', test: /^tenth canto/i, says: ['tenth canto', 'canto ten', 'tenth skandam', 'dashama skandam', 'dasama skandham', 'pathaam skandam'] },
 ];
-const NOISE = new Set(['song', 'songs', 'kirtan', 'kirtans', 'kirtanai', 'kirtanam', 'kirtanams', 'kirthanai', 'kirthanam', 'keerthanai', 'keertanai', 'keerthanam', 'keerthanaigal', 'kriti', 'krithi', 'kritis', 'paattu', 'padal', 'padalgal', 'bhajan', 'bhajans', 'ragam', 'raga', 'ragas', 'language', 'composer', 'composed', 'by', 'in', 'on', 'all', 'list', 'of', 'the', 'for', 'from'].map(sound));
+const NOISE = new Set(['song', 'songs', 'kirtan', 'kirtans', 'kirtanai', 'kirtanam', 'kirtanams', 'kirthanai', 'kirthanam', 'keerthanai', 'keertanai', 'keerthanam', 'keerthanaigal', 'kriti', 'krithi', 'kritis', 'paattu', 'padal', 'padalgal', 'bhajan', 'bhajans', 'ragam', 'raga', 'ragas', 'language', 'composer', 'composed', 'by', 'in', 'on', 'all', 'list', 'of', 'the', 'for', 'from', 'with', 'has', 'have'].map(sound));
 
 export const FACETS = { category: 'Category', ragam: 'Ragam', deity: 'Deity', composer: 'Composer', language: 'Language', album: 'Album' };
 const HONORIFIC = /\b(H\s?H|Sri|Shri|Smt|Srimad|Shrimad|Ji|Mami|Swamigal)\b\.?/gi;
 
+export const hasVideo = s => /^https:\/\/(www\.youtube\.com|youtu\.be)\//.test(s.video || '');
 export function makeGroups(songs) {
   const by = new Map();
   const add = (facet, name, s) => {
@@ -46,7 +47,9 @@ export function makeGroups(songs) {
   }).filter(g => g.songs.size);
   // Songs added by hand, kept apart from the book's own.
   const custom = { key: 'main:custom', facet: 'category', name: 'Custom songs', says: ['custom', 'my own', 'own'].map(keyOf), parts: [], main: true, songs: new Set(songs.filter(s => s.mine).map(s => s.id)) };
-  const all = [...(custom.songs.size ? [custom] : []), ...main, ...list];
+  const tube = { key: 'main:youtube', facet: 'video', // its own kind, so it combines with a ragam or category
+    name: 'YouTube songs', says: ['youtube', 'you tube', 'youtube video', 'youtube videos', 'youtube link', 'youtube links', 'video', 'videos'].map(keyOf), parts: [], main: true, songs: new Set(songs.filter(hasVideo).map(s => s.id)) };
+  const all = [...(custom.songs.size ? [custom] : []), ...(tube.songs.size ? [tube] : []), ...main, ...list];
   return { all, byKey: new Map(all.map(g => [g.key, g])) };
 }
 

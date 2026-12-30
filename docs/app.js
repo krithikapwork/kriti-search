@@ -1,5 +1,5 @@
 import { prepare, search, mark, words, sound } from './search.js';
-import { makeGroups, findGroups, FACETS } from './groups.js';
+import { makeGroups, findGroups, FACETS, hasVideo } from './groups.js';
 import { loadBook, saveBook, dropBook, loadState, saveState, convert, addScripts } from './book.js';
 import * as group from './group.js';
 import { poster } from './qr.js';
@@ -23,7 +23,7 @@ function more() {
     b.dataset.id = h.s.id;
     if (h.s.id === open) b.setAttribute('aria-current', 'true');
     if (h.line) b.append(el('span', { className: 'ln' }, ...marked(h.line, found.sounds)));
-    b.append(el('span', { textContent: [h.s.deity, h.s.ragam, place(h.s)].filter(Boolean).join(' · ') }));
+    b.append(el('span', { textContent: [h.s.deity, h.s.ragam, place(h.s), hasVideo(h.s) && '▶ YouTube'].filter(Boolean).join(' · ') }));
     frag.append(target ? el('li', { className: 'row' }, b, addButton(h.s)) : el('li', {}, b));
   }
   shown += 60; $('list').append(frag);
@@ -31,7 +31,7 @@ function more() {
 const place = s => s.page ? 'p. ' + s.page : 'custom song';
 const chosen = () => picks.map(k => groups.byKey.get(k));
 const count = (n, one, many = one + 's') => `${n.toLocaleString()} ${n === 1 ? one : many}`;
-const label = g => `${FACETS[g.facet]}: ${g.name}`;
+const label = g => /^main:(youtube|custom)$/.test(g.key) ? g.name : `${FACETS[g.facet]}: ${g.name}`;
 function pick(g, alone) {
   picks = [...(alone ? [] : picks.filter(k => groups.byKey.get(k).facet !== g.facet)), g.key];
   facet = listId = null; advanced = false; $('q').value = ''; update(); go('');
@@ -50,8 +50,8 @@ function update() {
   const coming = !q && !picks.length && !facet && !target && L.next(state.lists);
   $('next').hidden = !coming;
   if (coming) { $('next').replaceChildren(el('b', { textContent: coming.name }), `${L.day(coming.date)}, ${count(coming.songs.length, 'song')}`); $('next').onclick = () => openList(coming.id); }
-  for (const b of $('tabs').children) b.setAttribute('aria-pressed', b === custom ? picks.includes('main:custom') : b.dataset.facet === facet);
-  custom.hidden = !groups.byKey.has('main:custom');
+  for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.group ? picks.includes(b.dataset.group) : b.dataset.facet === facet);
+  for (const b of $('tabs').querySelectorAll('[data-group]')) b.hidden = !groups.byKey.has(b.dataset.group);
   $('q').placeholder = facet && facet !== 'lists' ? `Find a ${FACETS[facet].toLowerCase()}` : 'Title, lyrics or page number';
   $('picks').hidden = !picks.length;
   $('picks').replaceChildren(...chosen().map(g => el('button', { textContent: label(g) + ' ×', ariaLabel: 'Remove ' + label(g), onclick() { picks = picks.filter(k => k !== g.key); update(); } })));
@@ -246,7 +246,7 @@ function show() {
     el('div', { className: 'bar' }, el('button', { id: 'back', textContent: 'Back', onclick: () => go('') }), step('Previous', -1), step('Next', 1), el('i'), ...add,
       el('button', { textContent: 'A−', ariaLabel: 'Smaller text', onclick: size(-2) }), el('button', { textContent: 'A+', ariaLabel: 'Larger text', onclick: size(2) })),
     el('h2', { textContent: s.title }), facts);
-  if (/^https:\/\/(www\.youtube\.com|youtu\.be)\//.test(s.video)) read.append(el('a', { className: 'watch', href: s.video, target: '_blank', rel: 'noopener', textContent: 'Listen on YouTube' }));
+  if (hasVideo(s)) read.append(el('a', { className: 'watch', href: s.video, target: '_blank', rel: 'noopener', textContent: 'Listen on YouTube' }));
   if (kinds.length > 1) read.append(el('div', { id: 'script', role: 'group', ariaLabel: 'Letters' }, ...kinds.map(([k, name]) => { const b = el('button', { textContent: name, onclick() { store.set('kirtan-script', k); show(); } }); b.setAttribute('aria-pressed', k === kind); return b; })));
   if (s.mine && mayAdd()) read.append(el('div', { className: 'own' }, el('button', { textContent: 'Edit song', onclick: () => editSong(s) }),
     ...(state.group?.sees === 'lists' && !state.lists.some(l => !l.dirty && l.songs.some(x => x.id === s.id)) ? [el('p', { textContent: 'Members can’t see this yet. Add it to an event and publish it.' })] : [])));
@@ -271,9 +271,11 @@ for (const [k, name] of Object.entries(FACETS)) {
   b.dataset.facet = k; $('tabs').append(b);
 }
 
-// The publisher's own songs, shown once there are any.
-const custom = el('button', { id: 'custom', textContent: 'Custom songs', hidden: true, onclick() { if (picks.includes('main:custom')) { picks = []; update(); go(''); } else pick(groups.byKey.get('main:custom'), true); } });
-$('tabs').append(custom);
+// Whole groups with a button of their own, shown once they have any songs.
+for (const [key, name] of [['main:youtube', 'YouTube songs'], ['main:custom', 'Custom songs']]) {
+  const b = el('button', { className: 'wide', textContent: name, hidden: true, onclick() { if (picks.includes(key)) { picks = picks.filter(k => k !== key); update(); go(''); } else pick(groups.byKey.get(key), key === 'main:custom'); } });
+  b.dataset.group = key; $('tabs').append(b);
+}
 
 let book = null, busy = false;
 function useBook(b) {

@@ -20,3 +20,11 @@ const groups = makeGroups(ix.rows.map(r => r.s));
 const opens = { 'utsavam kirtanai': 'Utsavam (all)', 'uthsavam': 'Utsavam (all)', 'canto 10 songs': 'Canto 10', '10th canto': 'Canto 10', 'kalayamam songs': 'Kalyanam (all)', 'andal kalyanam': 'Andal Kalyanam', 'nithya utsavam': 'Nithyothsava', 'pancha stuti': 'Pancha Stuthi', 'desh ragam': 'Desh', 'hindi songs': 'Hindi', 'jayadevar songs': 'Sri Jayadevar', 'krishna songs': 'Krishna', 'songs by ranganna': 'Sri Ranganna' };
 for (const [q, name] of Object.entries(opens)) test('group: ' + q, () => assert.equal(findGroups(groups, q).open?.name, name));
 for (const q of ['govinda', 'krsna', 'enna solli alaithal', 'radha ramana', 'ennai marandum sendriduvan']) test('not a group: ' + q, () => assert.equal(findGroups(groups, q).open, null));
+
+test('songs with a YouTube link are a group of their own', async () => {
+  const { makeGroups, findGroups, hasVideo } = await import('../docs/groups.js');
+  const mk = (id, video) => ({ id, video, title: id, tags: [], index: '', ragam: 'Kalyani', deity: '', composer: '', language: '' });
+  const g = makeGroups([mk('1', 'https://youtu.be/abc'), mk('2', ''), mk('3', 'https://www.youtube.com/watch?v=x'), mk('4', 'javascript:alert(1)'), mk('5')]);
+  for (const q of ['youtube', 'youtube songs', 'songs with youtube link', 'videos']) assert.deepEqual([...findGroups(g, q).open.songs], ['1', '3'], q);
+  assert.equal(hasVideo({ video: 'https://youtu.be.evil.com/' }), false);
+});
