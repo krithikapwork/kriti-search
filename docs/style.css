@@ -152,3 +152,20 @@ dialog .tick{display:flex!important;align-items:center;gap:10px;font-weight:400!
 @media(max-width:351px){#dock:has(#player:not([hidden])){position:static}}
 #newer{flex:none;min-height:52px;padding:8px 16px calc(8px + var(--foot));border:0;border-top:1px solid var(--line);background:var(--hit);color:var(--ink);font-size:16px}#newer[hidden]{display:none}#newer b{text-decoration:underline;text-underline-offset:3px}
 #list .ear{font-style:normal;font-weight:400;margin-right:7px}
+/* Laptops: a slim top, and bars to drag between the list, the song and the video. Phones don't have these. */
+.split{display:none}
+@media(min-width:761px){
+main{grid-template-columns:clamp(260px,var(--side,40vw),calc(100vw - 420px)) 11px 1fr}#left{border-right:0}
+.split{display:block;position:relative;touch-action:none;background:none}.split::before,.split::after{content:'';position:absolute;border-radius:3px}
+.split.beside{cursor:col-resize}.split.beside::before{left:5px;top:0;bottom:0;width:1px;background:var(--line)}.split.beside::after{left:3px;top:calc(50% - 24px);width:5px;height:48px;background:var(--soft)}
+.split.under{cursor:row-resize;height:14px;margin:4px 0 -8px}.split.under::after{left:calc(50% - 24px);top:5px;width:48px;height:5px;background:var(--soft)}
+.split:hover::after,.dragging .split:focus::after{background:var(--red)}.dragging{user-select:none;-webkit-user-select:none}.dragging iframe{pointer-events:none}
+#read{container-type:size}#player{max-width:none;--h:max(200px,min(var(--video,200px),100cqh - 350px,(100cqw - 48px)*9/16))}#player>.line,#player>.keys{max-width:600px}
+.screen{flex:0 1 auto;height:var(--h);width:calc(var(--h)*16/9)}
+header{display:grid;grid-template-columns:auto minmax(180px,1fr) auto auto;align-items:center;column-gap:18px;padding-top:calc(10px + var(--top));padding-bottom:10px}
+header .top{display:contents}header .name{grid-area:1/1}header h1{margin:0}header .box{grid-area:1/2}header #lists{grid-area:1/4;margin-right:62px}header #update{grid-area:1/4;justify-self:end;min-width:52px}
+header #q{height:46px}header #clear{top:1px}header #more{grid-area:1/3;margin:0}header #tabs{grid-area:2/1/3/5;margin:10px 0 0}
+}
+/* With room to spare, the controls stand beside the video, which leaves more of the words in view. */
+@container (min-width:680px){#player{--h:max(200px,min(var(--video,200px),100cqh - 350px,(100cqw - 400px)*9/16));display:grid;grid-template-columns:min(var(--h)*16/9 + 48px,100cqw - 330px) minmax(300px,600px);column-gap:14px;align-content:start}#player .tunes,#player p,#player .split{grid-column:1/-1}
+#player .view{grid-area:2/1/4/2}#player .line{grid-area:2/2;align-self:end;margin:0}#player .keys{grid-area:3/2;align-self:start}#player p{grid-row:4}#player .split{grid-row:5}}

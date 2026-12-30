@@ -1,4 +1,5 @@
 import { prepare, search, mark, words, sound } from './search.js';
+import { makeSplit } from './split.js';
 import { makePlayer, tunesOf, videoSpot } from './player.js';
 import { makeGroups, findGroups, FACETS, hasVideo, onYouTube } from './groups.js';
 import { makeScroller } from './scroll.js';
@@ -239,13 +240,15 @@ const SCRIPTS = [['lyrics', 'English'], ['tamil', 'தமிழ்'], ['sanskrit
 const go = id => { location.hash = id ? 'song-' + id : 'songs'; };
 const setQuery = q => { facet = listId = null; picks = []; $('q').value = q; update(); };
 
-let scroller = null, player = null;
+let scroller = null, player = null, sizer = null;
 const dock = el('div', { id: 'dock' }); // stays in place when a song is drawn again, so a recording plays on
 
 function show() {
   if (!ix) return;
   scroller ||= makeScroller($('read'), store, el);
   player ||= makePlayer(el, () => { const b = $('listen'); if (b) b.hidden = player.busy; scroller.measure(); });
+  sizer ||= makeSplit(el, store, { key: 'kirtan-video', name: 'Height of the video', className: 'under', now: () => player.box.querySelector('.screen').offsetHeight, limits: () => [200, $('read').clientHeight - 350], set: v => { v ? root.style.setProperty('--video', v + 'px') : root.style.removeProperty('--video'); scroller.measure(); } });
+  if (!sizer.parentNode) player.box.append(sizer);
   const s = byId.get(location.hash.replace('#song-', '')), read = $('read');
   open = s ? s.id : null;
   document.body.classList.toggle('reading', !!s);
@@ -307,6 +310,7 @@ function show() {
   if (was?.id === s.id) read.scrollTop = was.top;
 }
 
+$('left').after(makeSplit(el, store, { key: 'kirtan-side', name: 'Width of the song list', className: 'beside', across: true, now: () => $('left').offsetWidth, limits: () => [260, innerWidth - 420], set: v => v ? root.style.setProperty('--side', v + 'px') : root.style.removeProperty('--side') }));
 const size = +store.get('kirtan-size'); if (size) root.style.setProperty('--size', size + 'px');
 $('q').addEventListener('input', () => { if (facet === 'lists') facet = listId = null; update(); });
 $('q').addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (facet && facet !== 'lists') { $('list').querySelector('button')?.click(); return; } if (found.hits[0]) { go(found.hits[0].s.id); e.target.blur(); } });
