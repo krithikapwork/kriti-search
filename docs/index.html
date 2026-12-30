@@ -25,15 +25,15 @@
 </main>
 <dialog id="book" aria-labelledby="book-title">
 <div class="head"><h2 id="book-title">Menu</h2><button id="close">Close</button></div>
-<p id="ver" data-page="about join local">App version 22</p>
+<p id="ver" data-page="about join local">App version 23</p>
 <p id="have"></p>
 <nav data-page="menu" aria-label="Menu">
 <button class="row" data-to="songs"><b>Add songs</b><span id="row-songs"></span></button>
-<button class="row" id="qr"><b>QR code and link</b><span>Let people in at a satsang or by message</span></button>
+<button class="row" id="qr"><b>Share the songs</b><span id="row-share"></span></button>
 <button class="row" data-to="members"><b>Members</b><span id="row-members"></span></button>
 <button class="row" data-to="about"><b>About</b><span id="row-about"></span></button>
 </nav>
-<form id="join" data-page="join"><label for="pass">Link or passcode</label><input id="pass" type="password" autocomplete="current-password" autocapitalize="off"><button class="main">Open the songbook</button></form>
+<form id="join" data-page="join"><label for="pass">Passcode</label><input id="pass" type="password" autocomplete="current-password" autocapitalize="off"><label class="tick"><input id="show-pass" type="checkbox"> Show what I type</label><button class="main">Open the songbook</button></form>
 <div data-page="songs local">
 <button id="pubbook" class="main">Publish this device’s book</button>
 <h3 class="pub">One song</h3>
@@ -75,13 +75,15 @@
 <button class="main" id="s-save">Save song</button><button type="button" id="s-delete">Delete this song</button><button type="button" id="s-close">Cancel</button></form>
 </dialog>
 <dialog id="qrbox" aria-labelledby="qr-title">
-<div class="head"><h2 id="qr-title">Satsang QR code</h2><button id="qr-close">Close</button></div>
-<img id="qr-img" alt="QR code that opens the songbook" hidden>
-<p id="qr-end" hidden></p>
+<div class="head"><h2 id="qr-title">Share the songs</h2><button id="qr-close">Close</button></div>
+<p id="qr-pass"></p>
 <p id="qr-say" role="status"></p>
-<button id="qr-share" class="main">Share or save</button>
-<button id="qr-copy">Copy link</button>
-<button id="qr-new">Make a new one</button>
+<button id="qr-copy" class="main"></button>
+<button id="qr-new">New passcode</button>
+<h3>QR code</h3>
+<p>The link and QR code never change, so you can print this once. People open the app with it, then type the passcode.</p>
+<img id="qr-img" alt="QR code that opens the app">
+<button id="qr-share">Share or save the QR code</button>
 <button id="qr-menu">‹ Menu</button>
 </dialog>
 <script type="module" src="./app.js"></script>

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sorted, next, receive, combine, asText } from '../docs/lists.js';
+import { newPasscode, typedCode, message, appLink } from '../docs/group.js';
 import { fakeGoogle } from './fake-google.mjs';
 const l = (id, more = {}) => ({ id, name: id, date: '', note: '', songs: [{ id: '800', title: 'enna solli' }], rev: 'r1', ...more });
 
@@ -91,4 +92,14 @@ test('changes made while publishing are kept, without a duplicate', async () => 
   const again = combine(r.lists, r.removed, out); assert.equal(again.copies, 0); assert.equal(again.lists.length, 2);
   const d = published([b], [{ id: 'a', rev: '1' }], [a, b], [], out); assert.deepEqual(d.lists.map(l => l.id), ['b']);
   assert.deepEqual(combine(d.lists, d.removed, out).lists.map(l => l.id), ['b'], 'an event deleted meanwhile stays deleted');
+});
+
+test('passcodes are easy to type, and found in a pasted message', () => {
+  const seen = new Set(Array.from({ length: 500 }, newPasscode)); assert.equal(seen.size, 500);
+  for (const p of seen) { assert.match(p, /^[A-HJKMNP-Z2-9]{4} [A-HJKMNP-Z2-9]{4}$/); assert.equal(typedCode(message('https://x.io/k/', p)), p); }
+  assert.equal(typedCode('radhe krishna'), 'radhe krishna'); assert.equal(appLink(new URL('https://x.io/k/index.html?a#song-1')), 'https://x.io/k/');
+  const g = fakeGoogle(), ask = b => JSON.parse(g.post(b)), [a, b] = seen;
+  ask({ action: 'passcode', pass: 'publisher-secret', passcode: a });
+  for (const typed of [a, a.toLowerCase(), a.replace(' ', '')]) assert.ok(ask({ action: 'get', pass: typed }).ok);
+  ask({ action: 'passcode', pass: 'publisher-secret', passcode: b }); assert.equal(ask({ action: 'get', pass: a }).error, 'wrong-code');
 });
