@@ -34,6 +34,8 @@ Long songs can scroll by themselves (`docs/scroll.js`). The speed is in lines a 
 
 ## Edits and notes
 
+Songs with a YouTube link have a small player (`docs/player.js`): pause, move, loop a part, and slow down. It uses YouTube's own player and loads nothing from YouTube until someone taps Listen.
+
 The publisher can edit any song, or give it a note or a YouTube link, from the buttons on the song. Members who can see the song see all of it. The book's own words are kept in `was` on that song in `songbook.json`, so an edit can be undone.
 
 When a newer PDF is published, each edit is compared with the old and new book (`docs/edits.js`). Edits to parts the new book left alone are kept. Where both changed the same part, or an edited song is gone, the publisher chooses before anything is published.

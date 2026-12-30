@@ -51,7 +51,7 @@ export function makeGroups(songs, editor) {
   // Songs added by hand, kept apart from the book's own.
   const custom = { key: 'main:custom', facet: 'category', name: 'Custom songs', says: ['custom', 'my own', 'own'].map(keyOf), parts: [], main: true, songs: new Set(songs.filter(s => s.mine).map(s => s.id)) };
   const tube = { key: 'main:youtube', facet: 'video', // its own kind, so it combines with a ragam or category
-    name: 'YouTube songs', says: ['youtube', 'you tube', 'youtube video', 'youtube videos', 'youtube link', 'youtube links', 'video', 'videos'].map(keyOf), parts: [], main: true, songs: new Set(songs.filter(onYouTube).map(s => s.id)) };
+    name: 'Songs with audio', says: ['audio', 'audio link', 'audio links', 'recording', 'recordings', 'listen', 'youtube', 'you tube', 'youtube video', 'youtube videos', 'youtube link', 'youtube links', 'video', 'videos'].map(keyOf), parts: [], main: true, songs: new Set(songs.filter(onYouTube).map(s => s.id)) };
   // Only the publisher is offered this one.
   const edited = { key: 'main:edited', facet: 'category', name: 'My edits and notes', says: ['my edits', 'edits', 'edited', 'my notes', 'notes', 'edits and notes'].map(keyOf), parts: [], main: true, songs: new Set(editor ? songs.filter(s => s.was || s.note).map(s => s.id) : []) };
   const all = [...(custom.songs.size ? [custom] : []), ...(tube.songs.size ? [tube] : []), ...(edited.songs.size ? [edited] : []), ...main, ...list];

@@ -1,4 +1,5 @@
 import { prepare, search, mark, words, sound } from './search.js';
+import { makePlayer, tunesOf, videoSpot } from './player.js';
 import { makeGroups, findGroups, FACETS, hasVideo, onYouTube } from './groups.js';
 import { makeScroller } from './scroll.js';
 import { loadBook, saveBook, dropBook, loadState, saveState, convert, addScripts } from './book.js';
@@ -25,7 +26,7 @@ function more() {
     b.dataset.id = h.s.id;
     if (h.s.id === open) b.setAttribute('aria-current', 'true');
     if (h.line) b.append(el('span', { className: 'ln' }, ...marked(h.line, found.sounds)));
-    b.append(el('span', { textContent: [h.s.deity, h.s.ragam, place(h.s), onYouTube(h.s) && '▶ YouTube'].filter(Boolean).join(' · ') }));
+    b.append(el('span', { textContent: [h.s.deity, h.s.ragam, place(h.s), onYouTube(h.s) && '🎧 Listen'].filter(Boolean).join(' · ') }));
     frag.append(target ? el('li', { className: 'row' }, b, addButton(h.s)) : mayAdd() ? el('li', { className: 'row' }, b, starButton(h.s)) : el('li', {}, b));
   }
   shown += 60; $('list').append(frag);
@@ -235,15 +236,19 @@ const SCRIPTS = [['lyrics', 'English'], ['tamil', 'தமிழ்'], ['sanskrit
 const go = id => { location.hash = id ? 'song-' + id : 'songs'; };
 const setQuery = q => { facet = listId = null; picks = []; $('q').value = q; update(); };
 
-let scroller = null;
+let scroller = null, player = null;
+const dock = el('div', { id: 'dock' }); // stays in place when a song is drawn again, so a recording plays on
+
 function show() {
   if (!ix) return;
   scroller ||= makeScroller($('read'), store, el);
+  player ||= makePlayer(el, () => { const b = $('listen'); if (b) b.hidden = player.busy; scroller.measure(); });
   const s = byId.get(location.hash.replace('#song-', '')), read = $('read');
   open = s ? s.id : null;
   document.body.classList.toggle('reading', !!s);
   for (const b of $('list').querySelectorAll('button')) b.dataset.id === open ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current');
   read.scrollTop = 0;
+  if (player.song !== s?.id) player.close();
   if (!s) {
     scroller.open(null);
     const tries = ['krsna', 'enna solli alaithal', 'utsavam kirtanai', 'canto 10', 'pancha stuti', 'desh ragam', 'hindi songs', 'கண்ணன்', 'page 611'];
@@ -276,16 +281,19 @@ function show() {
   const goal = target && getList(target);
   const add = goal ? [addButton(s)] : [];
   if (goal) { add[0].className = ''; add[0].addEventListener('click', show); }
-  read.replaceChildren(
-    el('div', { className: 'bar' }, el('button', { id: 'back', textContent: 'Back', onclick: () => go('') }), step('Previous', -1), step('Next', 1), el('i'), ...add,
-      el('button', { textContent: 'A−', ariaLabel: 'Smaller text', onclick: size(-2) }), el('button', { textContent: 'A+', ariaLabel: 'Larger text', onclick: size(2) })),
-    el('h2', { textContent: s.title }), facts);
-  if (hasVideo(s)) read.append(el('a', { className: 'watch', href: s.video, target: '_blank', rel: 'noopener', textContent: 'Listen on YouTube' }));
+  const bar = el('div', { className: 'bar' }, el('button', { id: 'back', textContent: 'Back', onclick: () => go('') }), step('Previous', -1), step('Next', 1), el('i'), ...add,
+      el('button', { textContent: 'A−', ariaLabel: 'Smaller text', onclick: size(-2) }), el('button', { textContent: 'A+', ariaLabel: 'Larger text', onclick: size(2) }));
+  if (dock.parentNode === read) { for (const x of [...read.children]) if (x !== dock) x.remove(); dock.querySelector('.bar').replaceWith(bar); }
+  else { dock.replaceChildren(bar, player.box); read.replaceChildren(dock); }
+  read.append(el('h2', { textContent: s.title }), facts);
+  const tunes = tunesOf(s);
+  if (tunes.length) read.append(el('button', { id: 'listen', className: 'listen', textContent: '🎧 Listen to this song', hidden: player.busy, onclick: () => player.open(s) }));
+  else if (hasVideo(s)) read.append(el('a', { className: 'watch', href: s.video, target: '_blank', rel: 'noopener', textContent: 'Listen on YouTube' }));
   if (kinds.length > 1) read.append(el('div', { id: 'script', role: 'group', ariaLabel: 'Letters' }, ...kinds.map(([k, name]) => { const b = el('button', { textContent: name, onclick() { store.set('kirtan-script', k); show(); } }); b.setAttribute('aria-pressed', k === kind); return b; })));
   if (mayAdd()) read.append(el('div', { className: 'own' }, el('button', { textContent: eventsOf(s).length ? `★ In ${count(eventsOf(s).length, 'event')}` : '☆ Add to event', onclick: () => openStar(s) }), el('button', { textContent: 'Edit song', onclick: () => editSong(s) }), el('button', { textContent: s.note || hasVideo(s) ? 'Edit note or YouTube link' : 'Add note or YouTube link', onclick: () => editSong(s, true) }),
     ...(s.was ? [el('p', { textContent: 'You’ve edited this song.' })] : []),
     ...((s.mine || s.was || s.note) && state.group?.sees === 'lists' && !state.lists.some(l => !l.dirty && l.songs.some(x => x.id === s.id)) ? [el('p', { textContent: 'Members can’t see this song yet. Add it to an event and publish it.' })] : [])));
-  if (s.note) read.append(el('div', { className: 'note' }, el('b', { textContent: 'Note' }), ...E.noteParts(s.note).map(p => p.href ? el('a', { href: p.href, target: '_blank', rel: 'noopener', textContent: p.text }) : p)));
+  if (s.note) read.append(el('div', { className: 'note' }, el('b', { textContent: 'Note' }), ...E.noteParts(s.note).map(p => { const i = p.tube ? tunes.findIndex(t => t.id === videoSpot(p.href)?.id && t.start === videoSpot(p.href).start) : -1; return i >= 0 ? el('button', { textContent: tunes.length > 1 ? `🎧 Listen to tune ${i + 1}` : '🎧 Listen', onclick: () => player.open(s, i) }) : p.href ? el('a', { href: p.href, target: '_blank', rel: 'noopener', textContent: p.text }) : p; })));
   read.append(lyrics, ...(s.photos || []).filter(own.isPhoto).map((p, i) => el('img', { className: 'photo', src: p, alt: `Lyrics of ${s.title}, photo ${i + 1}` })));
   const cats = mine.filter(g => g.facet === 'category' || g.facet === 'album');
   if (cats.length) read.append(el('div', { className: 'gap' }), el('p', { className: 'facts', textContent: 'Found in' }), el('div', { className: 'cats' }, ...cats.map(g => el('button', { textContent: g.name, onclick: () => pick(g, true) }))));
@@ -309,7 +317,7 @@ for (const [k, name] of Object.entries(FACETS)) {
 }
 
 // Whole groups with a button of their own, shown once they have any songs.
-for (const [key, name] of [['main:youtube', 'YouTube songs'], ['main:custom', 'Custom songs'], ['main:edited', 'My edits and notes']]) {
+for (const [key, name] of [['main:youtube', 'Songs with audio'], ['main:custom', 'Custom songs'], ['main:edited', 'My edits and notes']]) {
   const b = el('button', { className: 'wide', textContent: name, hidden: true, onclick() { if (picks.includes(key)) { picks = picks.filter(k => k !== key); update(); go(''); } else pick(groups.byKey.get(key), key !== 'main:youtube'); } });
   b.dataset.group = key; $('tabs').append(b);
 }
@@ -661,7 +669,7 @@ else if (!saved) { $('count').textContent = 'No songbook on this device yet.'; o
 // A new passcode locks the group's songs; being offline doesn't.
 let looked = 0;
 async function look() {
-  if (!group.ready || !state.group || busy || scroller?.busy || document.querySelector('#edit[open],#song[open],#qrbox[open],#star[open]') || Date.now() - looked < 60000) return;
+  if (!group.ready || !state.group || busy || scroller?.busy || player?.busy || document.querySelector('#edit[open],#song[open],#qrbox[open],#star[open]') || Date.now() - looked < 60000) return;
   looked = Date.now();
   try { if (publisher()) { await refresh(state.group.pass); if (!state.group.shared) checkPasscode(); } else await refresh(state.group.pass); }
   catch (e) {
@@ -692,7 +700,7 @@ $('fresh').onclick = () => job(async () => {
 });
 // A newer version loads by itself once nobody is in the middle of something.
 let newer = false;
-const swap = () => { if (newer && !busy && !scroller?.busy && !document.querySelector('dialog[open]') && !$('q').value) location.reload(); };
+const swap = () => { if (newer && !busy && !scroller?.busy && !player?.busy && !document.querySelector('dialog[open]') && !$('q').value) location.reload(); };
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { newer = true; swap(); } });
