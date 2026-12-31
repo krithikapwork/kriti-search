@@ -48,7 +48,7 @@ function update() {
   if (!ix) return;
   const q = $('q').value;
   $('clear').hidden = !q;
-  const goal = target && getList(target);
+  const goal = mayAdd() && target && getList(target);
   if (!goal) target = null;
   $('adding').hidden = !goal;
   if (goal) $('adding').replaceChildren(el('span', { textContent: `Adding to ${goal.name}: ${count(goal.songs.length, 'song')}` }), el('button', { textContent: 'Done', onclick() { openList(goal.id); } }));
@@ -71,8 +71,7 @@ function update() {
 // ---- Song lists ----
 const getList = id => state.lists.find(l => l.id === id);
 const publisher = () => state.group?.role === 'publisher';
-const mayAdd = () => !group.ready || publisher(); // members only read lists
-const mayEdit = l => !group.ready || publisher() || l.dirty || !l.rev;
+const mayAdd = () => !group.ready || publisher(); // members only read the folders, whatever is on this device
 const waiting = () => state.removed.length + state.lists.filter(l => l.dirty).length;
 const member = () => state.group?.role === 'user';
 const counted = () => state.group?.counts === 'all'; // the script can keep names
@@ -84,6 +83,7 @@ const folder = (l, onclick = null) => el('button', { className: 'folder', onclic
 function openList(id) { facet = 'lists'; listId = id; target = null; $('q').value = ''; update(); go(''); }
 // Syncing replaces the folders with fresh copies, so always change the current one, not the copy a button or form was opened with.
 function change(l, f) {
+  if (!mayAdd()) return;
   let now = getList(l.id);
   if (!now) state.lists.push(now = l);
   if (!now.dirty && now.rev) now.was = L.before(now);
@@ -144,11 +144,11 @@ function showLists() {
   if (past.length) $('list').append(el('li', { className: 'head', textContent: 'Past dates' }), ...past.map(row));
 }
 function showList(l) {
-  const edit = mayEdit(l), have = l.songs.map(s => byId.get(s.id)).filter(Boolean);
+  const edit = mayAdd(), have = l.songs.map(s => byId.get(s.id)).filter(Boolean);
   found = { hits: have.map(s => ({ s, line: '' })), sounds: [] };
   const acts = el('div', { className: 'acts' }, ...publishBar());
   if (edit) acts.append(el('button', { textContent: 'Add songs', onclick() { target = l.id; facet = null; listId = null; picks = []; update(); go(''); $('q').focus(); } }), el('button', { textContent: 'Name and date', onclick: () => editList(l) }));
-  acts.append(el('button', { textContent: 'Copy as message', async onclick(e) {
+  if (edit) acts.append(el('button', { textContent: 'Copy as message', async onclick(e) {
     const text = L.asText({ ...l, songs: l.songs.map(s => ({ ...s, page: byId.get(s.id)?.page })) }, location.href.split('#')[0]);
     try { await navigator.clipboard.writeText(text); e.target.textContent = 'Copied'; } catch { e.target.textContent = 'Couldn’t copy'; }
   } }));
@@ -158,7 +158,7 @@ function showList(l) {
       else { e.target.dataset.sure = 1; e.target.textContent = 'Tap again to delete'; }
     } }));
   $('count').replaceChildren(el('button', { id: 'reset', textContent: 'All folders', onclick() { listId = null; update(); } }));
-  $('list').append(el('li', { className: 'listhead' }, el('h2', { textContent: l.name }), el('p', { textContent: [l.date && L.day(l.date), count(l.songs.length, 'song'), status(l)].filter(Boolean).join(' · ') }), ...(l.note ? [el('p', { textContent: l.note })] : []), acts));
+  $('list').append(el('li', { className: 'listhead' }, el('h2', { textContent: l.name }), el('p', { textContent: [l.date && L.day(l.date), count(l.songs.length, 'song'), status(l)].filter(Boolean).join(' · ') }), ...(l.note ? [el('p', { textContent: l.note })] : []), ...(edit ? [acts] : [])));
   l.songs.forEach((x, i) => {
     const s = byId.get(x.id);
     const b = el('button', { disabled: !s }, el('b', {}, ...ear(s), `${i + 1}. ${s ? s.title : x.title}`), el('span', { textContent: s ? [s.deity, s.ragam, place(s)].filter(Boolean).join(' · ') : 'Not in the book on this device' }));
@@ -533,13 +533,15 @@ async function firstTime(...x) {
 async function refresh(pass, all) {
   const g = state.group, asked = g?.listsVersion, had = g?.passcode;
   state.who ||= W.newId(); // for the count of devices
-  const r = await (book ? (...x) => group.ask('get', ...x) : firstTime)(pass, { who: state.who, name: state.name || '', book: book?.from === 'group' ? g?.bookVersion : 0, lists: all ? 0 : g?.listsVersion });
+  const r = await (book ? (...x) => group.ask('get', ...x) : firstTime)(pass, { who: state.who, name: state.name || '', book: book?.from === 'group' ? g?.bookVersion : 0, lists: all || state.lists.some(l => l.dirty) && member() ? 0 : g?.listsVersion });
   // A newer script tells every publisher device the passcode, unless this one has just changed it.
   const code = r.passcode !== undefined && g?.passcode === had ? group.shown(r.passcode) || undefined : g?.pass === pass ? g.passcode : undefined;
   state.group = { pass, role: r.role, guest: !!r.guest, sees: r.sees, counts: r.counts || false, passcode: code, shared: r.passcode !== undefined, bookVersion: r.bookVersion, listsVersion: r.listsVersion };
   // An answer that was overtaken by a publish from this device is out of date.
   if (g && g.pass === pass && (g.listsVersion !== asked || publishing)) { r.lists = undefined; state.group.listsVersion = g.listsVersion; }
   const seen = JSON.stringify(state.lists);
+  // A publisher's unpublished folders wait out of sight while the device is signed in as a member.
+  if (r.role === 'publisher') { if (state.drafts) { const has = new Set(state.lists.filter(l => l.dirty).map(l => l.id)), back = state.drafts.filter(l => !has.has(l.id)), ids = new Set(back.map(l => l.id)); state.lists = [...state.lists.filter(l => !ids.has(l.id)), ...back]; delete state.drafts; } } else putAway();
   if (r.lists) state.lists = L.receive(state.lists, state.removed, r.lists);
   // The publisher may be trying out a book that isn't published yet; don't replace it.
   const take = r.book && !(r.role === 'publisher' && book && book.from !== 'group');
@@ -552,9 +554,14 @@ async function refresh(pass, all) {
   if (fresh && !take) inPlace(update);
   return !!(fresh || take);
 }
+function putAway() {
+  const mine = state.lists.filter(l => l.dirty); if (!mine.length) return;
+  const ids = new Set(mine.map(l => l.id));
+  state.drafts = [...(state.drafts || []).filter(l => !ids.has(l.id)), ...mine]; state.lists = state.lists.filter(l => !l.dirty);
+}
 async function leave() {
   player?.close(); await dropAudio();
-  fresh = null; state.group = null; state.lists = state.lists.filter(l => l.dirty); state.removed = []; target = listId = null;
+  fresh = null; state.group = null; putAway(); state.lists = []; state.removed = []; target = listId = null;
   if (book?.from === 'group') {
     await dropBook(); book = ix = null; facet = null; picks = [];
     for (const id of ['list', 'read', 'picks']) $(id).replaceChildren();
