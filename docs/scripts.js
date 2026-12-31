@@ -49,7 +49,7 @@ async function pieces(page, OPS) {
         // A sign drawn on its own belongs to the letter before it, wherever it sits.
         const sign = out.length && /^[\ue000\u0900-\u0903\u093c\u0941-\u094d]+$/.test(s);
         if (sign) { out.at(-1).s += s; break; }
-        out.push({ x: m[4], y: m[5], end: m[4] + w * hs * m[0], h: Math.abs(size * m[3]), s, kind: map || kind === 'd' ? kind : '' });
+        out.push({ x: m[4], y: m[5], end: m[4] + w * hs * m[0], h: Math.abs(size * m[3]), s, kind: map || kind === 'd' ? kind : '', font: font.name });
       }
     }
   }
@@ -62,9 +62,16 @@ export function mixed(songs) {
   const odd = [...songs.values()].filter(s => { const t = `${s.tamil} ${s.sanskrit}`; return n(t, /[a-z]/gi) > .3 * n(t, /[a-z\u0900-\u097f\u0b80-\u0bff]/gi); }).length;
   return odd > songs.size * .2;
 }
+// The part of a row that is in English letters, whatever font it is printed in. The other script's column goes, with its figures.
+export function english(items) {
+  const parts = []; let end = null;
+  for (const i of items) { if (!i.s.trim()) { if (parts.length) parts[parts.length - 1] += ' '; continue; } if (end === null || i.x - end > 20 || i.x < end - 40) parts.push(''); else if (i.x - end > 1.5) parts[parts.length - 1] += ' '; parts[parts.length - 1] += i.s; end = i.end; }
+  const other = /[^\u0000-\u024f\u2010-\u2027]/;
+  return parts.map(t => other.test(t) ? t.split(/\s+/).filter(w => !other.test(w)).join(' ') : t).filter(t => /[a-z]/i.test(t)).join('  ').trim();
+}
 const HEAD = /^\s*(Composer|Deity|IndexedLinks|Language|Tags|Ragam):/;
 export async function parseScripts(doc, OPS, onProgress = () => {}) {
-  const songs = new Map(), titles = []; // titles: every song printed, { id, title, page, language, words }, with or without a number; words: its lines in English letters
+  const songs = new Map(), titles = [], fonts = new Set(); // titles: every song printed, { id, title, page, language, words }, with or without a number; words: its lines in English letters
   let cur = null, mode = '', title = '', edition = '', at = 0;
   const start = () => { const name = title.replace(/\s+/g, ' ').replace(/^\s*Title:\s*/, '').trim(), id = name.match(/\((\d+)\)\s*$/)?.[1] || ''; titles.push({ id, title: name.replace(/\s*\(\d+\)\s*$/, ''), page: at, words: '' }); cur = { t: [], d: [] }; if (id && !songs.has(id)) songs.set(id, cur); };
   for (let p = 1; p <= doc.numPages; p++) {
@@ -92,7 +99,7 @@ export async function parseScripts(doc, OPS, onProgress = () => {}) {
       if (mode === 'title') mode = 'meta';
       if (mode === 'meta') { if (/^\s*Language:/.test(plain)) { start(); titles.at(-1).language = plain.match(/Language:\s*([A-Za-z]+(?:\s*,\s*[A-Za-z]+)*)(?!\w*:)/)?.[1].replace(/\s*(Tags|Ragam|IndexedLinks|Deity|Composer)$/, '') || ''; mode = 'body'; last = null; } continue; }
       if (mode !== 'body') continue;
-      titles.at(-1).words += r.items.filter(i => !i.kind).map(i => i.s).join('') + '\n';
+      titles.at(-1).words += english(r.items) + '\n'; r.items.forEach(i => i.s.trim() && fonts.add(i.font));
       // Figures and punctuation belong to the script beside them.
       let k = null, end = null;
       for (const i of r.items) {
@@ -119,5 +126,5 @@ export async function parseScripts(doc, OPS, onProgress = () => {}) {
   const out = new Map();
   // A few songs are in English in both books, so they have no Tamil.
   for (const [id, s] of songs) out.set(id, { tamil: /[\u0b80-\u0bff]/.test(s.t) ? text(s.t) : '', sanskrit: text(s.d) });
-  return { edition, songs: out, titles, mixed: mixed(out) };
+  return { edition, songs: out, titles, fonts: [...fonts], mixed: mixed(out) };
 }

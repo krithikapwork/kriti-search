@@ -49,7 +49,7 @@ export async function convert(data, name, onProgress) {
     if (await inScripts(doc)) {
       const r = await parseScripts(doc, pdfjs.OPS, onProgress);
       if (r.songs.size < 100) throw notBook();
-      return { scripts: r.songs, titles: r.titles, mixed: r.mixed, edition: r.edition, name };
+      return { scripts: r.songs, titles: r.titles, fonts: r.fonts, mixed: r.mixed, edition: r.edition, name };
     }
     const result = await parseBook(doc, onProgress);
     const good = result.songs.filter(s => s.id && s.lyrics);
