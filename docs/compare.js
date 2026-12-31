@@ -23,7 +23,7 @@ export function compare(old, next) {
     if (!o) { if (words.has(low(n.lyrics))) out.same++; else out.added.push({ id: n.id, song: n, namesake: names.has(low(n.title)) }); continue; }
     const parts = Object.keys(PARTS).filter(k => flat(o[k]) !== flat(n[k])), fresh = k => /^(tamil|sanskrit)$/.test(k) && !flat(o[k]);
     if (!parts.length) { if (o.page !== n.page) out.pages++; continue; }
-    if (parts.every(fresh)) { out.scripts.push(n.id); continue; } // only gained its Tamil or Sanskrit words, as hundreds do at once
+    if (parts.every(fresh)) { out.scripts.push({ id: n.id, song: n, parts: parts.map(k => ({ k, now: n[k] })) }); continue; } // only gained its Tamil or Sanskrit words, as hundreds do at once
     // The numbers stay with a song from one book to the next, so a new name and new words mean this may be some other book.
     if (parts.includes('title') && parts.includes('lyrics') && !alike(o, n)) out.others++;
     out.changed.push({ id: n.id, song: n, parts: parts.map(k => ({ k, was: o[k] || '', now: n[k] || '' })) });
@@ -36,16 +36,16 @@ function alike(a, b) {
   const w = s => new Set((s.title + ' ' + s.lyrics).toLowerCase().match(/\p{L}{3,}/gu) || []), x = w(a), y = w(b);
   return [...x].filter(t => y.has(t)).length * 3 >= Math.min(x.size, y.size);
 }
-// The songs of the book after the publisher's choices, still without the publisher's edits. `picks` has a set of song numbers for each of: added, changed, removed.
+// The songs of the book after the publisher's choices, still without the publisher's edits. `picks` has a set of song numbers for each of: added, changed, removed, and scripts (those that gain Tamil or Sanskrit words).
 // A newer PDF becomes the book, with its pages; from an older one only what was chosen is taken. Songs the book itself doesn't have are marked `kept`, so later books leave them in place.
 export function choose(old, next, d, picks, newer) {
-  const pdf = new Map(next.filter(ofBook).map(s => [s.id, plain(s)])), gains = new Set(d.scripts), out = [];
+  const pdf = new Map(next.filter(ofBook).map(s => [s.id, plain(s)])), gains = new Set(d.scripts.map(x => x.id)), out = [];
   const differs = new Set(d.changed.map(c => c.id)), at = s => ({ page: s.page, tags: s.tags, index: s.index }), aside = s => ({ ...s, kept: true, page: 0 });
   for (const o of old.filter(ofBook).map(plain)) {
     const n = pdf.get(o.id);
     if (!n) { if (!picks.removed.has(o.id)) out.push(newer ? aside(o) : o); }
     else if (differs.has(o.id)) out.push(picks.changed.has(o.id) ? newer ? n : { ...n, ...at(o), ...(o.kept ? { kept: true } : {}) } : { ...o, ...(newer ? at(n) : {}) });
-    else out.push(newer ? n : gains.has(o.id) ? { ...o, tamil: n.tamil, sanskrit: n.sanskrit } : o);
+    else { const words = gains.has(o.id) && !picks.scripts.has(o.id) ? o : n; out.push(newer ? { ...n, ...(gains.has(o.id) ? { tamil: words.tamil, sanskrit: words.sanskrit } : {}) } : gains.has(o.id) && words === n ? { ...o, tamil: n.tamil, sanskrit: n.sanskrit } : o); }
   }
   for (const a of d.added) if (picks.added.has(a.id)) out.push(newer ? a.song : aside(a.song));
   return out;

@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import { compare, choose, asNew, fill } from '../docs/compare.js';import { carry, edit } from '../docs/edits.js';
 const s = (id, title, lyrics, more) => ({ id, title, lyrics, page: 1, ragam: '', ...more });
-const ids = a => a.map(x => x.id), pick = (added = [], changed = [], removed = []) => ({ added: new Set(added), changed: new Set(changed), removed: new Set(removed) });
+const ids = a => a.map(x => x.id), pick = (added = [], changed = [], removed = [], scripts = []) => ({ scripts: new Set(scripts), added: new Set(added), changed: new Set(changed), removed: new Set(removed) });
 test('new, changed and left-out songs', () => {
   const old = [s('1', 'A', 'one two'), s('2', 'B', 'three'), s('3', 'C', 'four'), s('4', 'D', 'five'), s('5', 'E', 'six'), s('m', 'Mine', 'x', { mine: true })];
   const d = compare(old, [s('1', 'A', 'one  two\n'), s('2', 'B', 'three x', { ragam: 'mOhanam' }), s('4', 'D', 'five', { page: 9 }), s('5', 'E', 'six', { tamil: 'ஆறு' }), s('7', 'G', 'new')]);
-  assert.deepEqual([ids(d.added), d.changed.map(c => [c.id, c.parts.map(p => p.k)]), ids(d.removed), d.pages, d.scripts, d.others], [['7'], [['2', ['lyrics', 'ragam']]], ['3'], 1, ['5'], 0]);
+  assert.deepEqual([ids(d.added), d.changed.map(c => [c.id, c.parts.map(p => p.k)]), ids(d.removed), d.pages, ids(d.scripts), d.others], [['7'], [['2', ['lyrics', 'ragam']]], ['3'], 1, ['5'], 0]);
 });
 test('the publisher’s own edits aren’t shown as changes in the book', () => {
   const mine = edit(s('1', 'A', 'one'), { lyrics: 'ONE' }); assert.equal(mine.was.lyrics, 'one'); assert.equal(compare([mine], [s('1', 'A', 'one')]).changed.length, 0);
@@ -52,3 +52,8 @@ test('spaces alone aren’t a change', () => {
   const d = compare([s('1', 'nI dAnE', 'a b\n\n c', { tamil: 'நீ தானே' })], [s('1', 'nIdAnE', 'ab c', { tamil: 'நீதானே' })]); assert.deepEqual([d.changed.length, d.added.length, d.removed.length], [0, 0, 0]);
 });
 test('a Tamil PDF is dated against the last Tamil PDF', () => { assert.equal(asNew('22-May-2026', '18-Jun-2026'), false); assert.equal(asNew('22-May-2026', ''), true); assert.equal(asNew('', ''), false); });
+test('Tamil and Sanskrit words are only added to the songs that are ticked', () => {
+  const old = [s('1', 'A', 'one'), s('2', 'B', 'two', { tamil: 'இரண்டு', sanskrit: '' })], next = [s('1', 'A', 'one', { tamil: 'ஒன்று' }), s('2', 'B', 'two', { tamil: 'இரண்டு', sanskrit: 'द्वे' })], d = compare(old, next);
+  assert.deepEqual(ids(d.scripts), ['1', '2']); assert.deepEqual(choose(old, next, d, pick(), false), old);
+  for (const newer of [true, false]) assert.deepEqual(choose(old, next, d, pick([], [], [], ['1']), newer).map(x => [x.tamil || '', x.sanskrit || '']), [['ஒன்று', ''], ['இரண்டு', '']]);
+});
