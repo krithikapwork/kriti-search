@@ -79,7 +79,7 @@ test('script', async t => {
 
 test('the version people see matches the saved copy', () => {
   const read = f => fs.readFileSync(new URL('../docs/' + f, import.meta.url), 'utf8');
-  assert.equal(read('index.html').match(/version (\d+)/)[1], read('sw.js').match(/kirtan-app-(\d+)/)[1]);
+  assert.equal(read('index.html').match(/version (\d+)/)[1], read('sw.js').match(/kriti-app-(\d+)/)[1]);
 });
 
 test('changes made while publishing are kept, without a duplicate', async () => {

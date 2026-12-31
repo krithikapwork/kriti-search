@@ -1,1 +1,1 @@
-{"type":"module","private":true,"name":"kirtan-search","scripts":{"build":"node tools/build-songs.mjs","test":"node --test"},"dependencies":{"pdfjs-dist":"4.10.38"}}
+{"type":"module","private":true,"name":"kriti-search","scripts":{"build":"node tools/build-songs.mjs","test":"node --test"},"dependencies":{"pdfjs-dist":"4.10.38"}}

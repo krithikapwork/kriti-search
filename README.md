@@ -14,7 +14,7 @@ The songbook is **not** in this repository: its lyrics are copyright Global Orga
 6. Copy the web app address, which ends in `/exec`, into `docs/config.js`. The address can be public; the password and passcode must not be.
 7. In the app, sign in with the publisher password, publish the PDFs from **☰ > Add songs**, and share the link and passcode from **☰ > Share the songs**.
 
-The book and lists are kept in a "Kirtan App" folder in that account's Drive. Don't share that folder: the script reads it for people who have the passcode.
+The book and lists are kept in a "Kriti Search App" folder in that account's Drive. Don't share that folder: the script reads it for people who have the passcode.
 
 If you change the script later, use **Deploy > Manage deployments > Edit > New version** so the address stays the same.
 
@@ -36,7 +36,7 @@ Long songs can scroll by themselves (`docs/scroll.js`). The speed is in lines a 
 
 Songs with a YouTube link or a recording have a small player (`docs/player.js`): pause, move, loop a part, and slow down. Once open it goes along from song to song until it is closed, and videos can fill the screen. YouTube links use YouTube's own player, and nothing is loaded from YouTube until someone taps Listen.
 
-A Google Drive link to an m4a, mp3, aac or wav file (up to 25 MB) can go in the same box, or in the note. It must be shared as "Anyone with the link" while saving. The script copies it into an "Audio" folder inside "Kirtan App" and sends out only those copies, only to people with the passcode. Each phone keeps what it has played, up to 200 MB.
+A Google Drive link to an m4a, mp3, aac or wav file (up to 25 MB) can go in the same box, or in the note. It must be shared as "Anyone with the link" while saving. The script copies it into an "Audio" folder inside "Kriti Search App" and sends out only those copies, only to people with the passcode. Each phone keeps what it has played, up to 200 MB.
 
 The publisher can edit any song, or give it a note or a YouTube link, from the buttons on the song. Members who can see the song see all of it. The book's own words are kept in `was` on that song in `songbook.json`, so an edit can be undone.
 
@@ -58,7 +58,7 @@ The script checks it before sending anything. Members are asked once per device,
 
 **☰ > Members** shows how many people have used the app, publishers included and marked, in all, in the last 7 days and today. It counts from the day the newer script is deployed. Each device makes a random number, and the script keeps it in its own project settings with the first and last time it was used and the days it was used in the last four months (up to 2,000 devices). Everyone is asked once on each device for a name, which publishers see here, and can change it in **About**. It is typed above the passcode, or asked for on its own after scanning the QR code. Devices with the same name are shown as one person. What people search for or read is never sent. The app tells people all this in About.
 
-For a Google Sheet of this, open the script, choose **makeUsageSheet** beside **Run**, and press **Run** once. It makes **Kirtan App usage** in the **Kirtan App** folder and updates it every night:
+For a Google Sheet of this, open the script, choose **makeUsageSheet** beside **Run**, and press **Run** once. It makes **Kriti Search usage** in the **Kriti Search App** folder and updates it every night:
 
 - **Activity**: a row for each device and day it was used. It only grows, so use it for your own charts and pivot tables.
 - **People**: first day, last day, days used and devices for each person.

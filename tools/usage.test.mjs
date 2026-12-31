@@ -17,7 +17,7 @@ test('the usage sheet has every day, each person and each month', t => {
   assert.equal(g.sheet('Activity').length, 7); assert.equal(g.triggers.length, 1);
   assert.deepEqual(g.sheet('People').slice(1).sort(), [['Asha', 'Member', '2026-12-30', '2027-01-05', 3, 2], ['Krithika', 'Publisher', '2026-12-30', '2026-12-30', 1, 1], ['Ravi', 'Member', '2027-01-05', '2027-01-05', 1, 1]]);
   assert.deepEqual(g.sheet('Months').slice(1), [['2027-01-01', 2, 1, 2], ['2026-12-01', 2, 2, 3]]);
-  const file = g.files[g.props.usageFile]; assert.equal(file.name, 'Kirtan App usage'); assert.equal(file.folder, g.props.folder);
+  const file = g.files[g.props.usageFile]; assert.equal(file.name, 'Kriti Search usage'); assert.equal(file.folder, g.props.folder);
 });
 test('the past stays in the sheet, and only recent months stay in the script', t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-01-31T10:00:00Z') });
@@ -37,4 +37,10 @@ test('a name cannot be a formula, and a sheet in the bin is replaced', t => {
   const { g, use } = setUp(); use(newId(), '=HYPERLINK("x")'); use(newId(), '+Asha'); use(newId(), ''); use(newId(), 'கீதா'); g.run('makeUsageSheet');
   assert.deepEqual(g.sheet('Activity').slice(1).map(r => r[1]).sort(), ['(no name)', 'Asha', 'HYPERLINK("x")', 'கீதா']);
   const old = g.props.usageFile; g.files[old].trashed = true; g.run('makeUsageSheet'); assert.notEqual(g.props.usageFile, old); assert.equal(g.sheet('Activity').length, 5);
+});
+test('a folder and sheet with the old name get the new one, but a name you chose stays', () => {
+  const { g } = setUp(), renames = g.folders; g.run('makeUsageSheet'); const id = g.props.folder;
+  renames[id] = 'Kirtan App'; g.files[g.props.usageFile].name = 'Kirtan App usage'; g.run('makeUsageSheet');
+  assert.equal(renames[id], 'Kriti Search App'); assert.equal(g.files[g.props.usageFile].name, 'Kriti Search usage');
+  renames[id] = 'Mine'; g.run('makeUsageSheet'); assert.equal(renames[id], 'Mine');
 });

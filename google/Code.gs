@@ -1,12 +1,12 @@
 /**
- * Kirtan group script. It runs in the publisher's own Google account, keeps the songbook and
- * song lists in a "Kirtan App" folder in their Drive, and gives them only to people with the passcode.
+ * Kriti Search script. It runs in the publisher's own Google account, keeps the songbook and
+ * song lists in a "Kriti Search App" folder in their Drive, and gives them only to people with the passcode.
  *
  * Before deploying, change the password below. Use 10 characters or more, and never share it.
  */
 const PUBLISHER_PASSWORD = 'change-me';
 
-function doGet() { return ContentService.createTextOutput('The kirtan group script is running. Copy this page\'s address.'); }
+function doGet() { return ContentService.createTextOutput('The Kriti Search script is running. Copy this page\'s address.'); }
 
 function doPost(e) {
   let ask;
@@ -118,13 +118,14 @@ function who(props) {
 }
 
 // ---- The usage sheet ----
-// Choose makeUsageSheet above and press Run, once. It makes "Kirtan App usage" in the "Kirtan App" folder, and brings it up to date every night after that.
+// Choose makeUsageSheet above and press Run, once. It makes "Kriti Search usage" in the "Kriti Search App" folder, and brings it up to date every night after that.
 // Run it again at any time to bring it up to date now.
 function makeUsageSheet() {
   if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'makeUsageSheet')) ScriptApp.newTrigger('makeUsageSheet').timeBased().everyDays(1).atHour(2).create();
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
-    const props = PropertiesService.getScriptProperties(), book = usageBook(props), all = props.getProperties(), zone = book.getSpreadsheetTimeZone();
+    const props = PropertiesService.getScriptProperties(); newNames(props);
+    const book = usageBook(props), all = props.getProperties(), zone = book.getSpreadsheetTimeZone();
     // Activity: a row for each device and day. Rows already there are left alone, so the past stays even when a device is forgotten.
     const log = tab(book, 'Activity', ['Date', 'Name', 'Role', 'Device']), had = rowsOf(log, 4).map(r => [r[0] instanceof Date ? Utilities.formatDate(r[0], zone, 'yyyy-MM-dd') : String(r[0]), String(r[1]), String(r[2]), String(r[3])]);
     const seen = {}, fresh = []; had.forEach(r => { seen[r[0] + ' ' + r[3]] = true; });
@@ -153,10 +154,19 @@ function makeUsageSheet() {
     console.log('The usage sheet is up to date: ' + book.getUrl());
   } finally { lock.releaseLock(); }
 }
+// The app used to be called Kirtan Search. Gives the folder and sheet made under that name the new one, unless you have named them yourself.
+function newNames(props) {
+  try {
+    const folder = props.getProperty('folder') && DriveApp.getFolderById(props.getProperty('folder'));
+    if (folder && folder.getName() === 'Kirtan App') folder.setName('Kriti Search App');
+    const sheet = props.getProperty('usageFile') && DriveApp.getFileById(props.getProperty('usageFile'));
+    if (sheet && sheet.getName() === 'Kirtan App usage') sheet.setName('Kriti Search usage');
+  } catch (err) { console.error(err); }
+}
 function usageBook(props) {
   const id = props.getProperty('usageFile');
   if (id) try { if (!DriveApp.getFileById(id).isTrashed()) return SpreadsheetApp.openById(id); } catch (err) { console.error(err); }
-  const book = SpreadsheetApp.create('Kirtan App usage');
+  const book = SpreadsheetApp.create('Kriti Search usage');
   DriveApp.getFileById(book.getId()).moveTo(appFolder(props));
   props.setProperty('usageFile', book.getId());
   return book;
@@ -200,12 +210,12 @@ function write(kind, text, props) {
 }
 function appFolder(props) {
   let folder = props.getProperty('folder');
-  folder = folder ? DriveApp.getFolderById(folder) : DriveApp.createFolder('Kirtan App');
+  folder = folder ? DriveApp.getFolderById(folder) : DriveApp.createFolder('Kriti Search App');
   props.setProperty('folder', folder.getId());
   return folder;
 }
 
-// Recordings. Each one is copied into an "Audio" folder inside "Kirtan App", and only those copies are ever sent out.
+// Recordings. Each one is copied into an "Audio" folder inside "Kriti Search App", and only those copies are ever sent out.
 const MOST = 25e6, PART = 8e6; // bytes: the biggest recording, and how much is sent at a time
 function audioType(file) {
   const all = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav' };
