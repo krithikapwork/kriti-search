@@ -57,7 +57,7 @@ function update() {
   $('lists').setAttribute('aria-pressed', facet === 'lists');
   const coming = !q && !picks.length && !facet && !target && L.next(state.lists);
   $('next').hidden = !coming;
-  $('hello').hidden = !(member() && state.group.counts && !state.asked && !q && !picks.length && !facet);
+  $('hello').hidden = !(counted() && !state.asked && !q && !picks.length && !facet);
   if (coming) { $('next').replaceChildren(el('b', { textContent: coming.name }), `${L.day(coming.date)}, ${count(coming.songs.length, 'song')}`); $('next').onclick = () => openList(coming.id); }
   for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.group ? picks.includes(b.dataset.group) : b.dataset.facet === facet);
   for (const b of $('tabs').querySelectorAll('[data-group]')) b.hidden = !groups.byKey.has(b.dataset.group);
@@ -75,6 +75,7 @@ const mayAdd = () => !group.ready || publisher(); // members only read lists
 const mayEdit = l => !group.ready || publisher() || l.dirty || !l.rev;
 const waiting = () => state.removed.length + state.lists.filter(l => l.dirty).length;
 const member = () => state.group?.role === 'user';
+const counted = () => state.group?.counts === 'all' || member() && !!state.group.counts; // the first script that counted left publishers out
 const keep = () => { nameMenu(); drawCode(); return saveState(state); };
 // Members only have About, so their button says so. The publisher gets a menu.
 const nameMenu = () => { const t = member() ? 'About' : group.ready && !state.group ? 'Sign in' : '☰', b = $('update'); b.textContent = t; b.classList.toggle('burger', t === '☰'); t === '☰' ? b.setAttribute('aria-label', 'Menu') : b.removeAttribute('aria-label'); };
@@ -411,7 +412,7 @@ function openBook(to = page) {
   $('row-members').textContent = `They see ${g?.sees === 'lists' ? 'only your event songs' : 'the whole book'}`;
   $('row-about').textContent = `${$('ver').textContent.replace('App version', 'Version')}, updates and sign out`;
   $('sees').value = g?.sees || 'all';
-  $('me').hidden = !(page === 'about' && member() && g.counts); $('my-name').value = state.name || '';
+  $('me').hidden = !(page === 'about' && counted()); $('my-name').value = state.name || '';
   if (page === 'members') drawWho();
   $('check').hidden = $('fresh').hidden = !publisher();
   $('pubbook').hidden = !(publisher() && (fresh || book && book.from !== 'group'));
@@ -524,11 +525,11 @@ $('file').onchange = e => {
 // `all` asks for the events even if this phone seems to have the newest, in case it was once sent an old copy.
 async function refresh(pass, all) {
   const g = state.group, asked = g?.listsVersion, had = g?.passcode;
-  state.who ||= W.newId(); // the script counts members' devices, never the publisher's
-  const r = await group.ask('get', pass, { ...(publisher() ? {} : { who: state.who, name: state.name || '' }), book: book?.from === 'group' ? g?.bookVersion : 0, lists: all ? 0 : g?.listsVersion });
+  state.who ||= W.newId(); // for the count of devices
+  const r = await group.ask('get', pass, { who: state.who, name: state.name || '', book: book?.from === 'group' ? g?.bookVersion : 0, lists: all ? 0 : g?.listsVersion });
   // A newer script tells every publisher device the passcode, unless this one has just changed it.
   const code = r.passcode !== undefined && g?.passcode === had ? group.shown(r.passcode) || undefined : g?.pass === pass ? g.passcode : undefined;
-  state.group = { pass, role: r.role, guest: !!r.guest, sees: r.sees, counts: !!r.counts, passcode: code, shared: r.passcode !== undefined, bookVersion: r.bookVersion, listsVersion: r.listsVersion };
+  state.group = { pass, role: r.role, guest: !!r.guest, sees: r.sees, counts: r.counts || false, passcode: code, shared: r.passcode !== undefined, bookVersion: r.bookVersion, listsVersion: r.listsVersion };
   // An answer that was overtaken by a publish from this device is out of date.
   if (g && g.pass === pass && (g.listsVersion !== asked || publishing)) { r.lists = undefined; state.group.listsVersion = g.listsVersion; }
   const seen = JSON.stringify(state.lists);
@@ -537,7 +538,7 @@ async function refresh(pass, all) {
   const take = r.book && !(r.role === 'publisher' && book && book.from !== 'group');
   if (take) { const b = { ...r.book, from: 'group' }; useBook(b); await saveBook(b); }
   await keep();
-  if (!take && !r.lists && ix && !$('q').value && !facet && !picks.length && !state.asked) $('hello').hidden = !(member() && state.group.counts);
+  if (!take && !r.lists && ix && !$('q').value && !facet && !picks.length && !state.asked) $('hello').hidden = !counted();
   const fresh = r.lists && JSON.stringify(state.lists) !== seen;
   // Members who see only the event songs get those songs again if the events had been out of date.
   if (fresh && !take && all && r.role === 'user' && r.sees === 'lists' && g?.listsVersion === r.listsVersion) { state.group.bookVersion = 0; return refresh(pass); }
@@ -561,7 +562,10 @@ $('sees').onchange = e => { const sees = e.target.value; job(async () => { await
 $('pubbook').onclick = () => job(shareBook);
 // ---- How many use the app ----
 async function drawWho() {
-  const put = (total, people = [], rest = '') => { $('who-total').textContent = total; $('who-list').replaceChildren(...people.map(p => el('li', {}, el('b', { textContent: p.name }), el('span', { textContent: p.when }))), ...(rest ? [el('li', { textContent: rest })] : [])); };
+  const put = (total, people = [], rest = '') => { $('who-total').textContent = total; $('who-list').replaceChildren(...people.map(p => el('li', {}, el('b', { textContent: p.name }), ...(p.publisher ? [el('i', { textContent: 'publisher' })] : []), el('span', { textContent: p.when }))), ...(rest ? [el('li', { textContent: rest })] : []));
+    // The most recent few, so a big group doesn't make a long page.
+    const more = [...$('who-list').children].slice(8, people.length);
+    if (more.length > 1) { for (const m of more) m.hidden = true; more[0].before(el('li', {}, el('button', { id: 'who-all', textContent: `Show all ${people.length.toLocaleString()} names`, onclick(e) { for (const m of more) m.hidden = false; e.target.parentNode.remove(); } }))); } };
   put('Checking…');
   try { const s = W.summary((await group.ask('who', state.group.pass)).who); put(s.total, s.people, s.rest); }
   catch (e) { put(e.code === 'old-script' ? 'To see how many use the app, copy the newer script into your Google project and deploy a new version.' : e.friendly || 'Couldn’t get the count. Please try again.'); }

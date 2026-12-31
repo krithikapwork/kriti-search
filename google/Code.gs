@@ -18,7 +18,7 @@ function doPost(e) {
     const guest = !!qr && pass === qr; // came in with the satsang QR code
     const role = pass === tidy(PUBLISHER_PASSWORD) ? 'publisher' : guest || (group && pass === group) ? 'user' : '';
     if (!role) { Utilities.sleep(1500); return reply({ ok: false, error: 'wrong-code' }); }
-    if (ask.action === 'get') { if (role === 'user') count(ask, props); return get(ask, role, props, guest); }
+    if (ask.action === 'get') { count(ask, role, props); return get(ask, role, props, guest); }
     if (ask.action === 'audio') return audio(ask, props);
     if (role !== 'publisher') return reply({ ok: false, error: 'not-allowed' });
     if (ask.action === 'who') return reply({ ok: true, who: who(props) });
@@ -67,27 +67,27 @@ function get(ask, role, props, guest) {
   if (some && v.book) v.book = v.book + '/' + v.lists;
   const raw = {};
   for (const k of ['book', 'lists']) if (v[k] && v[k] !== ask[k]) raw[k] = some && k === 'book' ? listedSongs(props) : read(k, props);
-  return reply({ ok: true, role: role, guest: guest, sees: all ? 'all' : 'lists', counts: true, hasPasscode: !!props.getProperty('passcode'),
+  return reply({ ok: true, role: role, guest: guest, sees: all ? 'all' : 'lists', counts: 'all', hasPasscode: !!props.getProperty('passcode'),
     // Every device signed in as the publisher shows the same passcode. Members are never sent it.
     passcode: role === 'publisher' ? props.getProperty('passcode') || '' : undefined,
     bookVersion: v.book, listsVersion: v.lists }, raw);
 }
 
-// Who uses the app: for each member's device a random number, the first name they chose to give, and the first and last time it was used.
+// Who uses the app: for each device a random number, whether it is a publisher's, the first name they chose to give, and the first and last time it was used.
 const DEVICES = 2000;
-function count(ask, props) {
+function count(ask, role, props) {
   try {
     if (!/^[0-9a-f]{24}$/.test(String(ask.who || ''))) return;
     const key = 'who:' + ask.who, now = Date.now(), had = JSON.parse(props.getProperty(key) || 'null');
-    const name = String(ask.name || '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 30);
-    if (had && had.n === name && now - had.l < 3600000) return; // written at most once an hour
+    const boss = role === 'publisher' ? 1 : 0, name = String(ask.name || '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 30);
+    if (had && had.n === name && (had.p || 0) === boss && now - had.l < 3600000) return; // written at most once an hour
     if (!had && props.getKeys().filter(k => k.indexOf('who:') === 0).length >= DEVICES) return;
-    props.setProperty(key, JSON.stringify({ n: name, f: had ? had.f : now, l: now }));
+    props.setProperty(key, JSON.stringify({ n: name, p: boss, f: had ? had.f : now, l: now }));
   } catch (err) { console.error(err); } // counting never gets in the way of the songs
 }
 function who(props) {
   const all = props.getProperties();
-  return Object.keys(all).filter(k => k.indexOf('who:') === 0).map(k => { const d = JSON.parse(all[k]); return { name: d.n, first: d.f, last: d.l }; });
+  return Object.keys(all).filter(k => k.indexOf('who:') === 0).map(k => { const d = JSON.parse(all[k]); return { name: d.n, publisher: !!d.p, first: d.f, last: d.l }; });
 }
 
 function listedSongs(props) {

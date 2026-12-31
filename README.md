@@ -56,7 +56,7 @@ The script checks it before sending anything. Members are asked once per device,
 
 ## Who uses the app
 
-**☰ > Members** shows how many members' devices have used the app, in all, in the last 7 days and today. It counts from the day the newer script is deployed. Each device makes a random number, and the script keeps it in its own project settings with the first and last time it was used (up to 2,000 devices). Members can add a first name or leave it out, and can change or remove it in **About**. What people search for or read is never sent. The app tells members all this in About.
+**☰ > Members** shows how many devices have used the app, publishers' included and marked, in all, in the last 7 days and today. It counts from the day the newer script is deployed. Each device makes a random number, and the script keeps it in its own project settings with the first and last time it was used (up to 2,000 devices). People can add a first name or leave it out, and can change or remove it in **About**. What people search for or read is never sent. The app tells people all this in About.
 
 ## Code
 

@@ -10,12 +10,12 @@ export function when(t, now = Date.now()) {
 }
 // What the publisher reads: a line of totals, the people who gave a name, and how many didn't.
 export function summary(all, now = Date.now()) {
-  if (!all.length) return { total: 'No members have been counted yet. Each is counted the next time they open the app online.', people: [], rest: '' };
+  if (!all.length) return { total: 'Nobody has been counted yet. Each device is counted the next time it opens the app online.', people: [], rest: '' };
   const within = n => all.filter(x => daysAgo(x.last, now) < n).length, named = all.filter(x => x.name).sort((a, b) => b.last - a.last || a.name.localeCompare(b.name));
-  const rest = all.length - named.length;
+  const rest = all.length - named.length, bosses = all.filter(x => x.publisher).length;
   return {
-    total: `${devices(all.length)} so far. ${within(7).toLocaleString()} in the last 7 days, ${within(1).toLocaleString()} today.`,
-    people: named.map(x => ({ name: x.name, when: when(x.last, now) })),
+    total: `${devices(all.length)} so far${bosses ? `, ${bosses.toLocaleString()} of them ${bosses === 1 ? 'a publisher’s' : 'publishers’'}` : ''}. ${within(7).toLocaleString()} in the last 7 days, ${within(1).toLocaleString()} today.`,
+    people: named.map(x => ({ name: x.name, publisher: !!x.publisher, when: when(x.last, now) })),
     rest: rest ? `${devices(rest)} without a name` : '',
   };
 }
