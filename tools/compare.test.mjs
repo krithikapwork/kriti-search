@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import { compare, choose, asNew, fill, missing } from '../docs/compare.js';
+import { compare, choose, asNew, fill, missing, take } from '../docs/compare.js';
 import { mixed } from '../docs/scripts.js';import { carry, edit } from '../docs/edits.js';
 const s = (id, title, lyrics, more) => ({ id, title, lyrics, page: 1, ragam: '', ...more });
 const ids = a => a.map(x => x.id), pick = (added = [], changed = [], removed = [], scripts = []) => ({ scripts: new Set(scripts), added: new Set(added), changed: new Set(changed), removed: new Set(removed) });
@@ -66,4 +66,10 @@ test('songs in a Tamil PDF that the book lacks are listed once, by number or by 
 test('a book with English beside the Tamil is not taken for the Tamil and Sanskrit one', () => {
   const book = f => new Map([1, 2, 3].map(i => [String(i), f])), ta = 'ராம ராம';
   assert.equal(mixed(book({ tamil: ta, sanskrit: 'राम राम' })), false); assert.equal(mixed(book({ tamil: ta, sanskrit: 'rAma rAma' })), true); assert.equal(mixed(book({ tamil: ta + ' rAma rAma', sanskrit: '' })), true);
+});
+test('a song picked from another collection stays when the next book is published', () => {
+  const p = take({ id: '9', title: 'New', page: 1895, language: 'Kannada', words: 'rAgam: x\n\n\n a  b \n01. c\n d' });
+  assert.equal(p.lyrics, 'rAgam: x\n\na b\n\n01. c\nd'); assert.deepEqual([p.page, p.kept, p.language], [0, true, 'Kannada']);
+  const old = [s('1', 'A', 'one'), p], next = [s('1', 'A', 'one')], d = compare(old, next);
+  assert.deepEqual(choose(old, next, d, pick(), true).map(x => x.id), ['1', '9']);
 });

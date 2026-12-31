@@ -4,7 +4,7 @@ import { makePlayer, tunesOf, tuneAt } from './player.js';
 import { makeGroups, findGroups, FACETS, hasVideo, hasAudio, withAudio } from './groups.js';
 import { makeScroller } from './scroll.js';
 import * as W from './who.js';
-import { compare, choose, asNew, fill, missing } from './compare.js';
+import { compare, choose, asNew, fill, missing, take } from './compare.js';
 import { closest, SAME, CLOSE } from './similar.js';
 import { place as country, stateName } from './places.js';
 import { loadBook, saveBook, dropBook, loadState, saveState, convert, addScripts, loadAudio, saveAudio, dropAudio } from './book.js';
@@ -506,6 +506,16 @@ function changes(title, was, now) {
 }
 const doing = (p, ...verbs) => { const t = ['added', 'changed', 'removed', 'scripts'].map((k, i) => p[k].size && `${p[k].size.toLocaleString()} ${verbs[i]}`).filter(Boolean).join(', '); return t && t + '. '; };
 // Shows what the PDF adds, changes and leaves out, each with a box to tick. Gives the choices, or null to publish nothing.
+// Adds songs from another collection to the published book, and changes nothing else in it.
+async function addPicked(songs) {
+  say('Publishing…');
+  const now = (await group.ask('get', state.group.pass, { lists: state.group.listsVersion })).book, has = new Set(now.songs.map(s => s.id));
+  const b = { ...now, songs: [...now.songs, ...songs.filter(s => !has.has(s.id))] };
+  const r = await group.ask('book', state.group.pass, { data: { edition: b.edition, scripts: b.scripts || '', name: b.name, songs: b.songs } });
+  fresh = null; useBook(b); book.from = 'group'; state.group.bookVersion = r.version;
+  await saveBook(book); await keep();
+  return `Published: ${songs.length > 3 ? count(songs.length, 'song') : songs.map(s => s.title).join(', ')} added. ${state.group.sees === 'lists' ? 'Members see the songs you add to your folders.' : 'Everyone gets it the next time they open the app.'}`;
+}
 function approve(now, b, newer) {
   const mixed = !!b.second?.mixed, d = mixed ? { added: [], changed: [], scripts: [], removed: [], pages: 0, same: 0, others: 0 } : compare(now.songs, b.songs), used = new Set(state.lists.flatMap(l => l.songs.map(s => s.id))), edited = new Set(now.songs.filter(s => s.was && !s.mine).map(s => s.id));
   const picks = { d, added: new Set(d.added.map(x => x.id)), changed: new Set(newer ? d.changed.map(x => x.id) : []), scripts: new Set(newer ? d.scripts.map(x => x.id) : []), removed: new Set() };
@@ -522,9 +532,9 @@ function approve(now, b, newer) {
     const row = x => { const box = el('input', { type: 'checkbox', checked: set.has(x.id), ariaLabel: `${verb} ${x.song.title}`, onchange() { box.checked ? set.add(x.id) : set.delete(x.id); draw(); } }), [text, inside] = line(x); boxes.set(x.id, box); return el('div', { className: 'pick1' }, box, fold(x.song.title, text.filter(Boolean).join(' · '), inside)); };
     draw(); return [el('div', { className: 'pick1' }, top, fold(`${title} (${all.length.toLocaleString()})`, small, () => all.map(row)))];
   };
-  const total = () => { const t = doing(picks, 'to add', 'to update', 'to remove', 'to gain Tamil or Sanskrit words'), rest = newer; $('d-yes').disabled = !t && !rest; $('d-sum').textContent = mixed ? '' : t || (rest ? 'No songs added, updated or removed.' : 'Nothing is ticked.'); };
+  const total = () => { const t = doing(picks, 'to add', 'to update', 'to remove', 'to gain Tamil or Sanskrit words'), rest = newer; $('d-yes').disabled = !t && !rest; $('d-sum').textContent = t || (rest ? 'No songs added, updated or removed.' : 'Nothing is ticked.'); };
   const [mine, theirs] = b.only ? [now.scripts, b.scripts] : [now.edition, b.edition], pdf = b.only ? 'This Tamil and Sanskrit PDF' : 'This PDF', dated = t => /\d/.test(t || '') ? t : 'no date';
-  $('d-why').textContent = mixed ? `This PDF (${dated(b.second.edition)}) has English beside the Tamil or Sanskrit. The app can’t take the words from that kind yet, so nothing can be published from it.` : (b.only && !now.scripts ? `${pdf} (${dated(theirs)}) is the first one for your book.` : newer ? mine === theirs ? `${pdf} is the same edition as your book, ${theirs}.` : `${pdf} (${dated(theirs)}) is newer than your book (${dated(mine)}).` : `${pdf} (${dated(theirs)}) is older than your book (${dated(mine)}), so your versions stay unless you tick a song.`) + ' Only what is ticked changes. Tap a line to look inside.';
+  $('d-why').textContent = mixed ? `This PDF (${dated(b.second.edition)}) is another collection. Tick the new songs you want. They are added in English letters, and your own songs stay as they are.` : (b.only && !now.scripts ? `${pdf} (${dated(theirs)}) is the first one for your book.` : newer ? mine === theirs ? `${pdf} is the same edition as your book, ${theirs}.` : `${pdf} (${dated(theirs)}) is newer than your book (${dated(mine)}).` : `${pdf} (${dated(theirs)}) is older than your book (${dated(mine)}), so your versions stay unless you tick a song.`) + ' Only what is ticked changes. Tap a line to look inside.';
   const all = b.only ? b.second.lacks || missing(b.second.titles, now.songs) : [], part = t => t.twin?.part || 0, lacks = all.filter(t => part(t) < CLOSE), extra = lacks.length;
   const blank = lacks.filter(t => !/[a-z]/i.test(t.words)).length;
   const tidy = t => t.split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
@@ -539,13 +549,14 @@ function approve(now, b, newer) {
     for (const t of lacks) held.set(t.language || 'Not marked', (held.get(t.language || 'Not marked') || 0) + 1);
     const lang = el('select', { ariaLabel: 'Language' }, el('option', { value: '', textContent: 'All languages' }), ...[...held].sort((a, b) => b[1] - a[1]).map(([l, n]) => el('option', { value: l, textContent: `${l} (${n.toLocaleString()})` })));
     const fits = () => (find.value.trim() ? search(index, find.value).hits.map(h => of.get(h.s)) : lacks).filter(t => !lang.value || (t.language || 'Not marked') === lang.value);
-    const show = () => { const f = fits(); list.replaceChildren(...f.slice(0, 100).map(t => fold(t.title, [t.language, `p. ${t.page}`].filter(Boolean).join(' · '), () => [el('p', { className: 'words', textContent: tidy(t.words) || `No English words found. Send a screenshot of this to get it fixed. Fonts: ${(b.second.fonts || []).join(', ')}` })])), ...(f.length > 100 ? [el('p', { className: 'small', textContent: `Showing 100 of ${f.length.toLocaleString()}. Search to find more.` })] : f.length ? [] : [el('p', { textContent: lang.value ? 'No song like that in this language. Try All languages.' : 'No song like that.' })])); };
+    const tick = (t, line) => !mixed ? line : el('div', { className: 'pick1' }, el('input', { type: 'checkbox', checked: picks.added.has(t), disabled: !t.id || !/[a-z]/i.test(t.words), ariaLabel: `Add ${t.title}`, onchange(e) { e.target.checked ? picks.added.add(t) : picks.added.delete(t); total(); } }), line);
+    const show = () => { const f = fits(); list.replaceChildren(...f.slice(0, 100).map(t => tick(t, fold(t.title, [t.language, `p. ${t.page}`].filter(Boolean).join(' · '), () => [el('p', { className: 'words', textContent: take(t).lyrics || `No English words found. Send a screenshot of this to get it fixed. Fonts: ${(b.second.fonts || []).join(', ')}` })]))), ...(f.length > 100 ? [el('p', { className: 'small', textContent: `Showing 100 of ${f.length.toLocaleString()}. Search to find more.` })] : f.length ? [] : [el('p', { textContent: lang.value ? 'No song like that in this language. Try All languages.' : 'No song like that.' })])); };
     find.oninput = lang.onchange = show; show();
     return [...(extra > 20 ? [find] : []), ...(held.size > 1 ? [lang] : []), el('button', { type: 'button', textContent: 'Copy this list', async onclick(e) { try { await navigator.clipboard.writeText(fits().map(t => `${t.title}${t.id ? ` (${t.id})` : ''}, p. ${t.page}`).join('\n')); e.target.textContent = 'Copied'; } catch { e.target.textContent = 'Couldn’t copy'; } } }), list];
   };
   $('d-parts').replaceChildren(
     ...(d.others > 5 ? [el('p', { className: 'warn', textContent: `${count(d.others, 'song number')} belong to a different song in this PDF, so it may be a different book. Look at the changed songs before you publish.` })] : []),
-    ...(extra ? [fold(`${mixed ? 'New songs' : 'Songs you don’t have'} (${extra.toLocaleString()})`, mixed ? `Tap a song to read its English words${blank ? `. ${count(blank, 'song')} had no English words to compare` : ''}` : 'To add them, choose the English PDF of the same date', names)] : d.added.length ? [] : [el('p', { textContent: 'No new songs: your book already has every song in this PDF.' })]),
+    ...(extra ? [fold(`${mixed ? 'New songs' : 'Songs you don’t have'} (${extra.toLocaleString()})`, mixed ? `Tick to add. Tap a song to read its words${blank ? `. ${count(blank, 'song')} had no English words to compare` : ''}` : 'To add them, choose the English PDF of the same date', names)] : d.added.length ? [] : [el('p', { textContent: 'No new songs: your book already has every song in this PDF.' })]),
     ...twins('Close to a song you have', 'Partly the same words. Tap a song to see what differs', all.filter(t => part(t) >= CLOSE && part(t) < SAME)),
     ...twins('Same as a song you have', 'Another number or name, but nearly the same words', all.filter(t => part(t) >= SAME)),
     ...group('added', 'New songs', 'Tick to add', 'Add', x => [[x.namesake && 'You already have a song with this name', ...about(x.song)], () => words(x.song)]),
@@ -553,7 +564,7 @@ function approve(now, b, newer) {
     ...group('scripts', 'Songs that gain Tamil or Sanskrit', 'Tick to add the words', 'Add words to', x => [[x.parts.map(p => E.PARTS[p.k]).join(', ')], () => x.parts.flatMap(p => [el('h4', { textContent: E.PARTS[p.k] }), el('p', { className: 'words', textContent: p.now })])]),
     ...group('removed', 'Not in this PDF', 'They stay. Tick to remove', 'Remove', x => [[used.has(x.id) && 'In your folders', edited.has(x.id) && 'you edited this one', ...about(x.song)], () => words(x.song)]),
     ...[d.same && `${count(d.same, 'song')} in this PDF ${d.same === 1 ? 'has' : 'have'} another number but the same words as one you have, so ${d.same === 1 ? 'it isn’t' : 'they aren’t'} listed.`, newer && d.pages && `${count(d.pages, 'song')} only moved to another page.`].filter(Boolean).map(textContent => el('p', { className: 'small', textContent })));
-  total(); $('d-yes').hidden = mixed; $('d-no').textContent = mixed ? 'Close' : 'Don’t publish';
+  total();
   return new Promise(done => {
     const end = v => { $('compare').close(); done(v); };
     $('d-yes').onclick = () => end(picks); $('d-no').onclick = () => end(null);
@@ -610,7 +621,8 @@ $('file').onchange = e => {
         const now = await group.ask('get', state.group.pass, { lists: state.group.listsVersion });
         other.lacks = missing(other.titles, now.book.songs); say('Comparing the words…', 0);
         (await closest(other.lacks, now.book.songs, p => say('Comparing the words…', p))).forEach((c, i) => { other.lacks[i].twin = c; });
-        await approve(now.book, { only: true, second: other }, false); return 'Nothing was published, and nothing has changed.';
+        const picked = await approve(now.book, { only: true, second: other }, false);
+        return picked?.added.size ? addPicked([...picked.added].map(take)) : 'Nothing was published, and nothing has changed.';
       }
       fresh = second ? { ...(english ? addScripts(english, second.scripts, second.edition) : { only: true, edition: second.edition, scripts: second.edition || 'yes', name: second.name }), second } : english;
       return shareBook();

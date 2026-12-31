@@ -43,6 +43,11 @@ export function missing(titles, songs) {
   const ids = new Set(songs.map(s => s.id)), names = new Set(songs.map(s => flat(s.title).toLowerCase())), seen = new Set();
   return (titles || []).filter(t => { const name = flat(t.title).toLowerCase(), key = t.id || name; if (!name || seen.has(key) || (t.id ? ids.has(t.id) : names.has(name))) return false; seen.add(key); return true; });
 }
+// A song picked from a PDF that isn't this book: in English letters, and kept when the next book is published.
+export function take(t) {
+  const lyrics = t.words.split('\n').map(l => l.replace(/\s+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').replace(/([^\n])\n(?=\d{1,3}\. )/g, '$1\n\n').trim();
+  return { id: t.id, title: t.title, page: 0, composer: t.composer || '', deity: t.deity || '', ragam: t.ragam || '', language: t.language || '', video: '', tags: [], index: [], lyrics, kept: true };
+}
 export function choose(old, next, d, picks, newer) {
   const pdf = new Map(next.filter(ofBook).map(s => [s.id, plain(s)])), gains = new Set(d.scripts.map(x => x.id)), out = [];
   const differs = new Set(d.changed.map(c => c.id)), at = s => ({ page: s.page, tags: s.tags, index: s.index }), aside = s => ({ ...s, kept: true, page: 0 });

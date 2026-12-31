@@ -71,8 +71,8 @@ export function english(items) {
 }
 const HEAD = /^\s*(Composer|Deity|IndexedLinks|Language|Tags|Ragam):/;
 export async function parseScripts(doc, OPS, onProgress = () => {}) {
-  const songs = new Map(), titles = [], fonts = new Set(); // titles: every song printed, { id, title, page, language, words }, with or without a number; words: its lines in English letters
-  let cur = null, mode = '', title = '', edition = '', at = 0;
+  const songs = new Map(), titles = [], fonts = new Set(); // titles: every song printed, { id, title, page, language, composer, deity, ragam, words }, with or without a number; words: its lines in English letters
+  let cur = null, mode = '', title = '', edition = '', at = 0, col = {}, about = {};
   const start = () => { const name = title.replace(/\s+/g, ' ').replace(/^\s*Title:\s*/, '').trim(), id = name.match(/\((\d+)\)\s*$/)?.[1] || ''; titles.push({ id, title: name.replace(/\s*\(\d+\)\s*$/, ''), page: at, words: '' }); cur = { t: [], d: [] }; if (id && !songs.has(id)) songs.set(id, cur); };
   for (let p = 1; p <= doc.numPages; p++) {
     const page = await doc.getPage(p);
@@ -94,12 +94,19 @@ export async function parseScripts(doc, OPS, onProgress = () => {}) {
       // Kept in the order they were written: vowel signs can sit to the left of the letter they follow.
       const plain = r.items.map(i => i.s).join('');
       if (!plain.trim() || (r.y < 60 && /^\s*(MasterIndex\s*$|Page\s*\|)/.test(plain))) continue;
-      if (r.h >= 14 && /^\s*Title:/.test(plain)) { title = plain; at = p; mode = 'title'; cur = null; continue; }
+      if (r.h >= 14 && /^\s*Title:/.test(plain)) { title = plain; at = p; col = {}; about = { language: '', composer: '', deity: '', ragam: '' }; mode = 'title'; cur = null; continue; }
       if (mode === 'title' && !HEAD.test(plain)) { title += ' ' + plain; continue; }
       if (mode === 'title') mode = 'meta';
-      if (mode === 'meta') { if (/^\s*Language:/.test(plain)) { start(); titles.at(-1).language = plain.match(/Language:\s*([A-Za-z]+(?:\s*,\s*[A-Za-z]+)*)(?!\w*:)/)?.[1].replace(/\s*(Tags|Ragam|IndexedLinks|Deity|Composer)$/, '') || ''; mode = 'body'; last = null; } continue; }
+      if (mode === 'meta') {
+        // The table has two columns, and a long entry runs on below its label.
+        for (const [side, on] of [['l', i => i.x < 292], ['r', i => i.x >= 292]]) {
+          let s = r.items.filter(on).map(i => i.s).join('').replace(/\s+/g, ' ').trim(); if (!s) continue;
+          const m = s.match(/^(Composer|Deity|IndexedLinks|Language|Ragam|Tags):\s*/); if (m) { col[side] = m[1].toLowerCase(); s = s.slice(m[0].length); }
+          if (s && col[side] in about) about[col[side]] = `${about[col[side]]} ${s}`.trim();
+        }
+        if (/^\s*Language:/.test(plain)) { start(); Object.assign(titles.at(-1), about); mode = 'body'; last = null; } continue; }
       if (mode !== 'body') continue;
-      titles.at(-1).words += english(r.items) + '\n'; r.items.forEach(i => i.s.trim() && fonts.add(i.font));
+      titles.at(-1).words += (last !== null && last - r.y > 22 ? '\n' : '') + english(r.items) + '\n'; r.items.forEach(i => i.s.trim() && fonts.add(i.font));
       // Figures and punctuation belong to the script beside them.
       let k = null, end = null;
       for (const i of r.items) {
