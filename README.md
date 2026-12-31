@@ -1,4 +1,4 @@
-# Kirtan search
+# Kriti Search
 
 Finds songs in the English kirtan songbook by title, lyric line, ragam or page number, however you spell them. A publisher can share the book and folders of songs with a group through one link and a passcode that can change.
 

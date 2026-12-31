@@ -8,7 +8,7 @@ export async function poster(link, passcode) {
   g.fillStyle = '#fff'; g.fillRect(0, 0, W, c.height);
   g.fillStyle = '#9c1237'; g.fillRect(0, 0, W, 180);
   g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = 'bold 76px "Mukta Malar", sans-serif'; g.fillText('Kirtan Search', W / 2, 96);
+  g.font = 'bold 76px "Mukta Malar", sans-serif'; g.fillText('Kriti Search', W / 2, 96);
   g.fillStyle = '#000';
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) g.fillRect(left + x * cell, top + y * cell, cell, cell);
   g.fillStyle = '#2a1218'; g.font = 'bold 44px "Mukta Malar", sans-serif';

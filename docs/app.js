@@ -404,7 +404,7 @@ function openBook(to = page) {
     menu: old,
     songs: `${have || 'No songbook has been published yet.'}${book && !book.scripts ? ' To add Tamil and Sanskrit, choose the Tamil/Sanskrit PDF below.' : ''}`,
     members: old || 'This applies to everyone who comes in with the passcode.',
-    about: 'Kirtan Search helps you find songs for satsang by title, lyrics or page number.' + (publisher() ? ' You’re signed in as the publisher.' : ''),
+    about: 'Kriti Search helps you find songs for satsang by title, lyrics or page number.' + (publisher() ? ' You’re signed in as the publisher.' : ''),
     join: have || 'Type your name, then the passcode from your group. You’ll be asked for the passcode again when it changes.',
     local: have || 'Choose the English songbook PDF once. After that it stays on this device.',
   }[page];
@@ -740,7 +740,7 @@ async function drawQr(p) {
   const blob = await poster(link, p).catch(() => null); if (link !== qrLink) return;
   if (!blob) { qrLink = ''; $('qr-about').textContent = 'The QR code couldn’t be drawn. Close this and open it again.'; return; }
   URL.revokeObjectURL($('qr-img').src); $('qr-img').src = URL.createObjectURL(blob); $('qr-img').hidden = $('qr-share').disabled = false;
-  qrFile = new File([blob], p ? `kirtan-qr-${p.replace(/\W+/g, '')}.png` : 'kirtan-qr.png', { type: 'image/png' });
+  qrFile = new File([blob], p ? `kriti-qr-${p.replace(/\W+/g, '')}.png` : 'kriti-qr.png', { type: 'image/png' });
 }
 // The passcode may have been changed from another of the publisher's devices.
 async function checkPasscode() {

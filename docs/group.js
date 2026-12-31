@@ -25,7 +25,7 @@ export function newPasscode(now) {
 // The script wants at least 8 characters, so four digits travel with a fixed word in front.
 export const shown = p => /^kirtan\d{4}$/.test(p) ? p.slice(6) : p.length < 20 ? p : ''; // the longest ones were made by an older version, for nobody to type
 const full = p => /^\s*\d{4}\s*$/.test(p) ? 'kirtan' + p.trim() : p;
-export const message = (link, passcode) => `Kirtan songs: ${link}` + (passcode ? `\nPasscode: ${passcode}` : '');
+export const message = (link, passcode) => `Kriti Search: ${link}` + (passcode ? `\nPasscode: ${passcode}` : '');
 export const scanLink = (link, passcode) => passcode ? `${link}#join=${encodeURIComponent(full(passcode).toLowerCase().replace(/\s+/g, ''))}` : link;
 export const inviteCode = hash => { try { return decodeURIComponent(/^#join=([\w\-.~!*'()%]{8,200})$/.exec(hash)?.[1] || ''); } catch { return ''; } };
 // The whole message can be pasted where the passcode is asked for.
