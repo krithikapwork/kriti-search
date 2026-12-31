@@ -48,7 +48,7 @@ Only the songs in the published folders. The script leaves the rest out, so othe
 
 ## Satsang QR code
 
-**☰ > Share the songs** has the current passcode, a link that never changes and only opens the app, and a QR code that carries the passcode, so people who scan it type nothing. Anyone who has the picture can get in until the passcode changes. **New passcode** makes another four digits and a new QR code; the old one then stops for everyone the next time they are online. Passcodes give member access only. Every device signed in with the publisher password shows the current one. With a script from before this was added, only the device that made it does.
+**☰ > Share the songs** has the current passcode, and a link and a QR code that carry the passcode, so people who tap or scan type nothing. Anyone who has the link or the picture can get in until the passcode changes. After that, old ones still open the app but ask for the passcode, as the plain address always does. **New passcode** makes another four digits, link and QR code; the old one then stops for everyone the next time they are online. Passcodes give member access only. Every device signed in with the publisher password shows the current one. With a script from before this was added, only the device that made it does.
 
 ## What the passcode does
 
@@ -56,7 +56,7 @@ The script checks it before sending anything. Members are asked once per device,
 
 ## Who uses the app
 
-**☰ > Members** shows how many people have used the app, publishers included and marked, in all, in the last 7 days and today. It counts from the day the newer script is deployed. Each device makes a random number, and the script keeps it in its own project settings with the first and last time it was used the days it was used in the last four months and the hours of the last three days (up to 1,200 devices). Everyone is asked once on each device for a name, which publishers see here, and may add an email address, phone number and state, which go only to the sheet. All of it can be changed in **About**. It is typed above the passcode, or asked for on its own after scanning the QR code. Devices with the same name are shown as one person. What people search for or read is never sent. The app tells people all this in About.
+**☰ > Members** shows how many people have used the app, publishers included and marked, in all, in the last 7 days and today. It counts from the day the newer script is deployed. Each device makes a random number, and the script keeps it in its own project settings with the first and last time it was used, the days it was used in the last four months and the hours of the last three days (up to 1,200 devices). Everyone is asked once on each device for a name, which publishers see here, and may add an email address, phone number and state, which go only to the sheet. All of it can be changed in **About**. It is typed above the passcode, or asked for on its own after scanning the QR code. Devices with the same name are shown as one person. What people search for or read is never sent. The app tells people all this in About.
 
 For a Google Sheet of this, open the script, choose **makeUsageSheet** beside **Run**, and press **Run** once. It makes **Kriti Search usage** in the **Kriti Search App** folder and updates it every night:
 

@@ -95,7 +95,7 @@ test('changes made while publishing are kept, without a duplicate', async () => 
 
 test('passcodes are four digits, and found in a pasted message', () => {
   const seen = new Set(Array.from({ length: 3000 }, () => newPasscode('4827'))); assert.ok(seen.size > 2000);
-  for (const p of seen) { assert.match(p, /^\d{4}$/); assert.ok(!['4827', '1234', '0000', '7777'].includes(p)); assert.equal(typedCode(message('https://x.io/k/', p)), p); }
+  for (const p of seen) { assert.match(p, /^\d{4}$/); assert.ok(!['4827', '1234', '0000', '7777'].includes(p)); assert.equal(shown(typedCode(message('https://x.io/k/', p))), p); assert.equal(typedCode(`Passcode: ${p}`), p); }
   assert.equal(typedCode('Passcode: K7MP 4XRD'), 'K7MP 4XRD', 'one made by the version before still works');
   assert.equal(typedCode('radhe krishna'), 'radhe krishna'); assert.equal(appLink(new URL('https://x.io/k/index.html?a#song-1')), 'https://x.io/k/');
 });
@@ -105,7 +105,7 @@ test('the QR code carries the passcode, and the plain link does not', () => {
   assert.equal(scanLink('https://x.io/k/', '4827'), 'https://x.io/k/#join=kirtan4827'); assert.equal(code(scanLink('https://x.io/k/', '4827')), 'kirtan4827');
   assert.equal(code(scanLink('https://x.io/k/', 'Radhe Krishna & 1%')), 'radhekrishna&1%'); assert.equal(scanLink('https://x.io/k/', ''), 'https://x.io/k/');
   for (const h of ['', '#song-800', '#join=', '#join=short', '#join=%%%%%%%%%']) assert.equal(inviteCode(h), '');
-  assert.ok(!message('https://x.io/k/', '4827').includes('#join'));
+  assert.equal(message('https://x.io/k/', '4827'), 'Kriti Search: https://x.io/k/#join=kirtan4827\nPasscode: 4827'); assert.equal(message('https://x.io/k/', ''), 'Kriti Search: https://x.io/k/');
 });
 
 test('every publisher device is told the passcode, and members never are', () => {

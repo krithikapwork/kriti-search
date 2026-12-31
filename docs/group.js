@@ -12,8 +12,8 @@ const SAY = {
   'no-audio': 'This recording is no longer in the group’s Drive folder. Please tell your publisher.',
   'short-code': 'Use at least 8 letters or numbers, and not the publisher password.',
 };
-// The link just opens the app and never changes. The passcode lets people in, and changes whenever the publisher likes.
-// The QR code carries the passcode too, so nothing is typed after scanning it. It changes with the passcode.
+// The app's own address never changes. The passcode lets people in, and changes whenever the publisher likes.
+// The link and QR code that are shared carry the passcode, so nothing is typed after tapping or scanning. They change with the passcode.
 export const appLink = (at = location) => at.origin + at.pathname.replace(/index\.html$/, '');
 // Four digits, so it is quick to say and type. Never the one in use now, nor one people would guess first.
 export function newPasscode(now) {
@@ -25,7 +25,7 @@ export function newPasscode(now) {
 // The script wants at least 8 characters, so four digits travel with a fixed word in front.
 export const shown = p => /^kirtan\d{4}$/.test(p) ? p.slice(6) : p.length < 20 ? p : ''; // the longest ones were made by an older version, for nobody to type
 const full = p => /^\s*\d{4}\s*$/.test(p) ? 'kirtan' + p.trim() : p;
-export const message = (link, passcode) => `Kriti Search: ${link}` + (passcode ? `\nPasscode: ${passcode}` : '');
+export const message = (link, passcode) => `Kriti Search: ${scanLink(link, passcode)}` + (passcode ? `\nPasscode: ${passcode}` : '');
 export const scanLink = (link, passcode) => passcode ? `${link}#join=${encodeURIComponent(full(passcode).toLowerCase().replace(/\s+/g, ''))}` : link;
 export const inviteCode = hash => { try { return decodeURIComponent(/^#join=([\w\-.~!*'()%]{8,200})$/.exec(hash)?.[1] || ''); } catch { return ''; } };
 // The whole message can be pasted where the passcode is asked for.

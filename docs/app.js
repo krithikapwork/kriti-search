@@ -731,7 +731,7 @@ let qrFile = null;
 function drawShare(note) {
   const p = state.group.passcode;
   $('qr-pass').replaceChildren(...(p ? ['Current passcode', el('b', { textContent: p })] : ['No passcode to show yet']));
-  $('qr-say').textContent = note || (p ? 'It works until you make a new one.' : (state.group.shared ? '' : 'If another publisher made one, ask them for it. ') + 'Tap New passcode to make one. Any passcode, link or QR code you shared before will stop letting people in.');
+  $('qr-say').textContent = note || (p ? 'The link and QR code have it in them, so people get straight in. After you make a new passcode, share them again: the old ones still open the app, but ask for the passcode.' : (state.group.shared ? '' : 'If another publisher made one, ask them for it. ') + 'Tap New passcode to make one. Any passcode, link or QR code you shared before will stop letting people in.');
   $('qr-copy').textContent = p ? 'Copy link and passcode' : 'Copy link';
   drawQr(p);
   delete $('qr-new').dataset.sure; $('qr-new').textContent = 'New passcode';
@@ -745,7 +745,7 @@ let qrLink = '';
 async function drawQr(p) {
   const link = group.scanLink(group.appLink(), p); if (link === qrLink) return;
   qrLink = link; qrFile = null; $('qr-img').hidden = $('qr-share').disabled = true;
-  $('qr-about').textContent = p ? 'People who scan this get straight in, with no passcode to type. It changes when you make a new passcode, so share it again then. Older QR codes still open the app, but ask for the passcode.' : 'This opens the app, and people then type the passcode.';
+  $('qr-about').textContent = p ? 'People who scan this get straight in, with no passcode to type.' : 'This opens the app, and people then type the passcode.';
   const blob = await poster(link, p).catch(() => null); if (link !== qrLink) return;
   if (!blob) { qrLink = ''; $('qr-about').textContent = 'The QR code couldn’t be drawn. Close this and open it again.'; return; }
   URL.revokeObjectURL($('qr-img').src); $('qr-img').src = URL.createObjectURL(blob); $('qr-img').hidden = $('qr-share').disabled = false;
