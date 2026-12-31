@@ -67,6 +67,7 @@ export function carry(fresh, old) {
   const at = new Map(fresh.map((s, i) => [s.id, i])), songs = [...fresh], clashes = [];
   let kept = 0;
   for (const o of old) {
+    if (o.kept && !at.has(o.id)) { songs.push(o); continue; }
     if (o.mine) { songs.push(at.has(o.id) ? { ...o, id: newSongId() } : o); continue; }
     if (!o.was && !o.note) continue;
     if (!at.has(o.id)) { clashes.push({ id: o.id, song: o, gone: true, parts: [] }); continue; }

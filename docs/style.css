@@ -112,8 +112,8 @@ dialog .tick{display:flex!important;align-items:center;gap:10px;font-weight:400!
 #row-share strong{display:block;color:var(--ink,inherit);font-size:34px;line-height:1.3;letter-spacing:.06em}
 .only-note .words,.only-note #s-delete{display:none}
 .note{margin-top:14px;padding:10px 14px;border-radius:8px;background:light-dark(#fdf3f4,#2c181d);white-space:pre-line;overflow-wrap:anywhere}.note b{display:block;font-size:14px;color:var(--soft)}
-#c-count{color:var(--soft);font-size:14px;margin:0 0 4px}#c-parts h3{margin:16px 0 0;font-size:16px}#c-parts h4{margin:10px 0 2px;font-size:14px;color:var(--soft)}
-#c-parts div.lines{border:1px solid var(--line);border-radius:8px;padding:8px 12px;overflow-wrap:anywhere}#c-parts del,#c-parts ins{display:block;text-decoration:none}#c-parts del{color:var(--soft);text-decoration:line-through}#c-parts ins{font-weight:700}#c-parts hr{border:0;border-top:1px solid var(--line);margin:8px 0}
+#c-count{color:var(--soft);font-size:14px;margin:0 0 4px}#c-parts h3{margin:16px 0 0;font-size:16px}:is(#c-parts,#d-parts) h4{margin:10px 0 2px;font-size:14px;color:var(--soft)}
+:is(#c-parts,#d-parts) div.lines{border:1px solid var(--line);border-radius:8px;padding:8px 12px;overflow-wrap:anywhere}:is(#c-parts,#d-parts) del,:is(#c-parts,#d-parts) ins{display:block;text-decoration:none}:is(#c-parts,#d-parts) del{color:var(--soft);text-decoration:line-through}:is(#c-parts,#d-parts) ins{font-weight:700}:is(#c-parts,#d-parts) hr{border:0;border-top:1px solid var(--line);margin:8px 0}
 #c-parts+button{margin-top:16px}
 #s-who{color:var(--soft);font-size:15px;margin:8px 0}
 #list button.star{width:52px;flex:none;border:0;padding:0;text-align:center;font-size:26px;line-height:1;color:var(--soft)}#list button.star.on{color:var(--red)}
@@ -219,3 +219,7 @@ padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-rig
 #list .folder b,.folder b{color:var(--ink);display:block;font-size:17px;line-height:1.3;overflow-wrap:anywhere}.folder small{display:block;font-size:14px;color:var(--soft)}
 .more select{margin:0}
 #me button{margin-top:14px}#hello-form .main{margin-top:14px}
+#d-parts summary{cursor:pointer;min-height:44px;padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}#d-parts summary small{display:block;color:var(--soft)}#d-parts details details{margin-left:14px}#d-parts details details b{font-weight:400}
+#d-parts .words{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 12px;font-size:15px}#d-parts .warn{color:var(--red);font-weight:700}#d-sum{font-weight:700;margin:16px 0 4px}#compare .small{margin:6px 0 0}
+.pick1{display:flex;gap:10px;align-items:flex-start}#d-parts .pick1 input{width:22px;height:22px;margin:11px 0 0;padding:0;flex:none}#d-parts .pick1 details{flex:1;min-width:0;margin-left:0}
+#count button.plain,.acts button.plain{background:none;border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:0 12px}#count{flex-wrap:wrap}

@@ -30,7 +30,7 @@
 </dialog>
 <dialog id="book" aria-labelledby="book-title">
 <div class="head"><h2 id="book-title">Menu</h2><button id="close">Close</button></div>
-<p id="ver" data-page="about join local">App version 59</p>
+<p id="ver" data-page="about join local">App version 60</p>
 <p id="have"></p>
 <nav data-page="menu" aria-label="Menu">
 <button class="row" id="qr"><b>Share the songs</b><span id="row-share"></span></button>
@@ -46,6 +46,7 @@
 <h3 class="pub">The whole book</h3>
 <label class="pick" id="pick"><span id="pick-text"></span><input id="file" type="file" accept="application/pdf,.pdf" multiple></label>
 </div>
+<button id="discard" data-page="songs about" hidden>Discard unpublished changes</button>
 <div data-page="members">
 <div id="sees-box"><label for="sees">Members can see</label><select id="sees"><option value="lists">Only the songs in my folders</option><option value="all">The whole book</option></select></div>
 <h3>Who uses the app</h3><p id="who-total" role="status"></p><ul id="who-list"></ul>
@@ -98,6 +99,13 @@
 <p id="c-why"></p>
 <div id="c-parts"></div>
 <button class="main" id="c-mine"></button><button id="c-book"></button><button id="c-both">Combine them myself</button><button id="c-back" hidden>Back to the choices</button><button id="c-stop">Stop, and publish nothing</button>
+</dialog>
+<dialog id="compare" aria-labelledby="d-title">
+<h2 id="d-title">Check the new book</h2>
+<p id="d-why"></p>
+<div id="d-parts"></div>
+<p id="d-sum" role="status"></p>
+<button class="main" id="d-yes">Publish to everyone</button><button id="d-no">Don’t publish</button>
 </dialog>
 <dialog id="qrbox" aria-labelledby="qr-title">
 <div class="head"><h2 id="qr-title">Share the songs</h2><button id="qr-close">Close</button></div>

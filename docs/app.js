@@ -4,6 +4,7 @@ import { makePlayer, tunesOf, tuneAt } from './player.js';
 import { makeGroups, findGroups, FACETS, hasVideo, hasAudio, withAudio } from './groups.js';
 import { makeScroller } from './scroll.js';
 import * as W from './who.js';
+import { compare, choose, asNew, fill } from './compare.js';
 import { place as country, stateName } from './places.js';
 import { loadBook, saveBook, dropBook, loadState, saveState, convert, addScripts, loadAudio, saveAudio, dropAudio } from './book.js';
 import * as group from './group.js';
@@ -37,7 +38,7 @@ function more() {
   }
   shown += 60; $('list').append(frag);
 }
-const place = s => s.page ? 'p. ' + s.page : 'custom song';
+const place = s => s.page ? 'p. ' + s.page : s.mine ? 'custom song' : 'song ' + s.id;
 const chosen = () => picks.map(k => groups.byKey.get(k));
 const count = (n, one, many = one + 's') => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 const label = g => /^main:(youtube|custom|edited)$/.test(g.key) ? g.name : `${FACETS[g.facet]}: ${g.name}`;
@@ -76,7 +77,13 @@ const mayAdd = () => !group.ready || publisher(); // members only read the folde
 const waiting = () => state.removed.length + state.lists.filter(l => l.dirty).length;
 const member = () => state.group?.role === 'user';
 const counted = () => state.group?.counts === 'all'; // the script can keep names
-const keep = () => { nameMenu(); drawCode(); return saveState(state); };
+const tabs = 'BroadcastChannel' in window ? new BroadcastChannel('kriti-sign-in') : null; // the app's other open tabs
+const folders = () => JSON.stringify([state.lists, state.removed, state.drafts]);
+let told = '';
+const keep = async () => {
+  nameMenu(); drawCode(); const now = folders(); await saveState(state);
+  if (now !== told) { told = now; tabs?.postMessage('folders'); }
+};
 // Members only have About, so their button says so. The publisher gets a menu.
 const nameMenu = () => { const t = member() ? 'About' : group.ready && !state.group ? 'Sign in' : '☰', b = $('update'); b.textContent = t; b.classList.toggle('burger', t === '☰'); t === '☰' ? b.setAttribute('aria-label', 'Menu') : b.removeAttribute('aria-label'); };
 // A list of songs is shown as a folder. It may be for a day, or have no date.
@@ -129,7 +136,7 @@ function status(l) { return !l.dirty ? '' : publisher() ? 'not published yet' : 
 function publishBar() {
   const n = waiting();
   if (publishing) return [el('button', { className: 'main', textContent: 'Publishing…', disabled: true })];
-  return publisher() && n ? [el('button', { className: 'main', textContent: 'Publish to everyone', onclick: publishLists })] : [];
+  return publisher() && n ? [el('button', { className: 'main', textContent: 'Publish to everyone', onclick: publishLists }), el('button', { className: 'plain', textContent: 'Discard', ariaLabel: 'Discard unpublished changes', onclick: discardHere })] : [];
 }
 function showLists() {
   $('also').hidden = true; found = { hits: [], sounds: [] };
@@ -192,6 +199,24 @@ $('edit-form').onsubmit = e => {
     if (s) { inPlace(update); drawStar(); show(); } else openList(l.id);
   }
 };
+// Everything on this device that hasn't been published: folders, and a new book.
+const bookWaits = () => !!(publisher() && (fresh || book && book.from !== 'group'));
+const unsent = () => publisher() ? [waiting() && count(waiting(), 'folder'), bookWaits() && 'the new book'].filter(Boolean) : [];
+const discardAsk = () => `Tap again to discard ${unsent().join(' and ')}`;
+// The published copies are fetched first, so nothing is lost if that fails.
+async function discard() {
+  if (publishing) return;
+  const g = state.group, r = await group.ask('get', g.pass, { book: book?.from === 'group' ? g.bookVersion : 0, lists: 0 });
+  fresh = null; state.lists = r.lists || []; state.removed = []; delete state.drafts; listId = getList(listId) ? listId : null; target = getList(target) ? target : null;
+  Object.assign(g, { bookVersion: r.bookVersion, listsVersion: r.listsVersion });
+  if (r.book) { const b = { ...r.book, from: 'group' }; useBook(b); await saveBook(b); } else if (book && book.from !== 'group') await noBook();
+  await keep(); update();
+}
+async function discardHere(e) {
+  const b = e.target; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = discardAsk(); return; }
+  b.disabled = true; b.textContent = 'Discarding…';
+  try { await discard(); } catch (err) { console.error(err); update(); $('count').prepend(el('span', { textContent: (err.friendly || 'That didn’t work. Please try again.') + ' Your changes are still here. ' })); }
+}
 let publishing = false;
 async function publishLists() {
   if (publishing) return;
@@ -305,7 +330,7 @@ function show() {
   const facts = el('p', { className: 'facts' });
   const mine = groups.all.filter(g => !g.main && g.songs.has(s.id));
   for (const k of ['deity', 'ragam', 'composer', 'language']) for (const g of mine.filter(g => g.facet === k)) facts.append(el('button', { textContent: g.name, title: 'Show all songs: ' + label(g), onclick: () => pick(g, true) }), ' · ');
-  facts.append(s.page ? `page ${s.page} · song ${s.id}` : 'custom song');
+  facts.append(s.page ? `page ${s.page} · song ${s.id}` : s.mine ? 'custom song' : `song ${s.id}`);
   // Lyrics open in the letters last chosen, or English if this song isn't written in those.
   const kinds = SCRIPTS.filter(([k]) => s[k]), want = store.get('kirtan-script'), kind = kinds.some(([k]) => k === want) ? want : 'lyrics';
   const lyrics = el('div', { id: 'lyrics', lang: { tamil: 'ta', sanskrit: 'sa' }[kind] || '' });
@@ -418,7 +443,8 @@ function openBook(to = page) {
   $('me').hidden = !(page === 'about' && counted()); fillMe('my'); if (page === 'join') $('join-name').value ||= state.name || '';
   if (page === 'members') drawWho();
   $('check').hidden = $('fresh').hidden = !publisher();
-  $('pubbook').hidden = !(publisher() && (fresh || book && book.from !== 'group'));
+  $('pubbook').hidden = !bookWaits();
+  $('discard').hidden ||= !unsent().length; delete $('discard').dataset.sure; $('discard').textContent = 'Discard unpublished changes';
   $('pubbook').textContent = `Publish the ${(fresh || book)?.edition || 'new'} book to everyone`;
   $('newsong').hidden = !(book && mayAdd());
   $('pick-text').textContent = publisher() ? 'Publish a new book (choose the PDFs)' : book ? 'Choose a newer PDF from this device' : 'Choose the PDF from this device';
@@ -444,8 +470,13 @@ async function shareBook() {
   say('Publishing the book…');
   // Custom songs, edits and notes aren't in the PDF, so they come from the book already published.
   const now = await group.ask('get', state.group.pass, { lists: state.group.listsVersion });
-  const done = await blend(b, now.book?.songs || (book ? book.songs : []));
-  if (!done) return 'Nothing was published, and nothing has changed. To carry on, tap the publish button above.';
+  const old = now.book?.songs?.length ? now.book : null, stop = 'Nothing was published, and nothing has changed. The new book is waiting: publish it with the button above, or discard it.';
+  if (old) b = { ...b, songs: fill(old.songs, b.songs) };
+  const newer = !old || asNew(b.edition, old.edition), picked = old && await approve(old, b, newer);
+  if (old && !picked) return stop;
+  if (old) b = { ...(newer ? b : { ...old, scripts: old.scripts || b.scripts }), songs: choose(old.songs, b.songs, picked.d, picked, newer) };
+  const done = await blend(b, old?.songs.filter(s => !picked.removed.has(s.id)) || (book ? book.songs : []));
+  if (!done) return stop;
   b = done.book;
   if (own.tooMany(b.songs)) throw Object.assign(new Error('Too many photos'), { friendly: 'The songbook is full of photos. Remove some from your custom songs first.' });
   say('Publishing the book…');
@@ -453,7 +484,7 @@ async function shareBook() {
   fresh = null; useBook(b);
   book.from = 'group'; state.group.bookVersion = r.version;
   await saveBook(book); await keep();
-  return `Published: ${book.songs.length.toLocaleString()} songs from ${book.edition}${book.scripts ? ', with Tamil and Sanskrit' : ''}. ${done.kept ? `Your edits to ${count(done.kept, 'song')} were kept. ` : ''}${state.group.sees === 'lists' ? 'Members see the songs you add to your folders.' : 'Everyone gets it the next time they open the app.'}`;
+  return `Published: ${book.songs.length.toLocaleString()} songs from ${book.edition}${book.scripts ? ', with Tamil and Sanskrit' : ''}. ${picked ? doing(picked, 'added', 'updated', 'removed') : ''}${done.kept ? `Your edits to ${count(done.kept, 'song')} were kept. ` : ''}${state.group.sees === 'lists' ? 'Members see the songs you add to your folders.' : 'Everyone gets it the next time they open the app.'}`;
 }
 // Brings edits, notes and custom songs into a book, asking about any the new book also changed.
 async function blend(b, old) {
@@ -462,17 +493,52 @@ async function blend(b, old) {
   const choices = await review(clashes);
   return choices && { book: { ...b, songs: E.settle(songs, clashes, choices) }, kept: kept + [...choices].filter(([, c]) => c !== 'book').length };
 }
+// Crossed-out lines from `was`, and bold ones from `now`.
+function changes(title, was, now) {
+  const box = el('div', { className: 'lines' });
+  E.diff(was, now).forEach((h, i) => { if (i) box.append(el('hr')); box.append(...h.cut.filter(x => x.trim()).map(t => el('del', { textContent: t.trim() })), ...h.add.filter(x => x.trim()).map(t => el('ins', { textContent: t.trim() }))); });
+  if (!box.textContent) box.textContent = 'Only the spacing changed';
+  return [el('h4', { textContent: title }), box];
+}
+const doing = (p, ...verbs) => { const t = ['added', 'changed', 'removed'].map((k, i) => p[k].size && `${p[k].size.toLocaleString()} ${verbs[i]}`).filter(Boolean).join(', '); return t && t + '. '; };
+// Shows what the PDF adds, changes and leaves out, each with a box to tick. Gives the choices, or null to publish nothing.
+function approve(now, b, newer) {
+  const d = compare(now.songs, b.songs), used = new Set(state.lists.flatMap(l => l.songs.map(s => s.id))), edited = new Set(now.songs.filter(s => s.was && !s.mine).map(s => s.id));
+  const picks = { d, added: new Set(d.added.map(x => x.id)), changed: new Set(newer ? d.changed.map(x => x.id) : []), removed: new Set() };
+  const fold = (title, small, inside) => { // filled in when it is opened, as there may be hundreds
+    const box = el('details', {}, el('summary', {}, el('b', { textContent: title }), ...(small ? [el('small', { textContent: small })] : [])));
+    box.addEventListener('toggle', () => { if (box.open && box.children.length < 2) box.append(el('div', {}, ...inside())); }); return box;
+  };
+  const words = s => [el('p', { className: 'words', textContent: s.lyrics })], about = s => [s.deity, s.ragam, s.page && `p. ${s.page}`];
+  // One line for the whole group, with a box that ticks every song in it, and the songs inside.
+  const group = (key, title, small, verb, line) => {
+    const all = d[key], set = picks[key]; if (!all.length) return [];
+    const boxes = new Map(), top = el('input', { type: 'checkbox', ariaLabel: `${verb} all: ${title}`, onchange() { for (const x of all) top.checked ? set.add(x.id) : set.delete(x.id); draw(); } });
+    const draw = () => { top.checked = set.size === all.length; top.indeterminate = set.size > 0 && !top.checked; for (const [id, box] of boxes) box.checked = set.has(id); total(); };
+    const row = x => { const box = el('input', { type: 'checkbox', checked: set.has(x.id), ariaLabel: `${verb} ${x.song.title}`, onchange() { box.checked ? set.add(x.id) : set.delete(x.id); draw(); } }), [text, inside] = line(x); boxes.set(x.id, box); return el('div', { className: 'pick1' }, box, fold(x.song.title, text.filter(Boolean).join(' · '), inside)); };
+    draw(); return [el('div', { className: 'pick1' }, top, fold(`${title} (${all.length.toLocaleString()})`, small, () => all.map(row)))];
+  };
+  const total = () => { const t = doing(picks, 'to add', 'to update', 'to remove'), rest = newer || d.scripts.length; $('d-yes').disabled = !t && !rest; $('d-sum').textContent = t || (rest ? 'No songs added, updated or removed.' : 'Nothing is ticked.'); };
+  $('d-why').textContent = (newer ? now.edition === b.edition ? `This PDF is the same edition as your book, ${b.edition}.` : `This PDF (${b.edition}) is newer than your book (${now.edition}).` : `This PDF (${b.edition || 'no date'}) is older than your book (${now.edition || 'no date'}), so your versions stay unless you tick a song.`) + ' Only what is ticked changes. Tap a line to look inside.';
+  $('d-parts').replaceChildren(
+    ...(d.others > 5 ? [el('p', { className: 'warn', textContent: `${count(d.others, 'song number')} belong to a different song in this PDF, so it may be a different book. Look at the changed songs before you publish.` })] : []),
+    ...group('added', 'New songs', 'Tick to add', 'Add', x => [[x.namesake && 'You already have a song with this name', ...about(x.song)], () => words(x.song)]),
+    ...group('changed', 'Changed songs', 'Tick to use this PDF’s version', 'Update', x => [[x.parts.map(p => E.PARTS[p.k]).join(', '), edited.has(x.id) && 'you edited this one'], () => x.parts.flatMap(p => changes(E.PARTS[p.k], p.was, p.now))]),
+    ...group('removed', 'Not in this PDF', 'They stay. Tick to remove', 'Remove', x => [[used.has(x.id) && 'In your folders', edited.has(x.id) && 'you edited this one', ...about(x.song)], () => words(x.song)]),
+    ...[d.same && `${count(d.same, 'song')} in this PDF ${d.same === 1 ? 'has' : 'have'} another number but the same words as one you have, so ${d.same === 1 ? 'it isn’t' : 'they aren’t'} listed.`, d.scripts.length && `${count(d.scripts.length, 'song')} will gain Tamil or Sanskrit words.`, newer && d.pages && `${count(d.pages, 'song')} only moved to another page.`].filter(Boolean).map(textContent => el('p', { className: 'small', textContent })));
+  total();
+  return new Promise(done => {
+    const end = v => { $('compare').close(); done(v); };
+    $('d-yes').onclick = () => end(picks); $('d-no').onclick = () => end(null);
+    $('compare').oncancel = e => { e.preventDefault(); end(null); };
+    $('compare').showModal(); $('compare').scrollTop = 0;
+  });
+}
 function review(clashes) {
   const choices = new Map(); let at = 0;
   return new Promise(done => {
     const end = v => { $('clash').close(); done(v); };
     const pick = v => { choices.set(clashes[at].id, v); ++at < clashes.length ? draw() : end(choices); };
-    const changes = (title, was, now) => {
-      const box = el('div', { className: 'lines' });
-      E.diff(was, now).forEach((h, i) => { if (i) box.append(el('hr')); box.append(...h.cut.filter(x => x.trim()).map(t => el('del', { textContent: t.trim() })), ...h.add.filter(x => x.trim()).map(t => el('ins', { textContent: t.trim() }))); });
-      if (!box.textContent) box.textContent = 'Only the spacing changed';
-      return [el('h4', { textContent: title }), box];
-    };
     const buttons = both => { $('c-both').textContent = both ? 'Save this version' : 'Combine them myself'; $('c-both').className = both ? 'main' : ''; $('c-mine').hidden = $('c-book').hidden = both; $('c-back').hidden = !both; };
     function draw() {
       const c = clashes[at]; buttons(false);
@@ -561,20 +627,25 @@ function putAway() {
   state.drafts = [...(state.drafts || []).filter(l => !ids.has(l.id)), ...mine]; state.lists = state.lists.filter(l => !l.dirty);
 }
 // Signing out, or in, reaches every open tab of this browser. Each tab has its own copy of the sign-in, so the others start again from what is kept.
-const tabs = 'BroadcastChannel' in window ? new BroadcastChannel('kriti-sign-in') : null;
 if (tabs) tabs.onmessage = async e => {
   if (e.data === 'me') { // the box about them was filled in on another tab
     const { name, more, asked } = await loadState() || {}; Object.assign(state, { name, more, asked }); if ($('hello').open) $('hello').close();
+  } else if (e.data === 'folders') { // otherwise an old copy here could bring back what was published or discarded there
+    const s = await loadState(); if (!s?.group || !state.group || s.group.role !== state.group.role) return;
+    Object.assign(state, { lists: s.lists, removed: s.removed, drafts: s.drafts }); state.group.listsVersion = s.group.listsVersion; told = folders(); inPlace(update);
   } else if (e.data === 'out' ? state.group : !state.group) { state.group = null; location.reload(); }
 };
+async function noBook() {
+  await dropBook(); book = ix = null; facet = null; picks = [];
+  for (const id of ['list', 'read', 'picks']) $(id).replaceChildren();
+  for (const id of ['next', 'adding', 'also', 'picks']) $(id).hidden = true;
+  document.body.classList.remove('reading'); $('count').textContent = 'No songbook on this device.';
+}
 async function leave() {
   player?.close(); await dropAudio();
   fresh = null; state.group = null; putAway(); state.lists = []; state.removed = []; target = listId = null;
   if (book?.from === 'group') {
-    await dropBook(); book = ix = null; facet = null; picks = [];
-    for (const id of ['list', 'read', 'picks']) $(id).replaceChildren();
-    for (const id of ['next', 'adding', 'also', 'picks']) $(id).hidden = true;
-    document.body.classList.remove('reading'); $('count').textContent = 'No songbook on this device.';
+    await noBook();
   } else update();
   await keep(); tabs?.postMessage('out');
 }
@@ -815,6 +886,7 @@ async function scanned(code) {
   }
   return true;
 }
+$('discard').onclick = () => { const b = $('discard'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = discardAsk(); return; } job(async () => { say('Discarding…'); await discard(); return 'Discarded. This device now has what everyone else has.'; }); };
 $('leave').onclick = () => job(async () => { await leave(); return 'Signed out.'; });
 $('update').onclick = () => { openBook('menu'); if (publisher()) checkPasscode(); };
 $('close').onclick = () => $('book').close();
