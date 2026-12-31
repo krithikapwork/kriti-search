@@ -560,6 +560,13 @@ function putAway() {
   const ids = new Set(mine.map(l => l.id));
   state.drafts = [...(state.drafts || []).filter(l => !ids.has(l.id)), ...mine]; state.lists = state.lists.filter(l => !l.dirty);
 }
+// Signing out, or in, reaches every open tab of this browser. Each tab has its own copy of the sign-in, so the others start again from what is kept.
+const tabs = 'BroadcastChannel' in window ? new BroadcastChannel('kriti-sign-in') : null;
+if (tabs) tabs.onmessage = async e => {
+  if (e.data === 'me') { // the box about them was filled in on another tab
+    const { name, more, asked } = await loadState() || {}; Object.assign(state, { name, more, asked }); if ($('hello').open) $('hello').close();
+  } else if (e.data === 'out' ? state.group : !state.group) { state.group = null; location.reload(); }
+};
 async function leave() {
   player?.close(); await dropAudio();
   fresh = null; state.group = null; putAway(); state.lists = []; state.removed = []; target = listId = null;
@@ -569,9 +576,9 @@ async function leave() {
     for (const id of ['next', 'adding', 'also', 'picks']) $(id).hidden = true;
     document.body.classList.remove('reading'); $('count').textContent = 'No songbook on this device.';
   } else update();
-  await keep();
+  await keep(); tabs?.postMessage('out');
 }
-$('join').onsubmit = e => { e.preventDefault(); const pass = group.typedCode($('pass').value.trim()), name = $('join-name').value; if (!W.goodName(name)) { say(W.NEEDED); $('join-name').focus(); return; } if (!pass.trim()) { $('pass').focus(); return; } job(async () => { say('Opening…'); state.name = W.cleanName(name); await refresh(pass); page = 'menu'; $('pass').value = ''; if (state.group.role === 'user' && book) { $('book').close(); } return ''; }); };
+$('join').onsubmit = e => { e.preventDefault(); const pass = group.typedCode($('pass').value.trim()), name = $('join-name').value; if (!W.goodName(name)) { say(W.NEEDED); $('join-name').focus(); return; } if (!pass.trim()) { $('pass').focus(); return; } job(async () => { say('Opening…'); state.name = W.cleanName(name); await refresh(pass); tabs?.postMessage('in'); page = 'menu'; $('pass').value = ''; if (state.group.role === 'user' && book) { $('book').close(); } return ''; }); };
 $('check').onclick = () => job(async () => { say('Checking…'); return await refresh(state.group.pass, true) ? 'Updated.' : 'You have the latest book and folders.'; });
 $('sees').onchange = e => { const sees = e.target.value; job(async () => { await group.ask('sees', state.group.pass, { sees }); state.group.sees = sees; await keep(); return sees === 'all' ? 'Members can now see the whole book.' : 'Members now see only the songs in your published folders.'; }); };
 $('pubbook').onclick = () => job(shareBook);
@@ -601,7 +608,7 @@ function askName() {
 }
 // Kept on the device and sent now. Without a connection it goes along the next time the app checks for songs.
 async function setMe(x) {
-  state.name = W.cleanName($(x + '-name').value); const more = readMe(x); if (more) { state.more = more; state.asked = true; } await keep();
+  state.name = W.cleanName($(x + '-name').value); const more = readMe(x); if (more) { state.more = more; state.asked = true; } await keep(); tabs?.postMessage('me');
   const g = state.group; group.ask('get', g.pass, { ...aboutMe(), book: g.bookVersion, lists: g.listsVersion }).catch(() => {});
 }
 $('hello-form').onsubmit = async e => {
@@ -799,7 +806,7 @@ async function scanned(code) {
   history.replaceState(null, '', location.pathname + location.search);
   if (!group.ready || publisher()) return false;
   if (!book) $('count').textContent = 'Opening the songbook…';
-  try { await refresh(code); $('book').close(); }
+  try { await refresh(code); tabs?.postMessage('in'); $('book').close(); }
   catch (e) {
     if (state.group) return false;
     console.error(e);
