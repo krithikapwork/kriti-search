@@ -1,6 +1,7 @@
 // What a new PDF would change, for the publisher to choose from before publishing it.
 import { PARTS, plain } from './edits.js';
-const flat = t => (t || '').replace(/\s+/g, ' ').trim(), low = t => flat(t).toLowerCase();
+// Spaces don't count: phones and computers can read the gaps in the same PDF differently.
+const flat = t => (t || '').normalize('NFC').replace(/[\s\u200b-\u200d\ufeff]+/g, ''), low = t => flat(t).toLowerCase();
 const ofBook = s => !s.mine; // the publisher's own custom songs aren't part of the book
 const MONTHS = 'janfebmaraprmayjunjulaugsepoctnovdec';
 const dateOf = t => { const m = /(\d{1,2})[-\s]([a-z]{3})[a-z]*[-\s](\d{4})/i.exec(t || ''), k = m ? MONTHS.indexOf(m[2].toLowerCase()) : -1; return k < 0 || k % 3 ? 0 : m[3] * 10000 + (k / 3 + 1) * 100 + +m[1]; };

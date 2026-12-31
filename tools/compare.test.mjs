@@ -48,3 +48,7 @@ test('an English PDF doesn’t take away Tamil or Sanskrit words', () => {
   const old = [s('1', 'A', 'one', { tamil: 'ஒன்று' })]; assert.equal(fill(old, [s('1', 'A', 'one')])[0].tamil, 'ஒன்று'); assert.equal(compare(old, fill(old, [s('1', 'A', 'one')])).changed.length, 0);
   assert.equal(fill(old, [s('1', 'A', 'one', { tamil: 'புதிது' })])[0].tamil, 'புதிது');
 });
+test('spaces alone aren’t a change', () => {
+  const d = compare([s('1', 'nI dAnE', 'a b\n\n c', { tamil: 'நீ தானே' })], [s('1', 'nIdAnE', 'ab c', { tamil: 'நீதானே' })]); assert.deepEqual([d.changed.length, d.added.length, d.removed.length], [0, 0, 0]);
+});
+test('a Tamil PDF is dated against the last Tamil PDF', () => { assert.equal(asNew('22-May-2026', '18-Jun-2026'), false); assert.equal(asNew('22-May-2026', ''), true); assert.equal(asNew('', ''), false); });
