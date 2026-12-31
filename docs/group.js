@@ -30,6 +30,15 @@ export const scanLink = (link, passcode) => passcode ? `${link}#join=${encodeURI
 export const inviteCode = hash => { try { return decodeURIComponent(/^#join=([\w\-.~!*'()%]{8,200})$/.exec(hash)?.[1] || ''); } catch { return ''; } };
 // The whole message can be pasted where the passcode is asked for.
 export const typedCode = text => /#join=([\w-]{8,64})/.exec(text)?.[1] || /passcode:\s*(\d{4}|[a-z0-9]{4} ?[a-z0-9]{4})\b/i.exec(text)?.[1] || text;
+// Google runs only about 30 requests of a script at once and turns the rest away. When a whole group signs in together,
+// those turned away wait a moment and ask again. The waits differ from phone to phone, so they don't all come back at once.
+export async function getPatiently(pass, more, wait = ms => new Promise(ok => setTimeout(ok, ms))) {
+  for (let n = 0; ; n++) {
+    try { return await ask('get', pass, more); }
+    catch (e) { if (n > 4 || !['offline', 'script-failed'].includes(e.code) || globalThis.navigator?.onLine === false) throw e; }
+    await wait((1500 + 1500 * n) * (0.5 + Math.random()));
+  }
+}
 export async function ask(action, pass, more = {}) {
   pass = full(pass); if (more.passcode) more = { ...more, passcode: full(more.passcode) };
   let r;

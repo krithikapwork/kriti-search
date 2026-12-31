@@ -1,6 +1,6 @@
 # Kirtan search
 
-Finds songs in the English kirtan songbook by title, lyric line, ragam or page number, however you spell them. A publisher can share the book and event songs with a group through one link and a passcode that can change.
+Finds songs in the English kirtan songbook by title, lyric line, ragam or page number, however you spell them. A publisher can share the book and folders of songs with a group through one link and a passcode that can change.
 
 The songbook is **not** in this repository: its lyrics are copyright Global Organization for Divinity.
 
@@ -28,7 +28,7 @@ Word mislabels some letters in the second PDF, so its copied text is scrambled. 
 
 The publisher can add songs that aren't in the PDF, as text, photos or both, from **☰ > Add songs**. They are saved in the same `songbook.json`, marked `mine`, and have their own **Custom songs** button. Lyrics pasted in more than one alphabet, one version after another, get the same letter switch as the book's songs. Publishing a newer PDF keeps them.
 
-The star on every song puts it in any event, or takes it out. An event without a date, such as "My bookmarks", works as a list of bookmarks. Only the publisher sees the stars.
+The star on every song puts it in any folder, or takes it out. A folder can be for a day, such as a festival, or have no date, such as "My bookmarks". Everyone sees the published folders at the top of the opening screen. Only the publisher sees the stars.
 
 Long songs can scroll by themselves (`docs/scroll.js`). The speed is in lines a minute, and each device remembers it for each song.
 
@@ -44,7 +44,7 @@ When a newer PDF is published, each edit is compared with the old and new book (
 
 ## What members can see
 
-Only the songs in the published events. The script leaves the rest out, so other lyrics never reach members' phones. Adding or removing a song and publishing changes what they see the next time they open the app online. The publisher can open up the whole book in **☰ > Members**.
+Only the songs in the published folders. The script leaves the rest out, so other lyrics never reach members' phones. Adding or removing a song and publishing changes what they see the next time they open the app online. The publisher can open up the whole book in **☰ > Members**.
 
 ## Satsang QR code
 
@@ -56,7 +56,7 @@ The script checks it before sending anything. Members are asked once per device,
 
 ## Who uses the app
 
-**☰ > Members** shows how many people have used the app, publishers included and marked, in all, in the last 7 days and today. It counts from the day the newer script is deployed. Each device makes a random number, and the script keeps it in its own project settings with the first and last time it was used (up to 2,000 devices). Everyone is asked once on each device for a name or initials, which publishers see here, and can change it in **About**. It is typed above the passcode, or asked for on its own after scanning the QR code. Devices with the same name are shown as one person. What people search for or read is never sent. The app tells people all this in About.
+**☰ > Members** shows how many people have used the app, publishers included and marked, in all, in the last 7 days and today. It counts from the day the newer script is deployed. Each device makes a random number, and the script keeps it in its own project settings with the first and last time it was used (up to 2,000 devices). Everyone is asked once on each device for a name, which publishers see here, and can change it in **About**. It is typed above the passcode, or asked for on its own after scanning the QR code. Devices with the same name are shown as one person. What people search for or read is never sent. The app tells people all this in About.
 
 ## Code
 
@@ -65,5 +65,5 @@ The script checks it before sending anything. Members are asked once per device,
   - `vendor/` PDF.js 4.10.38 (Apache 2.0) and qrcode-generator 2.0.4 (MIT)
 - `google/Code.gs`: the publisher's script
 
-Run it with `python3 -m http.server -d docs`, then open http://localhost:8000. Without an address in `docs/config.js`, people choose the PDF themselves and events stay on their device.
+Run it with `python3 -m http.server -d docs`, then open http://localhost:8000. Without an address in `docs/config.js`, people choose the PDF themselves and folders stay on their device.
 Test it with `npm install`, `npm run build -- path/to/book.pdf` and `npm test`. The converted songs go in `private/`, which git ignores.

@@ -1,14 +1,13 @@
 import fs from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sorted, next, receive, combine, asText } from '../docs/lists.js';
+import { sorted, receive, combine, asText } from '../docs/lists.js';
 import { scanLink, inviteCode, shown, newPasscode, typedCode, message, appLink } from '../docs/group.js';
 import { fakeGoogle } from './fake-google.mjs';
 const l = (id, more = {}) => ({ id, name: id, date: '', note: '', songs: [{ id: '800', title: 'enna solli' }], rev: 'r1', ...more });
 
-test('next list is the soonest from today', () => {
+test('folders with a coming date are first, then those without one, then past ones', () => {
   const all = [l('old', { date: '2026-12-01' }), l('later', { date: '2027-01-20' }), l('soon', { date: '2026-12-30' }), l('undated')];
-  assert.equal(next(all, '2026-12-30').id, 'soon');
   assert.deepEqual(sorted(all, '2026-12-30').coming.map(x => x.id), ['soon', 'later', 'undated']);
   assert.deepEqual(sorted(all, '2026-12-30').past.map(x => x.id), ['old']);
 });

@@ -55,9 +55,10 @@ function update() {
   if (facet) advanced = facet !== 'lists';
   $('tabs').hidden = !advanced; $('more').setAttribute('aria-expanded', advanced); $('more').textContent = advanced ? 'Close advanced search' : 'Advanced search';
   $('lists').setAttribute('aria-pressed', facet === 'lists');
-  const coming = !q && !picks.length && !facet && !target && L.next(state.lists);
-  $('next').hidden = !coming;
-  if (coming) { $('next').replaceChildren(el('b', { textContent: coming.name }), `${L.day(coming.date)}, ${count(coming.songs.length, 'song')}`); $('next').onclick = () => openList(coming.id); }
+  // The opening screen starts with the folders. A long list of them is kept short, so the songs aren't pushed away.
+  const { coming, past } = L.sorted(state.lists), all = !q && !picks.length && !facet && !target ? [...coming, ...past] : [], few = all.length > 6 ? all.slice(0, 5) : all;
+  $('next').hidden = !all.length;
+  $('next').replaceChildren(...few.map(l => folder(l, () => openList(l.id))), ...(few.length < all.length ? [el('button', { className: 'all', textContent: `Show all ${all.length} folders`, onclick: () => $('lists').click() })] : []));
   for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.group ? picks.includes(b.dataset.group) : b.dataset.facet === facet);
   for (const b of $('tabs').querySelectorAll('[data-group]')) b.hidden = !groups.byKey.has(b.dataset.group);
   $('q').placeholder = facet && facet !== 'lists' ? `Find a ${FACETS[facet].toLowerCase()}` : 'Title, lyrics or page number';
@@ -78,8 +79,10 @@ const counted = () => state.group?.counts === 'all'; // the script can keep name
 const keep = () => { nameMenu(); drawCode(); return saveState(state); };
 // Members only have About, so their button says so. The publisher gets a menu.
 const nameMenu = () => { const t = member() ? 'About' : group.ready && !state.group ? 'Sign in' : '☰', b = $('update'); b.textContent = t; b.classList.toggle('burger', t === '☰'); t === '☰' ? b.setAttribute('aria-label', 'Menu') : b.removeAttribute('aria-label'); };
+// A list of songs is shown as a folder. It may be for a day, or have no date.
+const folder = (l, onclick = null) => el('button', { className: 'folder', onclick }, el('i', { textContent: '📁', ariaHidden: 'true' }), el('span', {}, el('b', { textContent: l.name }), el('small', { textContent: [l.date && L.day(l.date), count(l.songs.length, 'song'), status(l)].filter(Boolean).join(' · ') })));
 function openList(id) { facet = 'lists'; listId = id; target = null; $('q').value = ''; update(); go(''); }
-// Syncing replaces the events with fresh copies, so always change the current one, not the copy a button or form was opened with.
+// Syncing replaces the folders with fresh copies, so always change the current one, not the copy a button or form was opened with.
 function change(l, f) {
   let now = getList(l.id);
   if (!now) state.lists.push(now = l);
@@ -97,17 +100,17 @@ function addButton(s) {
   b.setAttribute('aria-pressed', on);
   return b;
 }
-// ---- The star: puts a song in any event, so an event can also be someone's list of bookmarks ----
-let starred = null; // the song whose events are being chosen
+// ---- The star: puts a song in any folder, so a folder can also be someone's list of bookmarks ----
+let starred = null; // the song whose folders are being chosen
 const eventsOf = s => state.lists.filter(l => l.songs.some(x => x.id === s.id));
 function starButton(s) {
   const on = eventsOf(s).length;
-  return el('button', { className: on ? 'star on' : 'star', textContent: on ? '★' : '☆', ariaLabel: `${on ? `In ${count(on, 'event')}. Change events` : 'Add to an event'}: ${s.title}`, onclick: () => openStar(s) });
+  return el('button', { className: on ? 'star on' : 'star', textContent: on ? '★' : '☆', ariaLabel: `${on ? `In ${count(on, 'folder')}. Change folders` : 'Add to a folder'}: ${s.title}`, onclick: () => openStar(s) });
 }
 function openStar(s) { starred = s; $('star-title').textContent = s.title; drawStar(); $('star').showModal(); $('star').scrollTop = 0; }
 function drawStar(trouble) {
   const { coming, past } = L.sorted(state.lists), all = [...coming, ...past];
-  $('star-say').textContent = trouble || (all.length ? 'Tap an event to add this song, or to take it out.' : 'You have no events yet. Make one below, such as “My bookmarks”.');
+  $('star-say').textContent = trouble || (all.length ? 'Tap a folder to add this song, or to take it out.' : 'You have no folders yet. Make one below, such as “My bookmarks”.');
   $('star-lists').replaceChildren(...all.map(l => {
     const on = l.songs.some(x => x.id === starred.id);
     const b = el('button', { type: 'button', onclick() { inPlace(() => toggle(l, starred)); drawStar(); show(); [...$('star-lists').querySelectorAll('button')][all.indexOf(l)]?.focus(); } },
@@ -116,7 +119,7 @@ function drawStar(trouble) {
     return el('li', {}, b);
   }));
   const n = waiting(), p = $('star-publish');
-  p.hidden = !(publisher() && n); p.disabled = publishing; p.textContent = publishing ? 'Publishing…' : 'Publish all events to everyone';
+  p.hidden = !(publisher() && n); p.disabled = publishing; p.textContent = publishing ? 'Publishing…' : 'Publish all folders to everyone';
 }
 $('star-publish').onclick = async () => { const done = publishLists(); drawStar(); const trouble = await done; if ($('star').open) { drawStar(trouble || 'Published.'); show(); } };
 $('star-new').onclick = () => editList();
@@ -133,12 +136,12 @@ function showLists() {
   if (l) return showList(l);
   listId = null;
   const { coming, past } = L.sorted(state.lists);
-  $('count').replaceChildren(el('span', { textContent: state.lists.length ? count(state.lists.length, 'event') : 'No event songs yet.' }), ...publishBar());
-  const row = l => { const b = el('button', {}, el('b', { textContent: l.name }), el('span', { textContent: [l.date && L.day(l.date), count(l.songs.length, 'song'), status(l)].filter(Boolean).join(' · ') })); b.dataset.list = l.id; return el('li', {}, b); };
-  if (mayAdd()) $('list').append(el('li', {}, el('button', { className: 'new', textContent: '+ New event', onclick: () => editList() })), ...(book ? [el('li', {}, el('button', { className: 'new', textContent: '+ New custom song', onclick: () => editSong() }))] : []));
+  $('count').replaceChildren(el('span', { textContent: state.lists.length ? count(state.lists.length, 'folder') : 'No folders yet.' }), ...publishBar());
+  const row = l => { const b = folder(l); b.dataset.list = l.id; return el('li', {}, b); };
+  if (mayAdd()) $('list').append(el('li', {}, el('button', { className: 'new', textContent: '+ New folder', onclick: () => editList() })), ...(book ? [el('li', {}, el('button', { className: 'new', textContent: '+ New custom song', onclick: () => editSong() }))] : []));
   $('list').append(...coming.map(row));
-  if (publisher() && state.group.sees === 'lists') $('list').prepend(el('li', { className: 'hint', textContent: 'Members can see only the songs in your published events.' }));
-  if (past.length) $('list').append(el('li', { className: 'head', textContent: 'Past events' }), ...past.map(row));
+  if (publisher() && state.group.sees === 'lists') $('list').prepend(el('li', { className: 'hint', textContent: 'Members can see only the songs in your published folders.' }));
+  if (past.length) $('list').append(el('li', { className: 'head', textContent: 'Past dates' }), ...past.map(row));
 }
 function showList(l) {
   const edit = mayEdit(l), have = l.songs.map(s => byId.get(s.id)).filter(Boolean);
@@ -154,7 +157,7 @@ function showList(l) {
       if (e.target.dataset.sure) { const now = getList(l.id) || l; state.lists = state.lists.filter(x => x.id !== l.id); if (now.rev) state.removed.push({ id: l.id, rev: now.rev }); keep(); listId = null; update(); }
       else { e.target.dataset.sure = 1; e.target.textContent = 'Tap again to delete'; }
     } }));
-  $('count').replaceChildren(el('button', { id: 'reset', textContent: 'All events', onclick() { listId = null; update(); } }));
+  $('count').replaceChildren(el('button', { id: 'reset', textContent: 'All folders', onclick() { listId = null; update(); } }));
   $('list').append(el('li', { className: 'listhead' }, el('h2', { textContent: l.name }), el('p', { textContent: [l.date && L.day(l.date), count(l.songs.length, 'song'), status(l)].filter(Boolean).join(' · ') }), ...(l.note ? [el('p', { textContent: l.note })] : []), acts));
   l.songs.forEach((x, i) => {
     const s = byId.get(x.id);
@@ -163,7 +166,7 @@ function showList(l) {
     const li = el('li', { className: 'row' }, b);
     if (edit) {
       const move = d => () => { const top = $('left').scrollTop; change(l, l => { l.songs.splice(i + d, 0, ...l.songs.splice(i, 1)); }); $('left').scrollTop = top; };
-      li.append(el('div', { className: 'tools' }, el('button', { textContent: '↑', ariaLabel: 'Move up', disabled: !i, onclick: move(-1) }), el('button', { textContent: '↓', ariaLabel: 'Move down', disabled: i === l.songs.length - 1, onclick: move(1) }), el('button', { textContent: '×', ariaLabel: 'Remove from event', onclick() { const top = $('left').scrollTop; change(l, l => { l.songs.splice(i, 1); }); $('left').scrollTop = top; } })));
+      li.append(el('div', { className: 'tools' }, el('button', { textContent: '↑', ariaLabel: 'Move up', disabled: !i, onclick: move(-1) }), el('button', { textContent: '↓', ariaLabel: 'Move down', disabled: i === l.songs.length - 1, onclick: move(1) }), el('button', { textContent: '×', ariaLabel: 'Remove from folder', onclick() { const top = $('left').scrollTop; change(l, l => { l.songs.splice(i, 1); }); $('left').scrollTop = top; } })));
     }
     $('list').append(li);
   });
@@ -171,7 +174,7 @@ function showList(l) {
 let editing = null;
 function editList(l) {
   editing = l || null;
-  $('edit-title').textContent = l ? 'Name and date' : 'New event';
+  $('edit-title').textContent = l ? 'Name and date' : 'New folder';
   $('l-name').value = l?.name || ''; $('l-date').value = l?.date || ''; $('l-note').value = l?.note || '';
   $('edit').showModal();
 }
@@ -208,7 +211,7 @@ async function publishLists() {
     }
   } catch (err) { console.error(err); trouble = err.friendly || 'That didn’t publish. Please try again.'; }
   publishing = false; update();
-  if (copied) trouble = 'Someone else had changed the same event, so both copies are here.';
+  if (copied) trouble = 'Someone else had changed the same folder, so both copies are here.';
   if (trouble) $('count').prepend(el('span', { textContent: trouble + ' ' }));
   return trouble;
 }
@@ -331,15 +334,15 @@ function show() {
   if (tunes.length) read.append(el('button', { id: 'listen', className: 'listen', textContent: '🎧 Listen to this song', hidden: player.busy, onclick: () => player.open(s) }));
   else if (hasVideo(s)) read.append(el('a', { className: 'watch', href: s.video, target: '_blank', rel: 'noopener', textContent: 'Listen on YouTube' }));
   read.append(el('i', { id: 'lead', hidden: true }));
-  if (mayAdd()) read.append(el('div', { className: 'own' }, el('button', { textContent: eventsOf(s).length ? `★ In ${count(eventsOf(s).length, 'event')}` : '☆ Add to event', onclick: () => openStar(s) }), el('button', { textContent: 'Edit song', onclick: () => editSong(s) }), el('button', { textContent: s.note || hasAudio(s) ? 'Edit note or audio' : 'Add note or audio', onclick: () => editSong(s, true) }),
+  if (mayAdd()) read.append(el('div', { className: 'own' }, el('button', { textContent: eventsOf(s).length ? `★ In ${count(eventsOf(s).length, 'folder')}` : '☆ Add to folder', onclick: () => openStar(s) }), el('button', { textContent: 'Edit song', onclick: () => editSong(s) }), el('button', { textContent: s.note || hasAudio(s) ? 'Edit note or audio' : 'Add note or audio', onclick: () => editSong(s, true) }),
     ...(s.was ? [el('p', { textContent: 'You’ve edited this song.' })] : []),
-    ...((s.mine || s.was || s.note) && state.group?.sees === 'lists' && !state.lists.some(l => !l.dirty && l.songs.some(x => x.id === s.id)) ? [el('p', { textContent: 'Members can’t see this song yet. Add it to an event and publish it.' })] : [])));
+    ...((s.mine || s.was || s.note) && state.group?.sees === 'lists' && !state.lists.some(l => !l.dirty && l.songs.some(x => x.id === s.id)) ? [el('p', { textContent: 'Members can’t see this song yet. Add it to a folder and publish it.' })] : [])));
   note = s.note ? el('div', { className: 'note' }, el('b', { textContent: 'Note' }), ...E.noteParts(s.note).map(p => { const v = (p.tube || p.audio) && tuneAt(p.href), i = v ? tunes.findIndex(t => t.id === v.id && t.start === v.start) : -1; return i >= 0 ? el('button', { textContent: tunes.length > 1 ? `🎧 Listen to tune ${i + 1}` : '🎧 Listen', onclick: () => player.open(s, i) }) : p.href ? el('a', { href: p.href, target: '_blank', rel: 'noopener', textContent: p.text }) : p; })) : null;
   // A phone doesn't need a second way to listen when the note already has every tune.
   $('listen')?.classList.toggle('twice', !!note && note.querySelectorAll('button').length >= tunes.length);
   read.append(lyrics, ...(s.photos || []).filter(own.isPhoto).map((p, i) => el('img', { className: 'photo', src: p, alt: `Lyrics of ${s.title}, photo ${i + 1}` })));
   arrange();
-  // In an event the songs are sung one after another, so the end of one leads to the next.
+  // In a folder the songs are sung one after another, so the end of one leads to the next.
   const after = facet === 'lists' && at >= 0 && found.hits[at + 1]?.s;
   if (after) read.append(el('button', { className: 'after', onclick: () => go(after.id) }, 'Next: ', el('b', { textContent: after.title }), ' ›'));
   const cats = mine.filter(g => g.facet === 'category' || g.facet === 'album');
@@ -408,7 +411,7 @@ function openBook(to = page) {
   $('have').hidden = !$('have').textContent;
   $('row-songs').textContent = !book ? 'Start here: publish the songbook PDFs' : book && book.from !== 'group' ? 'A book is waiting to be published' : 'Your own song, or a new book PDF';
   drawRow();
-  $('row-members').textContent = `They see ${g?.sees === 'lists' ? 'only your event songs' : 'the whole book'}`;
+  $('row-members').textContent = `They see ${g?.sees === 'lists' ? 'only the songs in your folders' : 'the whole book'}`;
   $('row-about').textContent = `${$('ver').textContent.replace('App version', 'Version')}, updates and sign out`;
   $('sees').value = g?.sees || 'all';
   $('me').hidden = !(page === 'about' && counted()); $('my-name').value = state.name || ''; if (page === 'join') $('join-name').value ||= state.name || '';
@@ -449,7 +452,7 @@ async function shareBook() {
   fresh = null; useBook(b);
   book.from = 'group'; state.group.bookVersion = r.version;
   await saveBook(book); await keep();
-  return `Published: ${book.songs.length.toLocaleString()} songs from ${book.edition}${book.scripts ? ', with Tamil and Sanskrit' : ''}. ${done.kept ? `Your edits to ${count(done.kept, 'song')} were kept. ` : ''}${state.group.sees === 'lists' ? 'Members see the songs you add to your events.' : 'Everyone gets it the next time they open the app.'}`;
+  return `Published: ${book.songs.length.toLocaleString()} songs from ${book.edition}${book.scripts ? ', with Tamil and Sanskrit' : ''}. ${done.kept ? `Your edits to ${count(done.kept, 'song')} were kept. ` : ''}${state.group.sees === 'lists' ? 'Members see the songs you add to your folders.' : 'Everyone gets it the next time they open the app.'}`;
 }
 // Brings edits, notes and custom songs into a book, asking about any the new book also changed.
 async function blend(b, old) {
@@ -521,11 +524,16 @@ $('file').onchange = e => {
   });
 };
 // Fetch whatever is newer than this device has. True if anything changed.
-// `all` asks for the events even if this phone seems to have the newest, in case it was once sent an old copy.
+// The first time, there is nothing to show until the songs arrive, so it keeps trying and says so.
+async function firstTime(...x) {
+  const t = setTimeout(() => { const text = 'Still opening. Many people may be joining at once, so please keep this page open.'; if ($('book').open) say(text); else $('count').textContent = text; }, 6000);
+  try { return await group.getPatiently(...x); } finally { clearTimeout(t); }
+}
+// `all` asks for the folders even if this phone seems to have the newest, in case it was once sent an old copy.
 async function refresh(pass, all) {
   const g = state.group, asked = g?.listsVersion, had = g?.passcode;
   state.who ||= W.newId(); // for the count of devices
-  const r = await group.ask('get', pass, { who: state.who, name: state.name || '', book: book?.from === 'group' ? g?.bookVersion : 0, lists: all ? 0 : g?.listsVersion });
+  const r = await (book ? (...x) => group.ask('get', ...x) : firstTime)(pass, { who: state.who, name: state.name || '', book: book?.from === 'group' ? g?.bookVersion : 0, lists: all ? 0 : g?.listsVersion });
   // A newer script tells every publisher device the passcode, unless this one has just changed it.
   const code = r.passcode !== undefined && g?.passcode === had ? group.shown(r.passcode) || undefined : g?.pass === pass ? g.passcode : undefined;
   state.group = { pass, role: r.role, guest: !!r.guest, sees: r.sees, counts: r.counts || false, passcode: code, shared: r.passcode !== undefined, bookVersion: r.bookVersion, listsVersion: r.listsVersion };
@@ -539,7 +547,7 @@ async function refresh(pass, all) {
   await keep();
   askName();
   const fresh = r.lists && JSON.stringify(state.lists) !== seen;
-  // Members who see only the event songs get those songs again if the events had been out of date.
+  // Members who see only the songs in folders get those songs again if the folders had been out of date.
   if (fresh && !take && all && r.role === 'user' && r.sees === 'lists' && g?.listsVersion === r.listsVersion) { state.group.bookVersion = 0; return refresh(pass); }
   if (fresh && !take) inPlace(update);
   return !!(fresh || take);
@@ -556,8 +564,8 @@ async function leave() {
   await keep();
 }
 $('join').onsubmit = e => { e.preventDefault(); const pass = group.typedCode($('pass').value.trim()), name = $('join-name').value; if (!W.goodName(name)) { say(W.NEEDED); $('join-name').focus(); return; } if (!pass.trim()) { $('pass').focus(); return; } job(async () => { say('Opening…'); state.name = W.cleanName(name); await refresh(pass); page = 'menu'; $('pass').value = ''; if (state.group.role === 'user' && book) { $('book').close(); } return ''; }); };
-$('check').onclick = () => job(async () => { say('Checking…'); return await refresh(state.group.pass, true) ? 'Updated.' : 'You have the latest book and event songs.'; });
-$('sees').onchange = e => { const sees = e.target.value; job(async () => { await group.ask('sees', state.group.pass, { sees }); state.group.sees = sees; await keep(); return sees === 'all' ? 'Members can now see the whole book.' : 'Members now see only the songs in your published events.'; }); };
+$('check').onclick = () => job(async () => { say('Checking…'); return await refresh(state.group.pass, true) ? 'Updated.' : 'You have the latest book and folders.'; });
+$('sees').onchange = e => { const sees = e.target.value; job(async () => { await group.ask('sees', state.group.pass, { sees }); state.group.sees = sees; await keep(); return sees === 'all' ? 'Members can now see the whole book.' : 'Members now see only the songs in your published folders.'; }); };
 $('pubbook').onclick = () => job(shareBook);
 // ---- How many use the app ----
 async function drawWho() {
@@ -569,7 +577,7 @@ async function drawWho() {
   try { const s = W.summary((await group.ask('who', state.group.pass)).who); put(s.total, s.people, s.rest); }
   catch (e) { put(e.code === 'old-script' ? 'To see how many use the app, copy the newer script into your Google project and deploy a new version.' : e.friendly || 'Couldn’t get the count. Please try again.'); }
 }
-// Everyone gives a name or initials once on each device. It isn't asked for in the middle of a song, or without a connection.
+// Everyone gives a first name once on each device. It isn't asked for in the middle of a song, or without a connection.
 // Most people type it with the passcode. This box is for those who scan the QR code, or came in before names were asked for.
 function askName() {
   if (!counted() || W.goodName(state.name) || document.querySelector('dialog[open]') || (open && performance.now() > 20000)) return;

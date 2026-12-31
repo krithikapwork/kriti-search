@@ -1,9 +1,9 @@
 // Counting who uses the app. A device is known only by a random number made on it.
 export const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
 export const cleanName = s => String(s || '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30).trim();
-// At least two letters, in any script, so initials are enough.
+// At least two letters, in any script.
 export const goodName = s => (cleanName(s).match(/\p{L}/gu) || []).length >= 2;
-export const NEEDED = 'Please type at least two letters, such as your initials.';
+export const NEEDED = 'Please type your first name, at least two letters.';
 const dayStart = t => new Date(t).setHours(0, 0, 0, 0);
 export const daysAgo = (t, now = Date.now()) => Math.max(0, Math.round((dayStart(now) - dayStart(t)) / 864e5));
 export function when(t, now = Date.now()) {

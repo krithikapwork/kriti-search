@@ -9,7 +9,6 @@ export function sorted(lists, now = today()) {
   const past = lists.filter(l => l.date && l.date < now).sort((a, b) => a.date > b.date ? -1 : 1);
   return { coming, past };
 }
-export const next = (lists, now = today()) => sorted(lists, now).coming.find(l => l.date && l.songs.length);
 
 const strip = ({ dirty, was, ...l }) => l;
 const FIELDS = ['name', 'date', 'note'];
