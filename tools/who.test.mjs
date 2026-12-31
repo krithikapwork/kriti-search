@@ -11,7 +11,7 @@ test('each member device is counted once, with a name only if given', () => {
   assert.deepEqual(who().map(x => x.name), ['', 'Asha']);
   ask({ action: 'get', pass: CODE, who: a, name: 'Ravi' }); ask({ action: 'get', pass: CODE, who: b, name: '' });
   assert.deepEqual(who().map(x => x.name), ['Ravi', '']);
-  g.props['who:' + a] = JSON.stringify({ n: 'Ravi', f: 5, l: 5 }); ask({ action: 'get', pass: CODE, who: a, name: 'Ravi' });
+  g.props['who:' + a] = JSON.stringify({ n: 'Ravi', f: 5, l: 5 }); g.kept.clear(); ask({ action: 'get', pass: CODE, who: a, name: 'Ravi' });
   assert.equal(who()[0].first, 5); assert.ok(Date.now() - who()[0].last < 5000);
   assert.deepEqual(Object.keys(who()[0]).sort(), ['first', 'last', 'name', 'publisher']); // the device number stays with the script
 });

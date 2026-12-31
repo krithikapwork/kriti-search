@@ -14,12 +14,14 @@ function doPost(e) {
   try {
     const props = PropertiesService.getScriptProperties();
     if (tidy(PUBLISHER_PASSWORD).length < 10) return reply({ ok: false, error: 'not-set-up' });
-    const pass = tidy(ask.pass), group = props.getProperty('passcode'), qr = props.getProperty('qr');
-    const guest = !!qr && pass === qr; // came in with the satsang QR code
-    const role = pass === tidy(PUBLISHER_PASSWORD) ? 'publisher' : guest || (group && pass === group) ? 'user' : '';
+    const pass = tidy(ask.pass);
+    let fast = quick(props);
+    const isIn = () => { const group = fast.getProperty('passcode'), qr = fast.getProperty('qr'); return !!pass && (pass === qr || pass === group); };
+    const role = pass === tidy(PUBLISHER_PASSWORD) ? 'publisher' : isIn() || (fast = quick(props, true), isIn()) ? 'user' : ''; // looks again in case the passcode has just changed
+    const qr = fast.getProperty('qr'), guest = !!qr && pass === qr; // came in with the satsang QR code
     if (!role) { Utilities.sleep(1500); return reply({ ok: false, error: 'wrong-code' }); }
-    if (ask.action === 'get') { count(ask, role, props); return get(ask, role, props, guest); }
-    if (ask.action === 'audio') return audio(ask, props);
+    if (ask.action === 'get') { count(ask, role, props); return get(ask, role, fast, guest); }
+    if (ask.action === 'audio') return audio(ask, fast);
     if (role !== 'publisher') return reply({ ok: false, error: 'not-allowed' });
     if (ask.action === 'who') return reply({ ok: true, who: who(props) });
 
@@ -52,13 +54,28 @@ function doPost(e) {
         props.setProperty(ask.action + 'Version', String(now + 1));
         return reply({ ok: true, version: now + 1 });
       }
-    } finally { lock.releaseLock(); }
+    } finally { forget(); lock.releaseLock(); }
     return reply({ ok: false, error: 'bad-request' });
   } catch (err) {
     console.error(err);
     return reply({ ok: false, error: 'script-failed' });
   }
 }
+
+// Google allows a limited number of looks at the settings each day. With hundreds of people using the app, one look a minute is shared by all of them.
+const SHARED = ['passcode', 'qr', 'bookVersion', 'listsVersion', 'sees', 'bookFile', 'listsFile'];
+function cache() { try { return CacheService.getScriptCache(); } catch (err) { return null; } }
+function quick(props, again) {
+  const c = cache(); let kept = null;
+  try { kept = !again && c && JSON.parse(c.get('settings')); } catch (err) { console.error(err); }
+  if (!kept) {
+    const all = props.getProperties(); kept = {};
+    SHARED.forEach(k => { if (all[k]) kept[k] = all[k]; });
+    try { if (c) c.put('settings', JSON.stringify(kept), 60); } catch (err) { console.error(err); }
+  }
+  return { getProperty: k => SHARED.indexOf(k) < 0 ? props.getProperty(k) : kept[k] || null, setProperty: (k, v) => props.setProperty(k, v) };
+}
+function forget() { try { cache().remove('settings'); } catch (err) { console.error(err); } }
 
 function get(ask, role, props, guest) {
   const v = { book: Number(props.getProperty('bookVersion') || 0), lists: Number(props.getProperty('listsVersion') || 0) };
@@ -73,22 +90,93 @@ function get(ask, role, props, guest) {
     bookVersion: v.book, listsVersion: v.lists }, raw);
 }
 
-// Who uses the app: for each device a random number, whether it is a publisher's, the first name they chose to give, and the first and last time it was used.
-const DEVICES = 2000;
+// Who uses the app: for each device a random number, whether it is a publisher's, the first name they gave, the first and last time it was used,
+// and the days it was used in the last few months, as { '2026-12': one bit for each day }. The usage sheet keeps the days for good.
+const DEVICES = 2000, MONTHS = 4;
+function dayOf(time) { return Utilities.formatDate(new Date(time), Session.getScriptTimeZone(), 'yyyy-MM-dd'); }
+// For devices counted before days were kept.
+function oldDays(d) { const out = {}; [d.f, d.l].forEach(t => { const day = dayOf(t), m = day.slice(0, 7); out[m] = out[m] | 1 << (Number(day.slice(8)) - 1); }); return out; }
 function count(ask, role, props) {
   try {
     if (!/^[0-9a-f]{24}$/.test(String(ask.who || ''))) return;
-    const key = 'who:' + ask.who, now = Date.now(), had = JSON.parse(props.getProperty(key) || 'null');
+    const key = 'who:' + ask.who, now = Date.now(), c = cache();
     const boss = role === 'publisher' ? 1 : 0, name = String(ask.name || '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 30);
-    if (had && had.n === name && (had.p || 0) === boss && now - had.l < 3600000) return; // written at most once an hour
+    const today = dayOf(now), same = JSON.stringify([today, boss, name]);
+    if (c && c.get(key) === same) return; // looked at once an hour for each device
+    const had = JSON.parse(props.getProperty(key) || 'null'), month = today.slice(0, 7), bit = 1 << (Number(today.slice(8)) - 1), days = had ? had.d || oldDays(had) : {};
+    if (had && had.n === name && (had.p || 0) === boss && (days[month] & bit) && now - had.l < 3600000) return;
     if (!had && props.getKeys().filter(k => k.indexOf('who:') === 0).length >= DEVICES) return;
-    props.setProperty(key, JSON.stringify({ n: name, p: boss, f: had ? had.f : now, l: now }));
+    days[month] = days[month] | bit;
+    Object.keys(days).sort().slice(0, -MONTHS).forEach(m => { delete days[m]; });
+    props.setProperty(key, JSON.stringify({ n: name, p: boss, f: had ? had.f : now, l: now, d: days }));
+    if (c) c.put(key, same, 3600);
   } catch (err) { console.error(err); } // counting never gets in the way of the songs
 }
 function who(props) {
   const all = props.getProperties();
   return Object.keys(all).filter(k => k.indexOf('who:') === 0).map(k => { const d = JSON.parse(all[k]); return { name: d.n, publisher: !!d.p, first: d.f, last: d.l }; });
 }
+
+// ---- The usage sheet ----
+// Choose makeUsageSheet above and press Run, once. It makes "Kirtan App usage" in the "Kirtan App" folder, and brings it up to date every night after that.
+// Run it again at any time to bring it up to date now.
+function makeUsageSheet() {
+  if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'makeUsageSheet')) ScriptApp.newTrigger('makeUsageSheet').timeBased().everyDays(1).atHour(2).create();
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const props = PropertiesService.getScriptProperties(), book = usageBook(props), all = props.getProperties(), zone = book.getSpreadsheetTimeZone();
+    // Activity: a row for each device and day. Rows already there are left alone, so the past stays even when a device is forgotten.
+    const log = tab(book, 'Activity', ['Date', 'Name', 'Role', 'Device']), had = rowsOf(log, 4).map(r => [r[0] instanceof Date ? Utilities.formatDate(r[0], zone, 'yyyy-MM-dd') : String(r[0]), String(r[1]), String(r[2]), String(r[3])]);
+    const seen = {}, fresh = []; had.forEach(r => { seen[r[0] + ' ' + r[3]] = true; });
+    Object.keys(all).filter(k => k.indexOf('who:') === 0).forEach(k => {
+      const d = JSON.parse(all[k]), days = d.d || oldDays(d), device = 'device ' + k.slice(4, 12);
+      Object.keys(days).forEach(m => { for (let i = 1; i < 32; i++) if (days[m] & 1 << (i - 1)) {
+        const day = m + '-' + ('0' + i).slice(-2);
+        if (!seen[day + ' ' + device]) fresh.push([day, plain(d.n) || '(no name)', d.p ? 'Publisher' : 'Member', device]);
+      } });
+    });
+    fresh.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+    if (fresh.length) log.getRange(log.getLastRow() + 1, 1, fresh.length, 4).setValues(fresh);
+    // People and Months are worked out again each time from Activity.
+    const people = {}, months = {};
+    had.concat(fresh).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0).forEach(r => {
+      const id = r[1] === '(no name)' ? r[3] : r[1].toLowerCase().replace(/[\s.\-]+/g, ''), m = r[0].slice(0, 7), isNew = !people[id];
+      const p = people[id] = people[id] || { first: r[0], days: {}, devices: {} };
+      p.name = r[1]; p.role = r[2]; p.last = r[0]; p.days[r[0]] = p.devices[r[3]] = true;
+      const t = months[m] = months[m] || { people: {}, fresh: 0, visits: {} };
+      t.people[id] = true; t.visits[id + r[0]] = true; if (isNew) t.fresh++;
+    });
+    const n = o => Object.keys(o).length;
+    fill(tab(book, 'People', ['Name', 'Role', 'First used', 'Last used', 'Days used', 'Devices']), Object.keys(people).map(k => people[k]).sort((a, b) => a.last < b.last ? 1 : a.last > b.last ? -1 : 0).map(p => [p.name, p.role, p.first, p.last, n(p.days), n(p.devices)]), 6);
+    fill(tab(book, 'Months', ['Month', 'People', 'New people', 'Days used, all people together']), Object.keys(months).sort().reverse().map(m => [m + '-01', n(months[m].people), months[m].fresh, n(months[m].visits)]), 4);
+    book.getSheetByName('Months').getRange('A2:A').setNumberFormat('mmmm yyyy');
+    console.log('The usage sheet is up to date: ' + book.getUrl());
+  } finally { lock.releaseLock(); }
+}
+function usageBook(props) {
+  const id = props.getProperty('usageFile');
+  if (id) try { if (!DriveApp.getFileById(id).isTrashed()) return SpreadsheetApp.openById(id); } catch (err) { console.error(err); }
+  const book = SpreadsheetApp.create('Kirtan App usage');
+  DriveApp.getFileById(book.getId()).moveTo(appFolder(props));
+  props.setProperty('usageFile', book.getId());
+  return book;
+}
+function tab(book, name, heads) {
+  let s = book.getSheetByName(name);
+  if (!s) {
+    const first = book.getSheets()[0]; // a new file starts with one empty page
+    s = book.getSheets().length === 1 && !first.getLastRow() ? first.setName(name) : book.insertSheet(name);
+    s.getRange(1, 1, 1, heads.length).setValues([heads]).setFontWeight('bold'); s.setFrozenRows(1);
+  }
+  return s;
+}
+function rowsOf(s, wide) { return s.getLastRow() > 1 ? s.getRange(2, 1, s.getLastRow() - 1, wide).getValues().filter(r => r[0] !== '') : []; }
+function fill(s, rows, wide) {
+  if (s.getLastRow() > 1) s.getRange(2, 1, s.getLastRow() - 1, wide).clearContent();
+  if (rows.length) s.getRange(2, 1, rows.length, wide).setValues(rows);
+}
+// A name is typed by whoever signs in, so it must never work as a formula in the sheet.
+function plain(name) { return String(name || '').replace(/^[^\p{L}\p{N}]+/u, ''); }
 
 function listedSongs(props) {
   const ids = {}, book = JSON.parse(read('book', props));

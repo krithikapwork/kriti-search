@@ -56,7 +56,13 @@ The script checks it before sending anything. Members are asked once per device,
 
 ## Who uses the app
 
-**☰ > Members** shows how many people have used the app, publishers included and marked, in all, in the last 7 days and today. It counts from the day the newer script is deployed. Each device makes a random number, and the script keeps it in its own project settings with the first and last time it was used (up to 2,000 devices). Everyone is asked once on each device for a name, which publishers see here, and can change it in **About**. It is typed above the passcode, or asked for on its own after scanning the QR code. Devices with the same name are shown as one person. What people search for or read is never sent. The app tells people all this in About.
+**☰ > Members** shows how many people have used the app, publishers included and marked, in all, in the last 7 days and today. It counts from the day the newer script is deployed. Each device makes a random number, and the script keeps it in its own project settings with the first and last time it was used and the days it was used in the last four months (up to 2,000 devices). Everyone is asked once on each device for a name, which publishers see here, and can change it in **About**. It is typed above the passcode, or asked for on its own after scanning the QR code. Devices with the same name are shown as one person. What people search for or read is never sent. The app tells people all this in About.
+
+For a Google Sheet of this, open the script, choose **makeUsageSheet** beside **Run**, and press **Run** once. It makes **Kirtan App usage** in the **Kirtan App** folder and updates it every night:
+
+- **Activity**: a row for each device and day it was used. It only grows, so use it for your own charts and pivot tables.
+- **People**: first day, last day, days used and devices for each person.
+- **Months**: people, new people and days used in each month.
 
 ## Code
 
