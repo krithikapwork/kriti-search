@@ -64,7 +64,7 @@ export function mixed(songs) {
 }
 const HEAD = /^\s*(Composer|Deity|IndexedLinks|Language|Tags|Ragam):/;
 export async function parseScripts(doc, OPS, onProgress = () => {}) {
-  const songs = new Map(), titles = []; // titles: every song printed, { id, title, page, words }, with or without a number; words: its lines in English letters
+  const songs = new Map(), titles = []; // titles: every song printed, { id, title, page, language, words }, with or without a number; words: its lines in English letters
   let cur = null, mode = '', title = '', edition = '', at = 0;
   const start = () => { const name = title.replace(/\s+/g, ' ').replace(/^\s*Title:\s*/, '').trim(), id = name.match(/\((\d+)\)\s*$/)?.[1] || ''; titles.push({ id, title: name.replace(/\s*\(\d+\)\s*$/, ''), page: at, words: '' }); cur = { t: [], d: [] }; if (id && !songs.has(id)) songs.set(id, cur); };
   for (let p = 1; p <= doc.numPages; p++) {
@@ -90,7 +90,7 @@ export async function parseScripts(doc, OPS, onProgress = () => {}) {
       if (r.h >= 14 && /^\s*Title:/.test(plain)) { title = plain; at = p; mode = 'title'; cur = null; continue; }
       if (mode === 'title' && !HEAD.test(plain)) { title += ' ' + plain; continue; }
       if (mode === 'title') mode = 'meta';
-      if (mode === 'meta') { if (/^\s*Language:/.test(plain)) { start(); mode = 'body'; last = null; } continue; }
+      if (mode === 'meta') { if (/^\s*Language:/.test(plain)) { start(); titles.at(-1).language = plain.match(/Language:\s*([A-Za-z]+(?:\s*,\s*[A-Za-z]+)*)(?!\w*:)/)?.[1].replace(/\s*(Tags|Ragam|IndexedLinks|Deity|Composer)$/, '') || ''; mode = 'body'; last = null; } continue; }
       if (mode !== 'body') continue;
       titles.at(-1).words += r.items.filter(i => !i.kind).map(i => i.s).join('') + '\n';
       // Figures and punctuation belong to the script beside them.

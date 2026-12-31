@@ -529,11 +529,19 @@ function approve(now, b, newer) {
   const tidy = t => t.split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
   // Songs under another number whose words are ones the book has, most alike first.
   const twins = (title, small, list) => list.length ? [fold(`${title} (${list.length.toLocaleString()})`, small, () => list.sort((a, b) => part(b) - part(a)).map(t => fold(t.title, `${Math.round(part(t) * 100)}% like yours: ${t.twin.song.title} · p. ${t.page}`, () => changes('English', tidy(t.twin.song.lyrics), tidy(t.words)))))] : [];
-  const find = el('input', { type: 'search', placeholder: 'Find a title', ariaLabel: 'Find a title', autocomplete: 'off', oninput() { const want = find.value.toLowerCase().replace(/\s+/g, ''); for (const p of find.parentNode.querySelectorAll('p')) p.hidden = !p.textContent.toLowerCase().replace(/\s+/g, '').includes(want); } });
-  const names = () => [...(extra > 20 ? [find] : []), el('button', { type: 'button', textContent: 'Copy this list', async onclick(e) { try { await navigator.clipboard.writeText(lacks.map(t => `${t.title}${t.id ? ` (${t.id})` : ''}, p. ${t.page}`).join('\n')); e.target.textContent = 'Copied'; } catch { e.target.textContent = 'Couldn’t copy'; } } }), ...lacks.map(t => el('p', { textContent: `${t.title} · p. ${t.page}` }))];
+  // Thousands of songs would be slow to draw, so the list shows the first hundred that fit what is typed and chosen.
+  const names = () => {
+    const find = el('input', { type: 'search', placeholder: 'Find a title', ariaLabel: 'Find a title', autocomplete: 'off' }), held = new Map(), list = el('div', {}), low = t => t.toLowerCase().replace(/\s+/g, '');
+    for (const t of lacks) held.set(t.language || 'Not marked', (held.get(t.language || 'Not marked') || 0) + 1);
+    const lang = el('select', { ariaLabel: 'Language' }, el('option', { value: '', textContent: 'All languages' }), ...[...held].sort((a, b) => b[1] - a[1]).map(([l, n]) => el('option', { value: l, textContent: `${l} (${n.toLocaleString()})` })));
+    const fits = () => lacks.filter(t => (!lang.value || (t.language || 'Not marked') === lang.value) && low(t.title).includes(low(find.value)));
+    const show = () => { const f = fits(); list.replaceChildren(...f.slice(0, 100).map(t => fold(t.title, [t.language, `p. ${t.page}`].filter(Boolean).join(' · '), () => [el('p', { className: 'words', textContent: tidy(t.words) || 'No English words found on this page.' })])), ...(f.length > 100 ? [el('p', { className: 'small', textContent: `Showing 100 of ${f.length.toLocaleString()}. Type a title to find more.` })] : f.length ? [] : [el('p', { textContent: 'No song like that.' })])); };
+    find.oninput = lang.onchange = show; show();
+    return [...(extra > 20 ? [find] : []), ...(held.size > 1 ? [lang] : []), el('button', { type: 'button', textContent: 'Copy this list', async onclick(e) { try { await navigator.clipboard.writeText(fits().map(t => `${t.title}${t.id ? ` (${t.id})` : ''}, p. ${t.page}`).join('\n')); e.target.textContent = 'Copied'; } catch { e.target.textContent = 'Couldn’t copy'; } } }), list];
+  };
   $('d-parts').replaceChildren(
     ...(d.others > 5 ? [el('p', { className: 'warn', textContent: `${count(d.others, 'song number')} belong to a different song in this PDF, so it may be a different book. Look at the changed songs before you publish.` })] : []),
-    ...(extra ? [fold(`${mixed ? 'New songs' : 'Songs you don’t have'} (${extra.toLocaleString()})`, mixed ? 'Their words aren’t in your book' : 'To add them, choose the English PDF of the same date', names)] : d.added.length ? [] : [el('p', { textContent: 'No new songs: your book already has every song in this PDF.' })]),
+    ...(extra ? [fold(`${mixed ? 'New songs' : 'Songs you don’t have'} (${extra.toLocaleString()})`, mixed ? 'Tap a song to read its English words' : 'To add them, choose the English PDF of the same date', names)] : d.added.length ? [] : [el('p', { textContent: 'No new songs: your book already has every song in this PDF.' })]),
     ...twins('Close to a song you have', 'Partly the same words. Tap a song to see what differs', all.filter(t => part(t) >= CLOSE && part(t) < SAME)),
     ...twins('Same as a song you have', 'Another number or name, but nearly the same words', all.filter(t => part(t) >= SAME)),
     ...group('added', 'New songs', 'Tick to add', 'Add', x => [[x.namesake && 'You already have a song with this name', ...about(x.song)], () => words(x.song)]),
