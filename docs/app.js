@@ -5,6 +5,7 @@ import { makeGroups, findGroups, FACETS, hasVideo, hasAudio, withAudio } from '.
 import { makeScroller } from './scroll.js';
 import * as W from './who.js';
 import { compare, choose, asNew, fill, missing } from './compare.js';
+import { closest, SAME, CLOSE } from './similar.js';
 import { place as country, stateName } from './places.js';
 import { loadBook, saveBook, dropBook, loadState, saveState, convert, addScripts, loadAudio, saveAudio, dropAudio } from './book.js';
 import * as group from './group.js';
@@ -524,11 +525,17 @@ function approve(now, b, newer) {
   const total = () => { const t = doing(picks, 'to add', 'to update', 'to remove', 'to gain Tamil or Sanskrit words'), rest = newer; $('d-yes').disabled = !t && !rest; $('d-sum').textContent = mixed ? '' : t || (rest ? 'No songs added, updated or removed.' : 'Nothing is ticked.'); };
   const [mine, theirs] = b.only ? [now.scripts, b.scripts] : [now.edition, b.edition], pdf = b.only ? 'This Tamil and Sanskrit PDF' : 'This PDF', dated = t => /\d/.test(t || '') ? t : 'no date';
   $('d-why').textContent = mixed ? `This PDF (${dated(b.second.edition)}) has English beside the Tamil or Sanskrit. The app can’t take the words from that kind yet, so nothing can be published from it.` : (b.only && !now.scripts ? `${pdf} (${dated(theirs)}) is the first one for your book.` : newer ? mine === theirs ? `${pdf} is the same edition as your book, ${theirs}.` : `${pdf} (${dated(theirs)}) is newer than your book (${dated(mine)}).` : `${pdf} (${dated(theirs)}) is older than your book (${dated(mine)}), so your versions stay unless you tick a song.`) + ' Only what is ticked changes. Tap a line to look inside.';
-  const lacks = b.only ? missing(b.second.titles, now.songs) : [], extra = lacks.length;
-  const names = () => [el('button', { type: 'button', textContent: 'Copy this list', async onclick(e) { try { await navigator.clipboard.writeText(lacks.map(t => `${t.title}${t.id ? ` (${t.id})` : ''}, p. ${t.page}`).join('\n')); e.target.textContent = 'Copied'; } catch { e.target.textContent = 'Couldn’t copy'; } } }), ...lacks.map(t => el('p', { textContent: `${t.title} · p. ${t.page}` }))];
+  const all = b.only ? b.second.lacks || missing(b.second.titles, now.songs) : [], part = t => t.twin?.part || 0, lacks = all.filter(t => part(t) < CLOSE), extra = lacks.length;
+  const tidy = t => t.split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
+  // Songs under another number whose words are ones the book has, most alike first.
+  const twins = (title, small, list) => list.length ? [fold(`${title} (${list.length.toLocaleString()})`, small, () => list.sort((a, b) => part(b) - part(a)).map(t => fold(t.title, `${Math.round(part(t) * 100)}% like yours: ${t.twin.song.title} · p. ${t.page}`, () => changes('English', tidy(t.twin.song.lyrics), tidy(t.words)))))] : [];
+  const find = el('input', { type: 'search', placeholder: 'Find a title', ariaLabel: 'Find a title', autocomplete: 'off', oninput() { const want = find.value.toLowerCase().replace(/\s+/g, ''); for (const p of find.parentNode.querySelectorAll('p')) p.hidden = !p.textContent.toLowerCase().replace(/\s+/g, '').includes(want); } });
+  const names = () => [...(extra > 20 ? [find] : []), el('button', { type: 'button', textContent: 'Copy this list', async onclick(e) { try { await navigator.clipboard.writeText(lacks.map(t => `${t.title}${t.id ? ` (${t.id})` : ''}, p. ${t.page}`).join('\n')); e.target.textContent = 'Copied'; } catch { e.target.textContent = 'Couldn’t copy'; } } }), ...lacks.map(t => el('p', { textContent: `${t.title} · p. ${t.page}` }))];
   $('d-parts').replaceChildren(
     ...(d.others > 5 ? [el('p', { className: 'warn', textContent: `${count(d.others, 'song number')} belong to a different song in this PDF, so it may be a different book. Look at the changed songs before you publish.` })] : []),
-    ...(extra ? [fold(`Songs you don’t have (${extra.toLocaleString()})`, mixed ? '' : 'To add them, choose the English PDF of the same date', names)] : d.added.length ? [] : [el('p', { textContent: 'No new songs: your book already has every song in this PDF.' })]),
+    ...(extra ? [fold(`${mixed ? 'New songs' : 'Songs you don’t have'} (${extra.toLocaleString()})`, mixed ? 'Their words aren’t in your book' : 'To add them, choose the English PDF of the same date', names)] : d.added.length ? [] : [el('p', { textContent: 'No new songs: your book already has every song in this PDF.' })]),
+    ...twins('Close to a song you have', 'Partly the same words. Tap a song to see what differs', all.filter(t => part(t) >= CLOSE && part(t) < SAME)),
+    ...twins('Same as a song you have', 'Another number or name, but nearly the same words', all.filter(t => part(t) >= SAME)),
     ...group('added', 'New songs', 'Tick to add', 'Add', x => [[x.namesake && 'You already have a song with this name', ...about(x.song)], () => words(x.song)]),
     ...group('changed', 'Changed songs', `Tick to use this PDF’s version. What differs: ${Object.keys(E.PARTS).map(k => [E.PARTS[k], d.changed.filter(c => c.parts.some(p => p.k === k)).length]).filter(x => x[1]).map(([t, n]) => `${t} in ${n.toLocaleString()}`).join(', ')}`, 'Update', x => [[x.parts.map(p => E.PARTS[p.k]).join(', '), edited.has(x.id) && 'you edited this one'], () => x.parts.flatMap(p => changes(E.PARTS[p.k], p.was, p.now))]),
     ...group('scripts', 'Songs that gain Tamil or Sanskrit', 'Tick to add the words', 'Add words to', x => [[x.parts.map(p => E.PARTS[p.k]).join(', ')], () => x.parts.flatMap(p => [el('h4', { textContent: E.PARTS[p.k] }), el('p', { className: 'words', textContent: p.now })])]),
@@ -589,6 +596,8 @@ $('file').onchange = e => {
     if (publisher() && state.group.bookVersion) {
       if (!english && other?.mixed) {
         const now = await group.ask('get', state.group.pass, { lists: state.group.listsVersion });
+        other.lacks = missing(other.titles, now.book.songs); say('Comparing the words…', 0);
+        (await closest(other.lacks, now.book.songs, p => say('Comparing the words…', p))).forEach((c, i) => { other.lacks[i].twin = c; });
         await approve(now.book, { only: true, second: other }, false); return 'Nothing was published, and nothing has changed.';
       }
       fresh = second ? { ...(english ? addScripts(english, second.scripts, second.edition) : { only: true, edition: second.edition, scripts: second.edition || 'yes', name: second.name }), second } : english;
