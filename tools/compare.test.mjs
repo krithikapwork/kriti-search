@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import { compare, choose, asNew, fill } from '../docs/compare.js';import { carry, edit } from '../docs/edits.js';
+import { compare, choose, asNew, fill, missing } from '../docs/compare.js';
+import { mixed } from '../docs/scripts.js';import { carry, edit } from '../docs/edits.js';
 const s = (id, title, lyrics, more) => ({ id, title, lyrics, page: 1, ragam: '', ...more });
 const ids = a => a.map(x => x.id), pick = (added = [], changed = [], removed = [], scripts = []) => ({ scripts: new Set(scripts), added: new Set(added), changed: new Set(changed), removed: new Set(removed) });
 test('new, changed and left-out songs', () => {
@@ -56,4 +57,13 @@ test('Tamil and Sanskrit words are only added to the songs that are ticked', () 
   const old = [s('1', 'A', 'one'), s('2', 'B', 'two', { tamil: 'இரண்டு', sanskrit: '' })], next = [s('1', 'A', 'one', { tamil: 'ஒன்று' }), s('2', 'B', 'two', { tamil: 'இரண்டு', sanskrit: 'द्वे' })], d = compare(old, next);
   assert.deepEqual(ids(d.scripts), ['1', '2']); assert.deepEqual(choose(old, next, d, pick(), false), old);
   for (const newer of [true, false]) assert.deepEqual(choose(old, next, d, pick([], [], [], ['1']), newer).map(x => [x.tamil || '', x.sanskrit || '']), [['ஒன்று', ''], ['இரண்டு', '']]);
+});
+test('songs in a Tamil PDF that the book lacks are listed once, by number or by name', () => {
+  const have = [s('1', 'rAma rAma', 'x'), s('2', 'B', 'y')];
+  assert.deepEqual(missing([{ id: '1', title: 'renamed' }, { id: '9', title: 'New' }, { id: '9', title: 'New' }, { id: '', title: 'RAma  rAma' }, { id: '', title: 'Other' }, { id: '', title: '' }], have).map(x => x.title), ['New', 'Other']);
+  assert.deepEqual(missing(undefined, have), []);
+});
+test('a book with English beside the Tamil is not taken for the Tamil and Sanskrit one', () => {
+  const book = f => new Map([1, 2, 3].map(i => [String(i), f])), ta = 'ராம ராம';
+  assert.equal(mixed(book({ tamil: ta, sanskrit: 'राम राम' })), false); assert.equal(mixed(book({ tamil: ta, sanskrit: 'rAma rAma' })), true); assert.equal(mixed(book({ tamil: ta + ' rAma rAma', sanskrit: '' })), true);
 });

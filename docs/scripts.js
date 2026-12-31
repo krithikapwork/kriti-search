@@ -56,11 +56,17 @@ async function pieces(page, OPS) {
   return out;
 }
 
+// Is this a book with English beside the Tamil or Sanskrit? Its columns aren't Tamil and Sanskrit, so its words can't be used as those.
+export function mixed(songs) {
+  const n = (t, re) => (t.match(re) || []).length;
+  const odd = [...songs.values()].filter(s => { const t = `${s.tamil} ${s.sanskrit}`; return n(t, /[a-z]/gi) > .3 * n(t, /[a-z\u0900-\u097f\u0b80-\u0bff]/gi); }).length;
+  return odd > songs.size * .2;
+}
 const HEAD = /^\s*(Composer|Deity|IndexedLinks|Language|Tags|Ragam):/;
 export async function parseScripts(doc, OPS, onProgress = () => {}) {
-  const songs = new Map();
-  let cur = null, mode = '', title = '', edition = '';
-  const start = () => { const id = title.replace(/\s+/g, ' ').match(/\((\d+)\)\s*$/)?.[1]; cur = { t: [], d: [] }; if (id && !songs.has(id)) songs.set(id, cur); };
+  const songs = new Map(), titles = []; // titles: every song printed, { id, title, page }, with or without a number
+  let cur = null, mode = '', title = '', edition = '', at = 0;
+  const start = () => { const name = title.replace(/\s+/g, ' ').replace(/^\s*Title:\s*/, '').trim(), id = name.match(/\((\d+)\)\s*$/)?.[1] || ''; titles.push({ id, title: name.replace(/\s*\(\d+\)\s*$/, ''), page: at }); cur = { t: [], d: [] }; if (id && !songs.has(id)) songs.set(id, cur); };
   for (let p = 1; p <= doc.numPages; p++) {
     const page = await doc.getPage(p);
     if (p % 25 === 0) onProgress(p / doc.numPages);
@@ -81,7 +87,7 @@ export async function parseScripts(doc, OPS, onProgress = () => {}) {
       // Kept in the order they were written: vowel signs can sit to the left of the letter they follow.
       const plain = r.items.map(i => i.s).join('');
       if (!plain.trim() || (r.y < 60 && /^\s*(MasterIndex\s*$|Page\s*\|)/.test(plain))) continue;
-      if (r.h >= 14 && /^\s*Title:/.test(plain)) { title = plain; mode = 'title'; cur = null; continue; }
+      if (r.h >= 14 && /^\s*Title:/.test(plain)) { title = plain; at = p; mode = 'title'; cur = null; continue; }
       if (mode === 'title' && !HEAD.test(plain)) { title += ' ' + plain; continue; }
       if (mode === 'title') mode = 'meta';
       if (mode === 'meta') { if (/^\s*Language:/.test(plain)) { start(); mode = 'body'; last = null; } continue; }
@@ -112,5 +118,5 @@ export async function parseScripts(doc, OPS, onProgress = () => {}) {
   const out = new Map();
   // A few songs are in English in both books, so they have no Tamil.
   for (const [id, s] of songs) out.set(id, { tamil: /[\u0b80-\u0bff]/.test(s.t) ? text(s.t) : '', sanskrit: text(s.d) });
-  return { edition, songs: out };
+  return { edition, songs: out, titles, mixed: mixed(out) };
 }

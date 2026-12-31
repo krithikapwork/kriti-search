@@ -38,6 +38,11 @@ function alike(a, b) {
 }
 // The songs of the book after the publisher's choices, still without the publisher's edits. `picks` has a set of song numbers for each of: added, changed, removed, and scripts (those that gain Tamil or Sanskrit words).
 // A newer PDF becomes the book, with its pages; from an older one only what was chosen is taken. Songs the book itself doesn't have are marked `kept`, so later books leave them in place.
+// The songs printed in a Tamil or Sanskrit PDF ({ id, title, page }) that the book doesn't have.
+export function missing(titles, songs) {
+  const ids = new Set(songs.map(s => s.id)), names = new Set(songs.map(s => flat(s.title).toLowerCase())), seen = new Set();
+  return (titles || []).filter(t => { const name = flat(t.title).toLowerCase(), key = t.id || name; if (!name || seen.has(key) || (t.id ? ids.has(t.id) : names.has(name))) return false; seen.add(key); return true; });
+}
 export function choose(old, next, d, picks, newer) {
   const pdf = new Map(next.filter(ofBook).map(s => [s.id, plain(s)])), gains = new Set(d.scripts.map(x => x.id)), out = [];
   const differs = new Set(d.changed.map(c => c.id)), at = s => ({ page: s.page, tags: s.tags, index: s.index }), aside = s => ({ ...s, kept: true, page: 0 });
