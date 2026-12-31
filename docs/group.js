@@ -12,7 +12,8 @@ const SAY = {
   'no-audio': 'This recording is no longer in the group’s Drive folder. Please tell your publisher.',
   'short-code': 'Use at least 8 letters or numbers, and not the publisher password.',
 };
-// The link and QR code just open the app and never change. The passcode lets people in, and changes whenever the publisher likes.
+// The link just opens the app and never changes. The passcode lets people in, and changes whenever the publisher likes.
+// The QR code carries the passcode too, so nothing is typed after scanning it. It changes with the passcode.
 export const appLink = (at = location) => at.origin + at.pathname.replace(/index\.html$/, '');
 // Four digits, so it is quick to say and type. Never the one in use now, nor one people would guess first.
 export function newPasscode(now) {
@@ -25,8 +26,8 @@ export function newPasscode(now) {
 export const shown = p => /^kirtan\d{4}$/.test(p) ? p.slice(6) : p.length < 20 ? p : ''; // the longest ones were made by an older version, for nobody to type
 const full = p => /^\s*\d{4}\s*$/.test(p) ? 'kirtan' + p.trim() : p;
 export const message = (link, passcode) => `Kirtan songs: ${link}` + (passcode ? `\nPasscode: ${passcode}` : '');
-// Links shared before this carried a code of their own. They work until the next new passcode.
-export const inviteCode = hash => /^#join=([\w-]{8,64})$/.exec(hash)?.[1] || '';
+export const scanLink = (link, passcode) => passcode ? `${link}#join=${encodeURIComponent(full(passcode).toLowerCase().replace(/\s+/g, ''))}` : link;
+export const inviteCode = hash => { try { return decodeURIComponent(/^#join=([\w\-.~!*'()%]{8,200})$/.exec(hash)?.[1] || ''); } catch { return ''; } };
 // The whole message can be pasted where the passcode is asked for.
 export const typedCode = text => /#join=([\w-]{8,64})/.exec(text)?.[1] || /passcode:\s*(\d{4}|[a-z0-9]{4} ?[a-z0-9]{4})\b/i.exec(text)?.[1] || text;
 export async function ask(action, pass, more = {}) {
@@ -37,7 +38,7 @@ export async function ask(action, pass, more = {}) {
     const res = await fetch(GROUP_URL, { method: 'POST', body: JSON.stringify({ action, pass, ...more }), headers: { 'Content-Type': 'text/plain;charset=utf-8' } });
     r = await res.json();
   } catch { throw Object.assign(new Error('offline'), { code: 'offline', friendly: 'Couldn’t reach the group. Check your connection and try again.' }); }
-  if (r.error === 'bad-request' && ['qr', 'sees', 'audio', 'audio-add'].includes(action)) r.error = 'old-script';
+  if (r.error === 'bad-request' && ['qr', 'sees', 'audio', 'audio-add', 'who'].includes(action)) r.error = 'old-script';
   if (!r.ok) throw Object.assign(new Error(r.error), { code: r.error, reply: r, friendly: SAY[r.error] || 'The group script had a problem. Please try again.' });
   return r;
 }

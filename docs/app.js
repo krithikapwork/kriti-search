@@ -3,6 +3,7 @@ import { makeSplit } from './split.js';
 import { makePlayer, tunesOf, tuneAt } from './player.js';
 import { makeGroups, findGroups, FACETS, hasVideo, hasAudio, withAudio } from './groups.js';
 import { makeScroller } from './scroll.js';
+import * as W from './who.js';
 import { loadBook, saveBook, dropBook, loadState, saveState, convert, addScripts, loadAudio, saveAudio, dropAudio } from './book.js';
 import * as group from './group.js';
 import { poster } from './qr.js';
@@ -56,6 +57,7 @@ function update() {
   $('lists').setAttribute('aria-pressed', facet === 'lists');
   const coming = !q && !picks.length && !facet && !target && L.next(state.lists);
   $('next').hidden = !coming;
+  $('hello').hidden = !(member() && state.group.counts && !state.asked && !q && !picks.length && !facet);
   if (coming) { $('next').replaceChildren(el('b', { textContent: coming.name }), `${L.day(coming.date)}, ${count(coming.songs.length, 'song')}`); $('next').onclick = () => openList(coming.id); }
   for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.group ? picks.includes(b.dataset.group) : b.dataset.facet === facet);
   for (const b of $('tabs').querySelectorAll('[data-group]')) b.hidden = !groups.byKey.has(b.dataset.group);
@@ -358,7 +360,7 @@ $('list').onclick = e => { const d = e.target.closest('button')?.dataset; if (d?
 $('more').onclick = () => { advanced = !advanced; facet = listId = null; update(); };
 $('lists').onclick = () => { const on = facet === 'lists'; facet = on ? null : 'lists'; listId = target = null; $('q').value = ''; go(''); update(); if (on === false) look(); };
 $('left').addEventListener('scroll', e => { const t = e.target; if ((!facet || $('q').value.trim()) && shown < found.hits.length && t.scrollTop + t.clientHeight > t.scrollHeight - 600) more(); });
-addEventListener('hashchange', () => { const code = group.inviteCode(location.hash); if (code) scanned(code); else show(); });
+addEventListener('hashchange', () => { const code = group.inviteCode(location.hash); if (code) scanned(code).then(ok => ok || look()); else show(); });
 
 for (const [k, name] of Object.entries(FACETS)) {
   const b = el('button', { textContent: name, onclick() { facet = facet === k ? null : k; $('q').value = ''; go(''); update(); } });
@@ -409,6 +411,8 @@ function openBook(to = page) {
   $('row-members').textContent = `They see ${g?.sees === 'lists' ? 'only your event songs' : 'the whole book'}`;
   $('row-about').textContent = `${$('ver').textContent.replace('App version', 'Version')}, updates and sign out`;
   $('sees').value = g?.sees || 'all';
+  $('me').hidden = !(page === 'about' && member() && g.counts); $('my-name').value = state.name || '';
+  if (page === 'members') drawWho();
   $('check').hidden = $('fresh').hidden = !publisher();
   $('pubbook').hidden = !(publisher() && (fresh || book && book.from !== 'group'));
   $('pubbook').textContent = `Publish the ${(fresh || book)?.edition || 'new'} book to everyone`;
@@ -520,10 +524,11 @@ $('file').onchange = e => {
 // `all` asks for the events even if this phone seems to have the newest, in case it was once sent an old copy.
 async function refresh(pass, all) {
   const g = state.group, asked = g?.listsVersion, had = g?.passcode;
-  const r = await group.ask('get', pass, { book: book?.from === 'group' ? g?.bookVersion : 0, lists: all ? 0 : g?.listsVersion });
+  state.who ||= W.newId(); // the script counts members' devices, never the publisher's
+  const r = await group.ask('get', pass, { ...(publisher() ? {} : { who: state.who, name: state.name || '' }), book: book?.from === 'group' ? g?.bookVersion : 0, lists: all ? 0 : g?.listsVersion });
   // A newer script tells every publisher device the passcode, unless this one has just changed it.
   const code = r.passcode !== undefined && g?.passcode === had ? group.shown(r.passcode) || undefined : g?.pass === pass ? g.passcode : undefined;
-  state.group = { pass, role: r.role, guest: !!r.guest, sees: r.sees, passcode: code, shared: r.passcode !== undefined, bookVersion: r.bookVersion, listsVersion: r.listsVersion };
+  state.group = { pass, role: r.role, guest: !!r.guest, sees: r.sees, counts: !!r.counts, passcode: code, shared: r.passcode !== undefined, bookVersion: r.bookVersion, listsVersion: r.listsVersion };
   // An answer that was overtaken by a publish from this device is out of date.
   if (g && g.pass === pass && (g.listsVersion !== asked || publishing)) { r.lists = undefined; state.group.listsVersion = g.listsVersion; }
   const seen = JSON.stringify(state.lists);
@@ -532,6 +537,7 @@ async function refresh(pass, all) {
   const take = r.book && !(r.role === 'publisher' && book && book.from !== 'group');
   if (take) { const b = { ...r.book, from: 'group' }; useBook(b); await saveBook(b); }
   await keep();
+  if (!take && !r.lists && ix && !$('q').value && !facet && !picks.length && !state.asked) $('hello').hidden = !(member() && state.group.counts);
   const fresh = r.lists && JSON.stringify(state.lists) !== seen;
   // Members who see only the event songs get those songs again if the events had been out of date.
   if (fresh && !take && all && r.role === 'user' && r.sees === 'lists' && g?.listsVersion === r.listsVersion) { state.group.bookVersion = 0; return refresh(pass); }
@@ -553,6 +559,21 @@ $('join').onsubmit = e => { e.preventDefault(); const pass = group.typedCode($('
 $('check').onclick = () => job(async () => { say('Checking…'); return await refresh(state.group.pass, true) ? 'Updated.' : 'You have the latest book and event songs.'; });
 $('sees').onchange = e => { const sees = e.target.value; job(async () => { await group.ask('sees', state.group.pass, { sees }); state.group.sees = sees; await keep(); return sees === 'all' ? 'Members can now see the whole book.' : 'Members now see only the songs in your published events.'; }); };
 $('pubbook').onclick = () => job(shareBook);
+// ---- How many use the app ----
+async function drawWho() {
+  const put = (total, people = [], rest = '') => { $('who-total').textContent = total; $('who-list').replaceChildren(...people.map(p => el('li', {}, el('b', { textContent: p.name }), el('span', { textContent: p.when }))), ...(rest ? [el('li', { textContent: rest })] : [])); };
+  put('Checking…');
+  try { const s = W.summary((await group.ask('who', state.group.pass)).who); put(s.total, s.people, s.rest); }
+  catch (e) { put(e.code === 'old-script' ? 'To see how many use the app, copy the newer script into your Google project and deploy a new version.' : e.friendly || 'Couldn’t get the count. Please try again.'); }
+}
+// A first name is up to each member. It's kept on the device and goes along the next time the app checks for songs.
+async function setName(name) {
+  state.name = W.cleanName(name); state.asked = true; $('hello').hidden = true; await keep();
+  await refresh(state.group.pass, true);
+}
+$('hello').onsubmit = e => { e.preventDefault(); if (W.cleanName($('hello-name').value)) setName($('hello-name').value).catch(() => {}); else $('hello-name').focus(); };
+$('hello-no').onclick = () => { state.asked = true; $('hello').hidden = true; keep(); };
+$('me').onsubmit = e => { e.preventDefault(); const name = W.cleanName($('my-name').value); job(async () => { $('my-name').value = name; try { await setName(name); } catch (err) { if (err.code !== 'offline') throw err; return 'Saved here. It will be sent the next time you’re online.'; } return name ? 'Saved. Thank you.' : 'Your name has been removed.'; }); };
 // ---- Songs added by hand ----
 let draft = null; // the song being written: its id, its photos, and how it looked at the start
 const FIELDS = [...Object.keys(E.PARTS), 'note'];
@@ -674,15 +695,23 @@ function drawShare(note) {
   $('qr-pass').replaceChildren(...(p ? ['Current passcode', el('b', { textContent: p })] : ['No passcode to show yet']));
   $('qr-say').textContent = note || (p ? 'It works until you make a new one.' : (state.group.shared ? '' : 'If another publisher made one, ask them for it. ') + 'Tap New passcode to make one. Any passcode, link or QR code you shared before will stop letting people in.');
   $('qr-copy').textContent = p ? 'Copy link and passcode' : 'Copy link';
+  drawQr(p);
   delete $('qr-new').dataset.sure; $('qr-new').textContent = 'New passcode';
 }
 async function openShare() {
   $('book').close(); drawShare(); $('qrbox').showModal(); $('qrbox').scrollTop = 0;
-  if (!qrFile) {
-    const blob = await poster(group.appLink());
-    $('qr-img').src = URL.createObjectURL(blob); qrFile = new File([blob], 'kirtan-qr.png', { type: 'image/png' });
-  }
   checkPasscode();
+}
+// Made again whenever the passcode changes. The last picture goes first, so an old one can't be shared by mistake.
+let qrLink = '';
+async function drawQr(p) {
+  const link = group.scanLink(group.appLink(), p); if (link === qrLink) return;
+  qrLink = link; qrFile = null; $('qr-img').hidden = $('qr-share').disabled = true;
+  $('qr-about').textContent = p ? 'People who scan this get straight in, with nothing to type. It changes when you make a new passcode, so share it again then. Older QR codes still open the app, but ask for the passcode.' : 'This opens the app, and people then type the passcode.';
+  const blob = await poster(link, p).catch(() => null); if (link !== qrLink) return;
+  if (!blob) { qrLink = ''; $('qr-about').textContent = 'The QR code couldn’t be drawn. Close this and open it again.'; return; }
+  URL.revokeObjectURL($('qr-img').src); $('qr-img').src = URL.createObjectURL(blob); $('qr-img').hidden = $('qr-share').disabled = false;
+  qrFile = new File([blob], p ? `kirtan-qr-${p.replace(/\W+/g, '')}.png` : 'kirtan-qr.png', { type: 'image/png' });
 }
 // The passcode may have been changed from another of the publisher's devices.
 async function checkPasscode() {
@@ -714,7 +743,7 @@ $('qr-new').onclick = async e => {
   if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again: the old one stops for everyone'; return; }
   b.disabled = $('qr-copy').disabled = true; $('qr-say').textContent = 'Making a new passcode…';
   const p = group.newPasscode(state.group.passcode); let note;
-  try { await group.ask('passcode', state.group.pass, { passcode: p }); state.group.passcode = p; await keep(); note = 'This is the new passcode. The old one has stopped, so send this to your group.'; }
+  try { await group.ask('passcode', state.group.pass, { passcode: p }); state.group.passcode = p; await keep(); note = 'This is the new passcode. The old one has stopped, so send this or the new QR code to your group.'; }
   catch (err) { console.error(err); note = err.friendly || 'That didn’t work. Please try again.'; }
   b.disabled = $('qr-copy').disabled = false; drawShare(note); $('qrbox').scrollTop = 0;
 };
@@ -727,16 +756,17 @@ $('qr-share').onclick = async () => {
   el('a', { href: $('qr-img').src, download: qrFile.name }).click();
 };
 $('show-pass').onchange = e => { $('pass').type = e.target.checked ? 'text' : 'password'; };
-// Someone used an older link that carries its own code. Members and the publisher keep the access they already have.
+// Someone scanned a QR code, which carries the passcode. A publisher stays one, and an old code never takes away access a member already has.
 async function scanned(code) {
   history.replaceState(null, '', location.pathname + location.search);
-  if (!group.ready || (state.group && !state.group.guest)) return false;
+  if (!group.ready || publisher()) return false;
   if (!book) $('count').textContent = 'Opening the songbook…';
   try { await refresh(code); $('book').close(); }
   catch (e) {
+    if (state.group) return false;
     console.error(e);
     if (!book) $('count').textContent = 'No songbook on this device yet.';
-    openBook(); say(e.code === 'wrong-code' ? 'That was an older link. Type the passcode from your group instead.' : e.friendly || 'That didn’t work. Please scan it or tap it again.');
+    openBook(); say(e.code === 'wrong-code' ? 'That one has an older passcode. Type the newest one from your group.' : e.friendly || 'That didn’t work. Please scan it or tap it again.');
   }
   return true;
 }
@@ -748,7 +778,8 @@ state = { ...state, ...await loadState() };
 nameMenu(); drawCode();
 const saved = await loadBook(), invite = group.inviteCode(location.hash);
 if (saved) useBook(saved);
-if (invite && await scanned(invite)) { /* refreshed already */ }
+const scannedIn = !!invite && await scanned(invite);
+if (scannedIn) { /* refreshed already */ }
 else if (!saved) { $('count').textContent = 'No songbook on this device yet.'; openBook(); }
 // Quietly look for new songs and lists, on opening and on coming back to the app.
 // A new passcode locks the group's songs; being offline doesn't.
@@ -763,7 +794,7 @@ async function look() {
     say('There’s a new passcode. Type the newest one from your group.');
   }
 }
-if (!invite) look();
+if (!scannedIn) look();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); });
 for (const e of ['pageshow', 'online']) addEventListener(e, look);
 setInterval(() => { if (!document.hidden) look(); }, 300000); // for an app that is never closed

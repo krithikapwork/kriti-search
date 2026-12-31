@@ -48,11 +48,15 @@ Only the songs in the published events. The script leaves the rest out, so other
 
 ## Satsang QR code
 
-**☰ > Share the songs** has the link and QR code, which only open the app and never change, and the current passcode. **New passcode** makes another four digits; the old one then stops for everyone the next time they are online. Passcodes give member access only. Every device signed in with the publisher password shows the current one. With a script from before this was added, only the device that made it does.
+**☰ > Share the songs** has the current passcode, a link that never changes and only opens the app, and a QR code that carries the passcode, so people who scan it type nothing. Anyone who has the picture can get in until the passcode changes. **New passcode** makes another four digits and a new QR code; the old one then stops for everyone the next time they are online. Passcodes give member access only. Every device signed in with the publisher password shows the current one. With a script from before this was added, only the device that made it does.
 
 ## What the passcode does
 
 The script checks it before sending anything. Members are asked once per device, and the app then works offline. Changing it locks each device the next time it is online. It can't take back what someone has already copied.
+
+## Who uses the app
+
+**☰ > Members** shows how many members' devices have used the app, in all, in the last 7 days and today. It counts from the day the newer script is deployed. Each device makes a random number, and the script keeps it in its own project settings with the first and last time it was used (up to 2,000 devices). Members can add a first name or leave it out, and can change or remove it in **About**. What people search for or read is never sent. The app tells members all this in About.
 
 ## Code
 

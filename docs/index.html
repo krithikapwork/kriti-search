@@ -20,13 +20,13 @@
 <nav id="tabs" aria-label="Browse by" hidden></nav>
 </header>
 <main>
-<section id="left" aria-label="Songs"><button id="next" hidden></button><div id="adding" hidden></div><div id="picks" hidden></div><p id="count" aria-live="polite">Opening the songbook…</p><div id="also" hidden></div><ul id="list"></ul></section>
+<section id="left" aria-label="Songs"><button id="next" hidden></button><form id="hello" hidden><label for="hello-name">Your first name (optional)</label><p>It lets your publishers know who uses the app. Only they see it.</p><div><input id="hello-name" maxlength="30" autocomplete="given-name" enterkeyhint="done"><button>Save</button><button type="button" id="hello-no">No thanks</button></div></form><div id="adding" hidden></div><div id="picks" hidden></div><p id="count" aria-live="polite">Opening the songbook…</p><div id="also" hidden></div><ul id="list"></ul></section>
 <article id="read" tabindex="-1"></article>
 </main>
 <button id="newer" hidden>A new version is ready. <b>Update</b></button>
 <dialog id="book" aria-labelledby="book-title">
 <div class="head"><h2 id="book-title">Menu</h2><button id="close">Close</button></div>
-<p id="ver" data-page="about join local">App version 46</p>
+<p id="ver" data-page="about join local">App version 47</p>
 <p id="have"></p>
 <nav data-page="menu" aria-label="Menu">
 <button class="row" id="qr"><b>Share the songs</b><span id="row-share"></span></button>
@@ -44,7 +44,10 @@
 </div>
 <div data-page="members">
 <div id="sees-box"><label for="sees">Members can see</label><select id="sees"><option value="lists">Only my event songs</option><option value="all">The whole book</option></select></div>
+<h3>Who uses the app</h3><p id="who-total" role="status"></p><ul id="who-list"></ul>
+<p class="small">Members’ phones and computers are counted, not people, so someone with two counts twice. Names are optional.</p>
 </div>
+<form id="me" hidden><label for="my-name">Your first name (optional)</label><input id="my-name" maxlength="30" autocomplete="given-name"><button>Save name</button><p class="small">Your publishers can see how many devices use this app and when each was last used, with your name only if you give it. They can’t see what you search for or read.</p></form>
 <div data-page="about">
 <button id="check">Check for new songs</button>
 <button id="fresh">Reload the app</button>
@@ -100,8 +103,8 @@
 <button id="qr-copy" class="main"></button>
 <button id="qr-new">New passcode</button>
 <h3>QR code</h3>
-<p>The link and QR code never change, so you can print this once. People open the app with it, then type the passcode.</p>
-<img id="qr-img" alt="QR code that opens the app">
+<p id="qr-about"></p>
+<img id="qr-img" alt="QR code that opens the app" hidden>
 <button id="qr-share">Share or save the QR code</button>
 <button id="qr-menu">‹ Menu</button>
 </dialog>
