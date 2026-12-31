@@ -4,6 +4,7 @@ import { makePlayer, tunesOf, tuneAt } from './player.js';
 import { makeGroups, findGroups, FACETS, hasVideo, hasAudio, withAudio } from './groups.js';
 import { makeScroller } from './scroll.js';
 import * as W from './who.js';
+import { place as country, stateName } from './places.js';
 import { loadBook, saveBook, dropBook, loadState, saveState, convert, addScripts, loadAudio, saveAudio, dropAudio } from './book.js';
 import * as group from './group.js';
 import { poster } from './qr.js';
@@ -414,7 +415,7 @@ function openBook(to = page) {
   $('row-members').textContent = `They see ${g?.sees === 'lists' ? 'only the songs in your folders' : 'the whole book'}`;
   $('row-about').textContent = `${$('ver').textContent.replace('App version', 'Version')}, updates and sign out`;
   $('sees').value = g?.sees || 'all';
-  $('me').hidden = !(page === 'about' && counted()); $('my-name').value = state.name || ''; if (page === 'join') $('join-name').value ||= state.name || '';
+  $('me').hidden = !(page === 'about' && counted()); fillMe('my'); if (page === 'join') $('join-name').value ||= state.name || '';
   if (page === 'members') drawWho();
   $('check').hidden = $('fresh').hidden = !publisher();
   $('pubbook').hidden = !(publisher() && (fresh || book && book.from !== 'group'));
@@ -533,10 +534,10 @@ async function firstTime(...x) {
 async function refresh(pass, all) {
   const g = state.group, asked = g?.listsVersion, had = g?.passcode;
   state.who ||= W.newId(); // for the count of devices
-  const r = await (book ? (...x) => group.ask('get', ...x) : firstTime)(pass, { who: state.who, name: state.name || '', book: book?.from === 'group' ? g?.bookVersion : 0, lists: all || state.lists.some(l => l.dirty) && member() ? 0 : g?.listsVersion });
+  const r = await (book ? (...x) => group.ask('get', ...x) : firstTime)(pass, { ...aboutMe(), book: book?.from === 'group' ? g?.bookVersion : 0, lists: all || state.lists.some(l => l.dirty) && member() ? 0 : g?.listsVersion });
   // A newer script tells every publisher device the passcode, unless this one has just changed it.
   const code = r.passcode !== undefined && g?.passcode === had ? group.shown(r.passcode) || undefined : g?.pass === pass ? g.passcode : undefined;
-  state.group = { pass, role: r.role, guest: !!r.guest, sees: r.sees, counts: r.counts || false, passcode: code, shared: r.passcode !== undefined, bookVersion: r.bookVersion, listsVersion: r.listsVersion };
+  state.group = { pass, role: r.role, guest: !!r.guest, sees: r.sees, counts: r.counts || false, details: !!r.details, passcode: code, shared: r.passcode !== undefined, bookVersion: r.bookVersion, listsVersion: r.listsVersion };
   // An answer that was overtaken by a publish from this device is out of date.
   if (g && g.pass === pass && (g.listsVersion !== asked || publishing)) { r.lists = undefined; state.group.listsVersion = g.listsVersion; }
   const seen = JSON.stringify(state.lists);
@@ -586,23 +587,31 @@ async function drawWho() {
 }
 // Everyone gives a first name once on each device. It isn't asked for in the middle of a song, or without a connection.
 // Most people type it with the passcode. This box is for those who scan the QR code, or came in before names were asked for.
+// Once they are in, there is one box for the first name and, if they like, an email address, phone number and state. It comes once on each device.
+const aboutMe = () => ({ who: state.who, name: state.name || '', place: country(), ...(state.more ? { more: state.more } : {}) });
+const MORE = ['email', 'phone', 'state'];
+function fillMe(x) {
+  $(x + '-name').value = state.name || ''; for (const k of MORE) $(x + '-' + k).value = state.more?.[k] || '';
+  $(x + '-email').closest('.more').hidden = !state.group?.details;
+}
+const readMe = x => state.group?.details ? { email: $(x + '-email').value.trim(), phone: $(x + '-phone').value.trim(), state: stateName($(x + '-state').value) } : undefined;
 function askName() {
-  if (!counted() || W.goodName(state.name) || document.querySelector('dialog[open]') || (open && performance.now() > 20000)) return;
-  $('hello-say').textContent = ''; $('hello').showModal();
+  if (!counted() || W.goodName(state.name) && (state.asked || !state.group.details) || document.querySelector('dialog[open]') || (open && performance.now() > 20000)) return;
+  fillMe('hello'); $('hello-say').textContent = ''; $('hello').showModal(); $('hello').scrollTop = 0;
 }
 // Kept on the device and sent now. Without a connection it goes along the next time the app checks for songs.
-async function setName(name) {
-  state.name = W.cleanName(name); await keep();
-  const g = state.group; group.ask('get', g.pass, { who: state.who, name: state.name, book: g.bookVersion, lists: g.listsVersion }).catch(() => {});
+async function setMe(x) {
+  state.name = W.cleanName($(x + '-name').value); const more = readMe(x); if (more) { state.more = more; state.asked = true; } await keep();
+  const g = state.group; group.ask('get', g.pass, { ...aboutMe(), book: g.bookVersion, lists: g.listsVersion }).catch(() => {});
 }
 $('hello-form').onsubmit = async e => {
-  e.preventDefault(); const name = $('hello-name').value;
-  if (!W.goodName(name)) { $('hello-say').textContent = W.NEEDED; $('hello-name').focus(); return; }
-  await setName(name); $('hello').close();
+  e.preventDefault();
+  if (!W.goodName($('hello-name').value)) { $('hello-say').textContent = W.NEEDED; $('hello-name').focus(); return; }
+  await setMe('hello'); $('hello').close();
 };
 $('hello').addEventListener('cancel', e => e.preventDefault());
 for (const id of ['hello', 'book', 'qrbox', 'edit', 'song', 'star']) $(id).addEventListener('close', askName);
-$('me').onsubmit = e => { e.preventDefault(); const name = $('my-name').value; if (!W.goodName(name)) { say(W.NEEDED); $('my-name').focus(); return; } job(async () => { await setName(name); $('my-name').value = state.name; return 'Saved. Thank you.'; }); };
+$('me').onsubmit = e => { e.preventDefault(); if (!W.goodName($('my-name').value)) { say(W.NEEDED); $('my-name').focus(); return; } job(async () => { await setMe('my'); return 'Saved. Thank you.'; }); };
 // ---- Songs added by hand ----
 let draft = null; // the song being written: its id, its photos, and how it looked at the start
 const FIELDS = [...Object.keys(E.PARTS), 'note'];

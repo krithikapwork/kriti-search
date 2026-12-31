@@ -27,8 +27,8 @@ test('wrong passcodes and odd numbers are not counted, and members cannot read t
   assert.equal(who().length, 0); assert.equal(ask({ action: 'who', pass: CODE }).error, 'not-allowed');
 });
 test('the count stops at its limit without stopping the songs', () => {
-  const { g, ask, who } = setUp(); for (let i = 0; i < 2000; i++) g.props['who:' + i] = '{"n":"","f":1,"l":1}';
-  assert.equal(ask({ action: 'get', pass: CODE, who: newId() }).ok, true); assert.equal(who().length, 2000);
+  const { g, ask, who } = setUp(); for (let i = 0; i < 1200; i++) g.props['who:' + i] = '{"n":"","f":1,"l":1}';
+  assert.equal(ask({ action: 'get', pass: CODE, who: newId() }).ok, true); assert.equal(who().length, 1200);
 });
 test('the publisher reads totals, names by last use, and how many gave none', () => {
   const now = new Date(2026, 11, 31, 9).getTime(), ago = d => now - d * 864e5;

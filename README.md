@@ -56,13 +56,16 @@ The script checks it before sending anything. Members are asked once per device,
 
 ## Who uses the app
 
-**☰ > Members** shows how many people have used the app, publishers included and marked, in all, in the last 7 days and today. It counts from the day the newer script is deployed. Each device makes a random number, and the script keeps it in its own project settings with the first and last time it was used and the days it was used in the last four months (up to 2,000 devices). Everyone is asked once on each device for a name, which publishers see here, and can change it in **About**. It is typed above the passcode, or asked for on its own after scanning the QR code. Devices with the same name are shown as one person. What people search for or read is never sent. The app tells people all this in About.
+**☰ > Members** shows how many people have used the app, publishers included and marked, in all, in the last 7 days and today. It counts from the day the newer script is deployed. Each device makes a random number, and the script keeps it in its own project settings with the first and last time it was used the days it was used in the last four months and the hours of the last three days (up to 1,200 devices). Everyone is asked once on each device for a name, which publishers see here, and may add an email address, phone number and state, which go only to the sheet. All of it can be changed in **About**. It is typed above the passcode, or asked for on its own after scanning the QR code. Devices with the same name are shown as one person. What people search for or read is never sent. The app tells people all this in About.
 
 For a Google Sheet of this, open the script, choose **makeUsageSheet** beside **Run**, and press **Run** once. It makes **Kriti Search usage** in the **Kriti Search App** folder and updates it every night:
 
-- **Activity**: a row for each device and day it was used. It only grows, so use it for your own charts and pivot tables.
-- **People**: first day, last day, days used and devices for each person.
+- **Activity**: a row for each device and each hour it was used, in the time zone of the script. It only grows, so use it for your own charts and pivot tables.
+- **People**: first day, last day, days used, devices and place for each person, and the state, email address and phone number they chose to give. Keep the sheet private.
 - **Months**: people, new people and days used in each month.
+- **Times of day**: people and use in each hour of the day.
+- **Places**: people in each country, and in each time zone of the USA. It comes from the clock setting of the phone, so it follows a traveller and can't tell states apart, except Arizona, Alaska and Hawaii.
+- **States**: people in each state, for those who gave it.
 
 ## Code
 

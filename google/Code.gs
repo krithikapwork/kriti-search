@@ -84,15 +84,17 @@ function get(ask, role, props, guest) {
   if (some && v.book) v.book = v.book + '/' + v.lists;
   const raw = {};
   for (const k of ['book', 'lists']) if (v[k] && v[k] !== ask[k]) raw[k] = some && k === 'book' ? listedSongs(props) : read(k, props);
-  return reply({ ok: true, role: role, guest: guest, sees: all ? 'all' : 'lists', counts: 'all', hasPasscode: !!props.getProperty('passcode'),
+  return reply({ ok: true, role: role, guest: guest, sees: all ? 'all' : 'lists', counts: 'all', details: true, hasPasscode: !!props.getProperty('passcode'),
     // Every device signed in as the publisher shows the same passcode. Members are never sent it.
     passcode: role === 'publisher' ? props.getProperty('passcode') || '' : undefined,
     bookVersion: v.book, listsVersion: v.lists }, raw);
 }
 
-// Who uses the app: for each device a random number, whether it is a publisher's, the first name they gave, the first and last time it was used,
-// and the days it was used in the last few months, as { '2026-12': one bit for each day }. The usage sheet keeps the days for good.
-const DEVICES = 2000, MONTHS = 4;
+// Who uses the app: for each device a random number, whether it is a publisher's, the first name they gave, the country or US time zone its clock is set to, the first and last time it was used,
+// and the days it was used in the last few months, as { '2026-12': one bit for each day }.
+// The hours of the last few days are kept in the same way, as { '2026-12-31': one bit for each hour }. The usage sheet keeps the days and hours for good.
+const DEVICES = 1200, MONTHS = 4, HOURS = 3; // how many devices, and how many months of days and days of hours for each
+function hourOf(time) { return Number(Utilities.formatDate(new Date(time), Session.getScriptTimeZone(), 'H')); }
 function dayOf(time) { return Utilities.formatDate(new Date(time), Session.getScriptTimeZone(), 'yyyy-MM-dd'); }
 // For devices counted before days were kept.
 function oldDays(d) { const out = {}; [d.f, d.l].forEach(t => { const day = dayOf(t), m = day.slice(0, 7); out[m] = out[m] | 1 << (Number(day.slice(8)) - 1); }); return out; }
@@ -101,14 +103,20 @@ function count(ask, role, props) {
     if (!/^[0-9a-f]{24}$/.test(String(ask.who || ''))) return;
     const key = 'who:' + ask.who, now = Date.now(), c = cache();
     const boss = role === 'publisher' ? 1 : 0, name = String(ask.name || '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 30);
-    const today = dayOf(now), same = JSON.stringify([today, boss, name]);
+    const text = (v, most) => plain(String(v || '').slice(0, most)).replace(/[\u0000-\u001f<>]/g, ' ').trim(), place = text(ask.place, 40);
+    // The email address, phone number and state they chose to give. They are shown only in the usage sheet.
+    const more = ask.more && typeof ask.more === 'object' ? [text(ask.more.email, 80), text(ask.more.phone, 24), text(ask.more.state, 30)] : null;
+    const today = dayOf(now), hour = hourOf(now), same = JSON.stringify([today, hour, boss, name, place, more]);
     if (c && c.get(key) === same) return; // looked at once an hour for each device
-    const had = JSON.parse(props.getProperty(key) || 'null'), month = today.slice(0, 7), bit = 1 << (Number(today.slice(8)) - 1), days = had ? had.d || oldDays(had) : {};
-    if (had && had.n === name && (had.p || 0) === boss && (days[month] & bit) && now - had.l < 3600000) return;
+    const had = JSON.parse(props.getProperty(key) || 'null'), month = today.slice(0, 7), bit = 1 << (Number(today.slice(8)) - 1), days = had ? had.d || oldDays(had) : {}, hours = had && had.h || {};
+    if (had && had.n === name && (had.p || 0) === boss && (!place || had.z === place) && (!more || JSON.stringify(had.m || ['', '', '']) === JSON.stringify(more)) && (hours[today] & 1 << hour)) return;
     if (!had && props.getKeys().filter(k => k.indexOf('who:') === 0).length >= DEVICES) return;
-    days[month] = days[month] | bit;
+    days[month] = days[month] | bit; hours[today] = hours[today] | 1 << hour;
+    Object.keys(hours).sort().slice(0, -HOURS).forEach(d => { delete hours[d]; });
     Object.keys(days).sort().slice(0, -MONTHS).forEach(m => { delete days[m]; });
-    props.setProperty(key, JSON.stringify({ n: name, p: boss, f: had ? had.f : now, l: now, d: days }));
+    const out = { n: name, p: boss, f: had ? had.f : now, l: now, d: days, h: hours, z: place || had && had.z || '' }, about = more || had && had.m;
+    if (about && about.join('')) out.m = about;
+    props.setProperty(key, JSON.stringify(out));
     if (c) c.put(key, same, 3600);
   } catch (err) { console.error(err); } // counting never gets in the way of the songs
 }
@@ -126,31 +134,47 @@ function makeUsageSheet() {
   try {
     const props = PropertiesService.getScriptProperties(); newNames(props);
     const book = usageBook(props), all = props.getProperties(), zone = book.getSpreadsheetTimeZone();
-    // Activity: a row for each device and day. Rows already there are left alone, so the past stays even when a device is forgotten.
-    const log = tab(book, 'Activity', ['Date', 'Name', 'Role', 'Device']), had = rowsOf(log, 4).map(r => [r[0] instanceof Date ? Utilities.formatDate(r[0], zone, 'yyyy-MM-dd') : String(r[0]), String(r[1]), String(r[2]), String(r[3])]);
-    const seen = {}, fresh = []; had.forEach(r => { seen[r[0] + ' ' + r[3]] = true; });
+    // Activity: a row for each device and each hour it was used. Days from before hours were kept have no hour. Rows already there are left alone, so the past stays even when a device is forgotten.
+    const log = tab(book, 'Activity', ['Date', 'Name', 'Role', 'Device', 'Hour (0 to 23)', 'Place']), had = rowsOf(log, 6).map(r => [r[0] instanceof Date ? Utilities.formatDate(r[0], zone, 'yyyy-MM-dd') : String(r[0]), String(r[1]), String(r[2]), String(r[3]), r[4], String(r[5])]);
+    const seen = {}, fresh = []; had.forEach(r => { seen[r[0] + ' ' + r[3]] = seen[r[0] + ' ' + r[3] + ' ' + r[4]] = true; });
     Object.keys(all).filter(k => k.indexOf('who:') === 0).forEach(k => {
       const d = JSON.parse(all[k]), days = d.d || oldDays(d), device = 'device ' + k.slice(4, 12);
       Object.keys(days).forEach(m => { for (let i = 1; i < 32; i++) if (days[m] & 1 << (i - 1)) {
         const day = m + '-' + ('0' + i).slice(-2);
-        if (!seen[day + ' ' + device]) fresh.push([day, plain(d.n) || '(no name)', d.p ? 'Publisher' : 'Member', device]);
+        const row = hour => fresh.push([day, plain(d.n) || '(no name)', d.p ? 'Publisher' : 'Member', device, hour, d.z || '']), mask = d.h && d.h[day];
+        if (mask) { for (let h = 0; h < 24; h++) if (mask & 1 << h && !seen[day + ' ' + device + ' ' + h]) row(h); }
+        else if (!seen[day + ' ' + device]) row('');
       } });
     });
-    fresh.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
-    if (fresh.length) log.getRange(log.getLastRow() + 1, 1, fresh.length, 4).setValues(fresh);
-    // People and Months are worked out again each time from Activity.
-    const people = {}, months = {};
+    fresh.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[4] - b[4]);
+    if (fresh.length) log.getRange(log.getLastRow() + 1, 1, fresh.length, 6).setValues(fresh);
+    // The other pages are worked out again each time from Activity.
+    const people = {}, months = {}, times = {}, places = {}, states = {};
+    const same = name => name.toLowerCase().replace(/[\s.\-]+/g, '');
     had.concat(fresh).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0).forEach(r => {
-      const id = r[1] === '(no name)' ? r[3] : r[1].toLowerCase().replace(/[\s.\-]+/g, ''), m = r[0].slice(0, 7), isNew = !people[id];
+      const id = r[1] === '(no name)' ? r[3] : same(r[1]), m = r[0].slice(0, 7), isNew = !people[id];
       const p = people[id] = people[id] || { first: r[0], days: {}, devices: {} };
-      p.name = r[1]; p.role = r[2]; p.last = r[0]; p.days[r[0]] = p.devices[r[3]] = true;
+      p.place = r[5] || p.place || ''; p.name = r[1]; p.role = r[2]; p.last = r[0]; p.days[r[0]] = p.devices[r[3]] = true;
       const t = months[m] = months[m] || { people: {}, fresh: 0, visits: {} };
       t.people[id] = true; t.visits[id + r[0]] = true; if (isNew) t.fresh++;
+      if (r[4] !== '') { const h = times[r[4]] = times[r[4]] || { people: {}, uses: {} }; h.people[id] = h.uses[id + r[0]] = true; }
+      if (r[5]) { const w = places[r[5]] = places[r[5]] || { people: {}, uses: {} }; w.people[id] = w.uses[id + r[0]] = true; }
     });
     const n = o => Object.keys(o).length;
-    fill(tab(book, 'People', ['Name', 'Role', 'First used', 'Last used', 'Days used', 'Devices']), Object.keys(people).map(k => people[k]).sort((a, b) => a.last < b.last ? 1 : a.last > b.last ? -1 : 0).map(p => [p.name, p.role, p.first, p.last, n(p.days), n(p.devices)]), 6);
+    // What people chose to tell about themselves, from each of their devices.
+    Object.keys(all).filter(k => k.indexOf('who:') === 0).forEach(k => {
+      const d = JSON.parse(all[k]), p = d.m && people[same(plain(d.n))]; if (!p) return;
+      p.more = p.more || [[], [], []]; d.m.forEach((v, i) => { if (v && p.more[i].indexOf(v) < 0) p.more[i].push(v); });
+    });
+    Object.keys(people).forEach(id => { ((people[id].more || [])[2] || []).forEach(s => { states[s] = (states[s] || 0) + 1; }); });
+    const told = (p, i) => p.more ? p.more[i].join(', ') : '';
+    fill(tab(book, 'People', ['Name', 'Role', 'First used', 'Last used', 'Days used', 'Devices', 'Place', 'State', 'Email', 'Phone']), Object.keys(people).map(k => people[k]).sort((a, b) => a.last < b.last ? 1 : a.last > b.last ? -1 : 0).map(p => [p.name, p.role, p.first, p.last, n(p.days), n(p.devices), p.place, told(p, 2), told(p, 0), told(p, 1)]), 10);
     fill(tab(book, 'Months', ['Month', 'People', 'New people', 'Days used, all people together']), Object.keys(months).sort().reverse().map(m => [m + '-01', n(months[m].people), months[m].fresh, n(months[m].visits)]), 4);
     book.getSheetByName('Months').getRange('A2:A').setNumberFormat('mmmm yyyy');
+    const clock = h => (h % 12 || 12) + (h % 24 < 12 ? ' AM' : ' PM');
+    fill(tab(book, 'Times of day', ['Time', 'People', 'Times used, counting each person once a day']), Object.keys(times).map(Number).sort((a, b) => a - b).map(h => [clock(h) + ' to ' + clock(h + 1), n(times[h].people), n(times[h].uses)]), 3);
+    fill(tab(book, 'Places', ['Place', 'People', 'Days used, all people together']), Object.keys(places).sort((a, b) => n(places[b].people) - n(places[a].people) || (a < b ? -1 : 1)).map(x => [x, n(places[x].people), n(places[x].uses)]), 3);
+    fill(tab(book, 'States', ['State', 'People who gave it']), Object.keys(states).sort((a, b) => states[b] - states[a] || (a < b ? -1 : 1)).map(x => [x, states[x]]), 2);
     console.log('The usage sheet is up to date: ' + book.getUrl());
   } finally { lock.releaseLock(); }
 }
@@ -176,8 +200,9 @@ function tab(book, name, heads) {
   if (!s) {
     const first = book.getSheets()[0]; // a new file starts with one empty page
     s = book.getSheets().length === 1 && !first.getLastRow() ? first.setName(name) : book.insertSheet(name);
-    s.getRange(1, 1, 1, heads.length).setValues([heads]).setFontWeight('bold'); s.setFrozenRows(1);
+    s.setFrozenRows(1);
   }
+  s.getRange(1, 1, 1, heads.length).setValues([heads]).setFontWeight('bold');
   return s;
 }
 function rowsOf(s, wide) { return s.getLastRow() > 1 ? s.getRange(2, 1, s.getLastRow() - 1, wide).getValues().filter(r => r[0] !== '') : []; }
