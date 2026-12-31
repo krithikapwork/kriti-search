@@ -471,7 +471,10 @@ async function shareBook() {
   // Custom songs, edits and notes aren't in the PDF, so they come from the book already published.
   const now = await group.ask('get', state.group.pass, { lists: state.group.listsVersion });
   const old = now.book?.songs?.length ? now.book : null, stop = 'Nothing was published, and nothing has changed. The new book is waiting: publish it with the button above, or discard it.';
-  if (old) b = { ...b, songs: fill(old.songs, b.songs) };
+  // `only`: the Tamil and Sanskrit PDF by itself. It goes onto the published English words, and the book's own date says nothing about it.
+  if (b.only && !old) throw Object.assign(new Error('No English book'), { friendly: 'Publish the English PDF first: you can pick both together.' });
+  if (b.only) b = { ...addScripts({ ...old, songs: old.songs.filter(s => !s.mine).map(E.plain) }, b.second.scripts, b.second.edition), only: true };
+  if (old) b = { ...b, scripts: b.scripts || old.scripts, songs: fill(old.songs, b.songs) };
   const newer = !old || (b.only ? asNew(b.scripts, old.scripts) : asNew(b.edition, old.edition)), picked = old && await approve(old, b, newer);
   if (old && !picked) return stop;
   if (old) b = { ...(newer ? b : { ...old, scripts: old.scripts || b.scripts }), songs: choose(old.songs, b.songs, picked.d, picked, newer) };
@@ -578,12 +581,16 @@ $('file').onchange = e => {
     if (!english && !book) return 'That’s the Tamil and Sanskrit book. Choose the English PDF too: you can pick both together.';
     // Another of the publisher's devices may have a newer book than this one.
     if (publisher() && book?.from === 'group') await refresh(state.group.pass).catch(console.error);
+    // Once a book is published, a new PDF is set against that one alone (see shareBook), and not against a copy left waiting on this device.
+    if (publisher() && state.group.bookVersion) {
+      fresh = second ? { ...(english ? addScripts(english, second.scripts, second.edition) : { only: true, edition: second.edition, scripts: second.edition || 'yes', name: second.name }), second } : english;
+      return shareBook();
+    }
     const base = book && book.songs.filter(s => !s.mine).map(E.plain);
-    let b = english || { ...book, songs: base, only: true }; // `only`: the Tamil and Sanskrit PDF by itself, so the book's own date says nothing about it
+    let b = english || { ...book, songs: base };
     if (second) b = { ...addScripts(b, second.scripts, second.edition), from: undefined };
     // A new English book keeps the Tamil and Sanskrit it already had.
     else if (book?.scripts) b = addScripts(b, new Map(base.map(s => [s.id, s])), book.scripts);
-    if (publisher() && book?.from === 'group') { fresh = b; return shareBook(); }
     const done = await blend(b, book ? book.songs : []);
     if (!done) return 'Nothing has changed.';
     b = done.book; useBook(b);
