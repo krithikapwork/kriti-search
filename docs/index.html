@@ -20,13 +20,17 @@
 <nav id="tabs" aria-label="Browse by" hidden></nav>
 </header>
 <main>
-<section id="left" aria-label="Songs"><button id="next" hidden></button><form id="hello" hidden><label for="hello-name">Your first name (optional)</label><p>It lets your publishers know who uses the app. Only they see it.</p><div><input id="hello-name" maxlength="30" autocomplete="given-name" enterkeyhint="done"><button>Save</button><button type="button" id="hello-no">No thanks</button></div></form><div id="adding" hidden></div><div id="picks" hidden></div><p id="count" aria-live="polite">Opening the songbook…</p><div id="also" hidden></div><ul id="list"></ul></section>
+<section id="left" aria-label="Songs"><button id="next" hidden></button><div id="adding" hidden></div><div id="picks" hidden></div><p id="count" aria-live="polite">Opening the songbook…</p><div id="also" hidden></div><ul id="list"></ul></section>
 <article id="read" tabindex="-1"></article>
 </main>
 <button id="newer" hidden>A new version is ready. <b>Update</b></button>
+<dialog id="hello" aria-labelledby="hello-title">
+<div class="head"><h2 id="hello-title">Your name</h2></div>
+<form id="hello-form"><label for="hello-name">Your first name or initials</label><input id="hello-name" maxlength="30" autocomplete="given-name" enterkeyhint="done"><p id="hello-say" role="status"></p><button class="main">Continue</button><p class="small">You’re asked once on this device. Your publishers can see this name and when this device last used the app, not what you search for or read.</p></form>
+</dialog>
 <dialog id="book" aria-labelledby="book-title">
 <div class="head"><h2 id="book-title">Menu</h2><button id="close">Close</button></div>
-<p id="ver" data-page="about join local">App version 48</p>
+<p id="ver" data-page="about join local">App version 49</p>
 <p id="have"></p>
 <nav data-page="menu" aria-label="Menu">
 <button class="row" id="qr"><b>Share the songs</b><span id="row-share"></span></button>
@@ -34,7 +38,7 @@
 <button class="row" data-to="members"><b>Members</b><span id="row-members"></span></button>
 <button class="row" data-to="about"><b>About</b><span id="row-about"></span></button>
 </nav>
-<form id="join" data-page="join"><label for="pass">Passcode</label><input id="pass" type="password" autocomplete="current-password" autocapitalize="off"><label class="tick"><input id="show-pass" type="checkbox"> Show what I type</label><button class="main">Open the songbook</button></form>
+<form id="join" data-page="join"><label for="join-name">Your first name or initials</label><input id="join-name" maxlength="30" autocomplete="given-name" enterkeyhint="next"><label for="pass">Passcode</label><input id="pass" type="password" autocomplete="current-password" autocapitalize="off"><label class="tick"><input id="show-pass" type="checkbox"> Show what I type</label><button class="main">Open the songbook</button><p class="small">Your publishers can see your name and when this device last used the app, not what you search for or read.</p></form>
 <div data-page="songs local">
 <button id="pubbook" class="main">Publish this device’s book</button>
 <h3 class="pub">One song</h3>
@@ -45,9 +49,8 @@
 <div data-page="members">
 <div id="sees-box"><label for="sees">Members can see</label><select id="sees"><option value="lists">Only my event songs</option><option value="all">The whole book</option></select></div>
 <h3>Who uses the app</h3><p id="who-total" role="status"></p><ul id="who-list"></ul>
-<p class="small">Phones and computers are counted, not people, so someone with two counts twice. Names are optional.</p>
 </div>
-<form id="me" hidden><label for="my-name">Your first name (optional)</label><input id="my-name" maxlength="30" autocomplete="given-name"><button>Save name</button><p class="small">Your publishers can see how many devices use this app and when each was last used, with your name only if you give it. They can’t see what you search for or read.</p></form>
+<form id="me" hidden><label for="my-name">Your first name or initials</label><input id="my-name" maxlength="30" autocomplete="given-name"><button>Save name</button><p class="small">Your publishers can see this name and when this device last used the app. They can’t see what you search for or read.</p></form>
 <div data-page="about">
 <button id="check">Check for new songs</button>
 <button id="fresh">Reload the app</button>

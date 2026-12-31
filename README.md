@@ -56,7 +56,7 @@ The script checks it before sending anything. Members are asked once per device,
 
 ## Who uses the app
 
-**☰ > Members** shows how many devices have used the app, publishers' included and marked, in all, in the last 7 days and today. It counts from the day the newer script is deployed. Each device makes a random number, and the script keeps it in its own project settings with the first and last time it was used (up to 2,000 devices). People can add a first name or leave it out, and can change or remove it in **About**. What people search for or read is never sent. The app tells people all this in About.
+**☰ > Members** shows how many people have used the app, publishers included and marked, in all, in the last 7 days and today. It counts from the day the newer script is deployed. Each device makes a random number, and the script keeps it in its own project settings with the first and last time it was used (up to 2,000 devices). Everyone is asked once on each device for a name or initials, which publishers see here, and can change it in **About**. It is typed above the passcode, or asked for on its own after scanning the QR code. Devices with the same name are shown as one person. What people search for or read is never sent. The app tells people all this in About.
 
 ## Code
 

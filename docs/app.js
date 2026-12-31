@@ -57,7 +57,6 @@ function update() {
   $('lists').setAttribute('aria-pressed', facet === 'lists');
   const coming = !q && !picks.length && !facet && !target && L.next(state.lists);
   $('next').hidden = !coming;
-  $('hello').hidden = !(counted() && !state.asked && !q && !picks.length && !facet);
   if (coming) { $('next').replaceChildren(el('b', { textContent: coming.name }), `${L.day(coming.date)}, ${count(coming.songs.length, 'song')}`); $('next').onclick = () => openList(coming.id); }
   for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.group ? picks.includes(b.dataset.group) : b.dataset.facet === facet);
   for (const b of $('tabs').querySelectorAll('[data-group]')) b.hidden = !groups.byKey.has(b.dataset.group);
@@ -75,7 +74,7 @@ const mayAdd = () => !group.ready || publisher(); // members only read lists
 const mayEdit = l => !group.ready || publisher() || l.dirty || !l.rev;
 const waiting = () => state.removed.length + state.lists.filter(l => l.dirty).length;
 const member = () => state.group?.role === 'user';
-const counted = () => state.group?.counts === 'all' || member() && !!state.group.counts; // the first script that counted left publishers out
+const counted = () => state.group?.counts === 'all'; // the script can keep names
 const keep = () => { nameMenu(); drawCode(); return saveState(state); };
 // Members only have About, so their button says so. The publisher gets a menu.
 const nameMenu = () => { const t = member() ? 'About' : group.ready && !state.group ? 'Sign in' : '☰', b = $('update'); b.textContent = t; b.classList.toggle('burger', t === '☰'); t === '☰' ? b.setAttribute('aria-label', 'Menu') : b.removeAttribute('aria-label'); };
@@ -287,7 +286,7 @@ function show() {
   for (const b of $('list').querySelectorAll('button')) b.dataset.id === open ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current');
   read.scrollTop = 0;
   if (!s) {
-    player.move(null); dock.hidden = true; // hidden rather than taken away, so YouTube's player isn't lost
+    askName(); player.move(null); dock.hidden = true; // hidden rather than taken away, so YouTube's player isn't lost
     scroller.open(null);
     const tries = ['krsna', 'enna solli alaithal', 'utsavam kirtanai', 'canto 10', 'pancha stuti', 'desh ragam', 'hindi songs', 'கண்ணன்', 'page 611'];
     for (const x of [...read.children]) if (x !== dock) x.remove();
@@ -403,7 +402,7 @@ function openBook(to = page) {
     songs: `${have || 'No songbook has been published yet.'}${book && !book.scripts ? ' To add Tamil and Sanskrit, choose the Tamil/Sanskrit PDF below.' : ''}`,
     members: old || 'This applies to everyone who comes in with the passcode.',
     about: 'Kirtan Search helps you find songs for satsang by title, lyrics or page number.' + (publisher() ? ' You’re signed in as the publisher.' : ''),
-    join: have || 'Type the passcode from your group. You’ll be asked again when it changes.',
+    join: have || 'Type your name, then the passcode from your group. You’ll be asked for the passcode again when it changes.',
     local: have || 'Choose the English songbook PDF once. After that it stays on this device.',
   }[page];
   $('have').hidden = !$('have').textContent;
@@ -412,7 +411,7 @@ function openBook(to = page) {
   $('row-members').textContent = `They see ${g?.sees === 'lists' ? 'only your event songs' : 'the whole book'}`;
   $('row-about').textContent = `${$('ver').textContent.replace('App version', 'Version')}, updates and sign out`;
   $('sees').value = g?.sees || 'all';
-  $('me').hidden = !(page === 'about' && counted()); $('my-name').value = state.name || '';
+  $('me').hidden = !(page === 'about' && counted()); $('my-name').value = state.name || ''; if (page === 'join') $('join-name').value ||= state.name || '';
   if (page === 'members') drawWho();
   $('check').hidden = $('fresh').hidden = !publisher();
   $('pubbook').hidden = !(publisher() && (fresh || book && book.from !== 'group'));
@@ -538,7 +537,7 @@ async function refresh(pass, all) {
   const take = r.book && !(r.role === 'publisher' && book && book.from !== 'group');
   if (take) { const b = { ...r.book, from: 'group' }; useBook(b); await saveBook(b); }
   await keep();
-  if (!take && !r.lists && ix && !$('q').value && !facet && !picks.length && !state.asked) $('hello').hidden = !counted();
+  askName();
   const fresh = r.lists && JSON.stringify(state.lists) !== seen;
   // Members who see only the event songs get those songs again if the events had been out of date.
   if (fresh && !take && all && r.role === 'user' && r.sees === 'lists' && g?.listsVersion === r.listsVersion) { state.group.bookVersion = 0; return refresh(pass); }
@@ -556,13 +555,13 @@ async function leave() {
   } else update();
   await keep();
 }
-$('join').onsubmit = e => { e.preventDefault(); const pass = group.typedCode($('pass').value.trim()); if (pass.trim()) job(async () => { say('Opening…'); await refresh(pass); page = 'menu'; $('pass').value = ''; if (state.group.role === 'user' && book) { $('book').close(); } return ''; }); };
+$('join').onsubmit = e => { e.preventDefault(); const pass = group.typedCode($('pass').value.trim()), name = $('join-name').value; if (!W.goodName(name)) { say(W.NEEDED); $('join-name').focus(); return; } if (!pass.trim()) { $('pass').focus(); return; } job(async () => { say('Opening…'); state.name = W.cleanName(name); await refresh(pass); page = 'menu'; $('pass').value = ''; if (state.group.role === 'user' && book) { $('book').close(); } return ''; }); };
 $('check').onclick = () => job(async () => { say('Checking…'); return await refresh(state.group.pass, true) ? 'Updated.' : 'You have the latest book and event songs.'; });
 $('sees').onchange = e => { const sees = e.target.value; job(async () => { await group.ask('sees', state.group.pass, { sees }); state.group.sees = sees; await keep(); return sees === 'all' ? 'Members can now see the whole book.' : 'Members now see only the songs in your published events.'; }); };
 $('pubbook').onclick = () => job(shareBook);
 // ---- How many use the app ----
 async function drawWho() {
-  const put = (total, people = [], rest = '') => { $('who-total').textContent = total; $('who-list').replaceChildren(...people.map(p => el('li', {}, el('b', { textContent: p.name }), ...(p.publisher ? [el('i', { textContent: 'publisher' })] : []), el('span', { textContent: p.when }))), ...(rest ? [el('li', { textContent: rest })] : []));
+  const put = (total, people = [], rest = '') => { $('who-total').textContent = total; $('who-list').replaceChildren(...people.map(p => el('li', {}, el('b', { textContent: p.name }), ...(p.publisher ? [el('i', { textContent: 'publisher' })] : []), el('span', { textContent: p.when + (p.devices > 1 ? `, ${p.devices} devices` : '') }))), ...(rest ? [el('li', { textContent: rest })] : []));
     // The most recent few, so a big group doesn't make a long page.
     const more = [...$('who-list').children].slice(8, people.length);
     if (more.length > 1) { for (const m of more) m.hidden = true; more[0].before(el('li', {}, el('button', { id: 'who-all', textContent: `Show all ${people.length.toLocaleString()} names`, onclick(e) { for (const m of more) m.hidden = false; e.target.parentNode.remove(); } }))); } };
@@ -570,14 +569,25 @@ async function drawWho() {
   try { const s = W.summary((await group.ask('who', state.group.pass)).who); put(s.total, s.people, s.rest); }
   catch (e) { put(e.code === 'old-script' ? 'To see how many use the app, copy the newer script into your Google project and deploy a new version.' : e.friendly || 'Couldn’t get the count. Please try again.'); }
 }
-// A first name is up to each member. It's kept on the device and goes along the next time the app checks for songs.
-async function setName(name) {
-  state.name = W.cleanName(name); state.asked = true; $('hello').hidden = true; await keep();
-  await refresh(state.group.pass, true);
+// Everyone gives a name or initials once on each device. It isn't asked for in the middle of a song, or without a connection.
+// Most people type it with the passcode. This box is for those who scan the QR code, or came in before names were asked for.
+function askName() {
+  if (!counted() || W.goodName(state.name) || document.querySelector('dialog[open]') || (open && performance.now() > 20000)) return;
+  $('hello-say').textContent = ''; $('hello').showModal();
 }
-$('hello').onsubmit = e => { e.preventDefault(); if (W.cleanName($('hello-name').value)) setName($('hello-name').value).catch(() => {}); else $('hello-name').focus(); };
-$('hello-no').onclick = () => { state.asked = true; $('hello').hidden = true; keep(); };
-$('me').onsubmit = e => { e.preventDefault(); const name = W.cleanName($('my-name').value); job(async () => { $('my-name').value = name; try { await setName(name); } catch (err) { if (err.code !== 'offline') throw err; return 'Saved here. It will be sent the next time you’re online.'; } return name ? 'Saved. Thank you.' : 'Your name has been removed.'; }); };
+// Kept on the device and sent now. Without a connection it goes along the next time the app checks for songs.
+async function setName(name) {
+  state.name = W.cleanName(name); await keep();
+  const g = state.group; group.ask('get', g.pass, { who: state.who, name: state.name, book: g.bookVersion, lists: g.listsVersion }).catch(() => {});
+}
+$('hello-form').onsubmit = async e => {
+  e.preventDefault(); const name = $('hello-name').value;
+  if (!W.goodName(name)) { $('hello-say').textContent = W.NEEDED; $('hello-name').focus(); return; }
+  await setName(name); $('hello').close();
+};
+$('hello').addEventListener('cancel', e => e.preventDefault());
+for (const id of ['hello', 'book', 'qrbox', 'edit', 'song', 'star']) $(id).addEventListener('close', askName);
+$('me').onsubmit = e => { e.preventDefault(); const name = $('my-name').value; if (!W.goodName(name)) { say(W.NEEDED); $('my-name').focus(); return; } job(async () => { await setName(name); $('my-name').value = state.name; return 'Saved. Thank you.'; }); };
 // ---- Songs added by hand ----
 let draft = null; // the song being written: its id, its photos, and how it looked at the start
 const FIELDS = [...Object.keys(E.PARTS), 'note'];
@@ -711,7 +721,7 @@ let qrLink = '';
 async function drawQr(p) {
   const link = group.scanLink(group.appLink(), p); if (link === qrLink) return;
   qrLink = link; qrFile = null; $('qr-img').hidden = $('qr-share').disabled = true;
-  $('qr-about').textContent = p ? 'People who scan this get straight in, with nothing to type. It changes when you make a new passcode, so share it again then. Older QR codes still open the app, but ask for the passcode.' : 'This opens the app, and people then type the passcode.';
+  $('qr-about').textContent = p ? 'People who scan this get straight in, with no passcode to type. It changes when you make a new passcode, so share it again then. Older QR codes still open the app, but ask for the passcode.' : 'This opens the app, and people then type the passcode.';
   const blob = await poster(link, p).catch(() => null); if (link !== qrLink) return;
   if (!blob) { qrLink = ''; $('qr-about').textContent = 'The QR code couldn’t be drawn. Close this and open it again.'; return; }
   URL.revokeObjectURL($('qr-img').src); $('qr-img').src = URL.createObjectURL(blob); $('qr-img').hidden = $('qr-share').disabled = false;
@@ -822,7 +832,7 @@ $('fresh').onclick = () => job(async () => {
 });
 // A newer version loads by itself when that won't disturb anyone, and otherwise offers a button. The search, the song and the place in it are kept.
 let newer = false, back = 0, touched = Date.now();
-const writing = () => busy || document.querySelector('#edit[open],#song[open],#star[open]') || (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && document.activeElement.value && Date.now() - touched < (document.activeElement === $('q') ? 4000 : 60000));
+const writing = () => busy || document.querySelector('#edit[open],#song[open],#star[open]') || $('hello-name').value && $('hello').open || (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && document.activeElement.value && Date.now() - touched < (document.activeElement === $('q') ? 4000 : 60000));
 const reload = () => {
   if (open) try { sessionStorage.setItem('kirtan-at', JSON.stringify({ id: open, top: $('read').scrollTop })); } catch {}
   location.reload();

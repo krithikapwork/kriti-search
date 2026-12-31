@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newId, cleanName, daysAgo, when, summary } from '../docs/who.js';
+import { goodName, newId, cleanName, daysAgo, when, summary } from '../docs/who.js';
 import { fakeGoogle } from './fake-google.mjs';
 const P = 'publisher-secret', CODE = 'kirtan2468';
 const setUp = () => { const g = fakeGoogle(P), ask = b => JSON.parse(g.post(b)); ask({ action: 'passcode', pass: P, passcode: CODE }); return { g, ask, who: () => ask({ action: 'who', pass: P }).who }; };
@@ -32,10 +32,12 @@ test('the count stops at its limit without stopping the songs', () => {
 });
 test('the publisher reads totals, names by last use, and how many gave none', () => {
   const now = new Date(2026, 11, 31, 9).getTime(), ago = d => now - d * 864e5;
-  const s = summary([{ name: 'Asha', last: ago(1), publisher: true }, { name: '', last: ago(0) }, { name: 'Ravi', last: ago(0) }, { name: '', last: ago(40) }], now);
-  assert.equal(s.total, '4 devices so far, 1 of them a publisher’s. 3 in the last 7 days, 2 today.'); assert.equal(s.rest, '2 devices without a name');
-  assert.deepEqual(s.people, [{ name: 'Ravi', publisher: false, when: 'today' }, { name: 'Asha', publisher: true, when: 'yesterday' }]);
+  const s = summary([{ name: 'Asha', last: ago(1), publisher: true }, { name: '', last: ago(0) }, { name: 'Ravi K', last: ago(9) }, { name: 'ravi k.', last: ago(0) }, { name: '', last: ago(40) }, { name: 'KP', last: ago(8) }], now);
+  assert.equal(s.total, '3 people so far, 1 of them a publisher. 2 in the last 7 days, 1 today.'); assert.equal(s.rest, '2 devices that haven’t given a name yet');
+  assert.deepEqual(s.people.slice(0, 2), [{ name: 'ravi k.', publisher: false, devices: 2, when: 'today' }, { name: 'Asha', publisher: true, devices: 1, when: 'yesterday' }]);
+  assert.match(summary([{ name: '', last: ago(0) }], now).total, /^Nobody has given/);
   assert.equal(daysAgo(new Date(2026, 11, 30, 23, 59).getTime(), new Date(2026, 11, 31, 0, 1).getTime()), 1);
   assert.equal(when(ago(3), now), '3 days ago'); assert.match(summary([], now).total, /^Nobody/);
+  for (const n of ['KP', 'k.p.', 'Dhanya', 'கீதா', 'गीता']) assert.ok(goodName(n), n); for (const n of ['', ' ', 'K', '12', '..', undefined]) assert.ok(!goodName(n), n);
   assert.equal(cleanName('  A\n<b>  sha ' + 'x'.repeat(50)).length <= 30, true);
 });

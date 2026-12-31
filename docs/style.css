@@ -208,7 +208,8 @@ padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-rig
 #foot.rolling #nav,#foot.rolling #roll{gap:4px}#foot.rolling #nav button{padding:0 6px}#foot.rolling #nav .go{width:54px;font-size:14px}#foot.rolling #nav .step:last-child{min-width:70px}#foot.rolling #nav .step.back{padding:0 0 4px;min-width:40px}}
 @media(max-width:374px){#nav{gap:4px}#nav button{padding:0 9px}#nav .go{width:62px}#nav .step:last-child{min-width:80px}
 #foot.rolling #nav,#foot.rolling #roll{gap:3px}#foot.rolling #nav #roll button{width:33px}#foot.rolling #nav #roll .go{width:46px;font-size:13px}#roll span{width:36px;flex:none}#roll b{font-size:12px;letter-spacing:-.02em}#foot.rolling #nav button{padding:0 3px;font-size:15px}#foot.rolling #nav .step:last-child{min-width:54px}#foot.rolling #nav .step.back{min-width:32px}}
-#hello{margin:12px 16px 0;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--pick)}#hello[hidden]{display:none}#hello label{font-weight:700}#hello p{margin:2px 0 8px;font-size:15px;color:var(--soft)}
-#hello div{display:flex;flex-wrap:wrap;gap:6px}#hello input{flex:1 1 130px;min-width:0;min-height:44px;padding:0 12px;border:1px solid var(--soft);border-radius:8px;background:var(--bg);color:var(--ink);font-size:17px}#hello button{flex:none;border:1px solid var(--soft);border-radius:8px;background:var(--bg);padding:0 12px;font-size:15px}#hello div button:first-of-type{background:var(--band);border-color:var(--band);color:#fff;font-weight:700}
+#hello-say:empty{display:none}#hello-say{color:var(--red);margin:6px 0 0}
 #who-total{margin:4px 0 6px}#who-list{list-style:none;margin:0;padding:0}#who-list [hidden]{display:none!important}#who-list b{overflow-wrap:anywhere}#who-list #who-all{margin:0;flex:1}#who-list li{display:flex;justify-content:space-between;gap:12px;padding:9px 2px;border-top:1px solid var(--line)}#who-list i{flex:1;font-style:normal;font-size:14px;color:var(--soft)}#who-list span{color:var(--soft);flex:none}.small{font-size:14px;color:var(--soft)}
 #me .small{margin:8px 0 14px}
+#join .small{margin:8px 0 0}
+#hello-form .small{margin:8px 0 0}
