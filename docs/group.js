@@ -25,10 +25,9 @@ export function newPasscode(now) {
 // The script wants at least 8 characters, so four digits travel with a fixed word in front.
 export const shown = p => /^kirtan\d{4}$/.test(p) ? p.slice(6) : p.length < 20 ? p : ''; // the longest ones were made by an older version, for nobody to type
 const full = p => /^\s*\d{4}\s*$/.test(p) ? 'kirtan' + p.trim() : p;
-export const message = (link, passcode) => `Kriti Search: ${scanLink(link, passcode)}` + (passcode ? `\nPasscode: ${passcode}` : '');
 export const scanLink = (link, passcode) => passcode ? `${link}#join=${encodeURIComponent((shown(passcode) || passcode).toLowerCase().replace(/\s+/g, ''))}` : link;
 export const inviteCode = hash => { try { return decodeURIComponent(/^#join=(\d{4}|[\w\-.~!*'()%]{8,200})$/.exec(hash)?.[1] || ''); } catch { return ''; } };
-// The whole message can be pasted where the passcode is asked for.
+// The link, or a whole message with it, can be pasted where the passcode is asked for.
 export const typedCode = text => /#join=([\w-]{8,64}|\d{4}\b)/.exec(text)?.[1] || /passcode:\s*(\d{4}|[a-z0-9]{4} ?[a-z0-9]{4})\b/i.exec(text)?.[1] || text;
 // Google runs only about 30 requests of a script at once and turns the rest away. When a whole group signs in together,
 // those turned away wait a moment and ask again. The waits differ from phone to phone, so they don't all come back at once.

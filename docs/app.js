@@ -739,7 +739,7 @@ function drawShare(note) {
   const p = state.group.passcode;
   $('qr-pass').replaceChildren(...(p ? ['Current passcode', el('b', { textContent: p })] : ['No passcode to show yet']));
   $('qr-say').textContent = note || (p ? 'The link and QR code have it in them, so people get straight in. After you make a new passcode, share them again: the old ones still open the app, but ask for the passcode.' : (state.group.shared ? '' : 'If another publisher made one, ask them for it. ') + 'Tap New passcode to make one. Any passcode, link or QR code you shared before will stop letting people in.');
-  $('qr-copy').textContent = p ? 'Copy link and passcode' : 'Copy link';
+  $('qr-copy').textContent = 'Copy link';
   drawQr(p);
   delete $('qr-new').dataset.sure; $('qr-new').textContent = 'New passcode';
 }
@@ -792,7 +792,7 @@ $('qr-new').onclick = async e => {
   catch (err) { console.error(err); note = err.friendly || 'That didn’t work. Please try again.'; }
   b.disabled = $('qr-copy').disabled = false; drawShare(note); $('qrbox').scrollTop = 0;
 };
-$('qr-copy').onclick = async e => { try { await navigator.clipboard.writeText(group.message(group.appLink(), state.group.passcode)); e.target.textContent = 'Copied. Paste it in your message.'; } catch { e.target.textContent = 'Couldn’t copy'; } };
+$('qr-copy').onclick = async e => { try { await navigator.clipboard.writeText(group.scanLink(group.appLink(), state.group.passcode)); e.target.textContent = 'Link copied'; } catch { e.target.textContent = 'Couldn’t copy'; } };
 $('qr-close').onclick = () => $('qrbox').close();
 $('qr-menu').onclick = () => { $('qrbox').close(); openBook('menu'); };
 $('qr-share').onclick = async () => {
