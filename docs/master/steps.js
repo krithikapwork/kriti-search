@@ -1,6 +1,7 @@
 // ▲ Verse 15 of 30 ▼ above the words of a long song, with an index of its verses.
 import { indexed } from './verses.js';
-export function makeSteps(el, read, rolling) {
+// `bar` is the strip that stays in view while the words scroll. The arrows go in it, beside the choice of letters.
+export function makeSteps(el, read, rolling, bar) {
   let all = [], now = 0, still = 0, lines = [];
   const arrow = (text, name, d) => el('button', { type: 'button', textContent: text, ariaLabel: name + ' verse', title: name + ' verse', onclick: () => jump(now + d) });
   const up = arrow('▲', 'Previous', -1), down = arrow('▼', 'Next', 1), middle = el('button', { type: 'button', className: 'which', onclick: index });
@@ -8,10 +9,10 @@ export function makeSteps(el, read, rolling) {
   const box = el('div', { id: 'steps', role: 'group', ariaLabel: 'Verses' }, up, middle, down);
   const list = el('dialog', { id: 'verses' }); list.setAttribute('aria-labelledby', 'verses-title'); document.body.append(list);
   list.onclick = e => { if (e.target === list) list.close(); };
-  // What already stays at the top of the page, such as the recording on a phone or the title on a laptop. This sits under it.
+  // What already stays at the top of the page, such as the recording on a phone or the title on a laptop. The strip sits under it.
   const above = () => Math.max(0, ...[...read.querySelectorAll('#dock,#dock .bar')].filter(x => getComputedStyle(x).position === 'sticky').map(x => x.offsetHeight));
-  const place = () => { box.style.top = above() + 'px'; };
-  const cover = () => above() + box.offsetHeight + 10;
+  const place = () => { bar.style.top = above() + 'px'; };
+  const cover = () => above() + bar.offsetHeight + 10;
   new ResizeObserver(place).observe(read);
   const watch = new ResizeObserver(place);
   function draw() {
@@ -51,6 +52,6 @@ export function makeSteps(el, read, rolling) {
       draw(); return true;
     },
     // Once the page is laid out.
-    put(before) { before.before(box); for (const x of read.querySelectorAll('#dock,#dock .bar')) watch.observe(x); place(); },
+    put() { if (all.length) bar.append(box); watch.disconnect(); for (const x of read.querySelectorAll('#dock,#dock .bar')) watch.observe(x); place(); },
   };
 }

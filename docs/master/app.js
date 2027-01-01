@@ -5,6 +5,7 @@ import { makePlayer, tunesOf } from '../player.js';
 import { makeSeries, beside } from '../series.js';
 import * as V from './verses.js';
 import { makeSteps } from './steps.js';
+import { sameLine } from '../lines.js';
 import { makeSplit } from '../split.js';
 import { load, save, clearAll, convert } from './book.js';
 import { ready, syncShelf, getCollection, putCollection, getEveryday, putEveryday, putLists } from './google.js';
@@ -242,11 +243,18 @@ const player = makePlayer(el, jump => {
 aside.append(player.box); $('read').append(dock);
 new ResizeObserver(() => { root.style.setProperty('--play', aside.offsetHeight + 'px'); if (player.busy && roomy.matches) $('list').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }); }).observe(aside);
 const fill = (...kids) => { for (const x of [...$('read').children]) if (x !== dock) x.remove(); $('read').append(...kids); };
-function arrange() { const t = $('title'); if (roomy.matches) { bar.replaceChildren(t, sizes); dock.prepend(bar); } else { bar.remove(); dock.after(t); ($('script') || (steps.box.isConnected ? steps.box : $('lyrics'))).before(sizes); } }
+function arrange() { const t = $('title'); if (roomy.matches) { bar.replaceChildren(t, sizes); dock.prepend(bar); } else { bar.remove(); dock.after(t); if ($('script')) $('script').after(sizes); else (stick.isConnected ? stick : $('lyrics')).before(sizes); } }
 roomy.addEventListener('change', () => { if (open) { arrange(); scroller.measure(); } });
-const steps = makeSteps(el, $('read'), () => scroller.playing); // from verse to verse in a long song
+const stick = el('div', { id: 'stick' }); // the letters to read in, and the arrows, always in view
+const steps = makeSteps(el, $('read'), () => scroller.playing, stick); // from verse to verse in a long song
 const SCRIPTS = [['lyrics', 'English'], ['tamil', 'தமிழ்'], ['sanskrit', 'संस्कृत']];
-function show() {
+// The first line that can be read in full now, and how far down the page it is.
+function reading(ps) {
+  const from = stick.getBoundingClientRect().bottom, line = ps.findIndex(p => p && p.getBoundingClientRect().top >= from);
+  return line < 0 ? null : { line, y: ps[line].getBoundingClientRect().top };
+}
+// `stay` is the line to put where the eye already is, after changing the letters.
+function show(stay) {
   if (!ix) return;
   const s = byId.get(decodeURIComponent(location.hash.replace('#song-', ''))), read = $('read');
   open = s ? s.id : null; document.body.classList.toggle('reading', !!s);
@@ -267,7 +275,7 @@ function show() {
   facts.append([s.page && 'page ' + s.page, /^\d+$/.test(s.id) && 'song ' + s.id].filter(Boolean).join(' · '));
   // Lyrics open in the letters last chosen, or English if this song isn't written in those.
   const kinds = SCRIPTS.filter(([k]) => s[k]), want = store.get('script'), kind = kinds.some(([k]) => k === want) ? want : kinds[0]?.[0] || 'lyrics';
-  const letters = kinds.length > 1 ? [el('div', { id: 'script', role: 'group', ariaLabel: 'Letters' }, ...kinds.map(([k, name]) => { const b = el('button', { textContent: name, onclick() { store.set('script', k); if (steps.now) verse = { id: s.id, n: steps.now, ch: 0, k: 0 }; show(); } }); b.setAttribute('aria-pressed', k === kind); return b; }))] : [];
+  const letters = kinds.length > 1 ? [el('div', { id: 'script', role: 'group', ariaLabel: 'Letters' }, ...kinds.map(([k, name]) => { const b = el('button', { textContent: name, onclick() { if (k === kind) return; const spot = reading(ps); store.set('script', k); show(spot && { line: sameLine(s[kind], s[k], spot.line), y: spot.y }); } }); b.setAttribute('aria-pressed', k === kind); return b; }))] : [];
   const lyrics = el('div', { id: 'lyrics', lang: { tamil: 'ta', sanskrit: 'sa' }[kind] || '' }), sounds = kind === 'lyrics' ? found.sounds.filter(x => x.length > 2) : [], ps = []; let first = null;
   if (verse?.id !== s.id) verse = null;
   const spot = verse && V.whereIs(s[kind], verse);
@@ -283,13 +291,17 @@ function show() {
   sizes.replaceChildren(el('button', { textContent: 'A−', ariaLabel: 'Smaller text', onclick: size(-2) }), el('button', { textContent: 'A+', ariaLabel: 'Larger text', onclick: size(2) }));
   foot.replaceChildren(el('div', { id: 'nav' }, el('button', { id: 'back', textContent: 'Back', onclick: () => go('') }), scroller.start, scroller.bar, el('i'), step('Previous', -1), step('Next', 1)));
   const tunes = tunesOf(s); dock.hidden = false; bar.remove();
-  fill(el('h2', { id: 'title', textContent: s.title }), facts, ...(run ? [el('p', { id: 'in-series', className: 'facts' }, 'Part of ', el('button', { textContent: run.name, title: 'Show all of them', onclick: () => pick(groups.byKey.get(run.key), true) }), `, ${count(run.songs.length, 'song')}`)] : []), ...(tunes.length ? [el('button', { id: 'listen', className: 'listen', textContent: '🎧 Listen to this song', hidden: player.busy, onclick: () => player.open(s) })] : []), ...(hasVideo(s) ? [el('a', { className: 'watch', href: s.video, target: '_blank', rel: 'noopener', textContent: (tunes.length ? 'Open in' : '🎧 Listen on') + ' YouTube' })] : []), el('div', { className: 'own' }, el('span', { id: 'marks' }), el('button', { id: 'copy-one', textContent: 'Copy to Kriti Search', onclick: () => openCopy([s]) })), ...letters, lyrics);
+  stick.replaceChildren(...letters);
+  fill(el('h2', { id: 'title', textContent: s.title }), facts, ...(run ? [el('p', { id: 'in-series', className: 'facts' }, 'Part of ', el('button', { textContent: run.name, title: 'Show all of them', onclick: () => pick(groups.byKey.get(run.key), true) }), `, ${count(run.songs.length, 'song')}`)] : []), ...(tunes.length ? [el('button', { id: 'listen', className: 'listen', textContent: '🎧 Listen to this song', hidden: player.busy, onclick: () => player.open(s) })] : []), ...(hasVideo(s) ? [el('a', { className: 'watch', href: s.video, target: '_blank', rel: 'noopener', textContent: (tunes.length ? 'Open in' : '🎧 Listen on') + ' YouTube' })] : []), el('div', { className: 'own' }, el('span', { id: 'marks' }), el('button', { id: 'copy-one', textContent: 'Copy to Kriti Search', onclick: () => openCopy([s]) })), ...(letters.length || steps.on ? [stick] : []), lyrics);
   arrange(); drawMarks();
   const cats = mine.filter(g => g.facet === 'category' || g.facet === 'album');
   if (cats.length) read.append(el('div', { className: 'gap' }), el('p', { className: 'facts', textContent: 'Found in' }), el('div', { className: 'cats' }, ...cats.map(g => el('button', { textContent: g.name, onclick: () => pick(g, true) }))));
   scroller.open(s.id); player.move(s);
-  if (steps.on) steps.put($('lyrics'));
-  if (first) { if (spot && steps.on) steps.jump(verse.n); else { if (spot) first.style.scrollMarginTop = (dock.offsetHeight + 12) + 'px'; first.scrollIntoView({ block: spot ? 'start' : 'center' }); } }
+  steps.put();
+  if (stay && ps[stay.line]) {
+    const p = ps[stay.line]; read.scrollTop += p.getBoundingClientRect().top - stay.y; p.classList.add('same');
+    $('script').querySelector('[aria-pressed=true]').focus({ preventScroll: true });
+  } else if (first) { if (spot && steps.on) steps.jump(verse.n); else { if (spot) first.style.scrollMarginTop = (dock.offsetHeight + (stick.isConnected ? stick.offsetHeight : 0) + 12) + 'px'; first.scrollIntoView({ block: spot ? 'start' : 'center' }); } }
 }
 
 // ---- Copying into the everyday app ----
@@ -530,7 +542,7 @@ $('list').onclick = e => { const b = e.target.closest('button'), d = b?.dataset;
 $('left').addEventListener('scroll', e => { const t = e.target; if (!facet && shown < found.hits.length && t.scrollTop + t.clientHeight > t.scrollHeight - 600) more(); });
 $('left').after(makeSplit(el, store, { key: 'side', name: 'Width of the song list', now: () => $('left').offsetWidth, limits: () => [300, innerWidth - 420], set: v => v ? root.style.setProperty('--side', v + 'px') : root.style.removeProperty('--side') }));
 if (+store.get('size')) root.style.setProperty('--size', +store.get('size') + 'px');
-addEventListener('hashchange', show);
+addEventListener('hashchange', () => show());
 // Signing out in one tab signs out the others.
 const tabs = 'BroadcastChannel' in window ? new BroadcastChannel('kriti-master') : null;
 if (tabs) tabs.onmessage = e => { if (e.data === 'out' ? state.pass : !state.pass) location.reload(); };
