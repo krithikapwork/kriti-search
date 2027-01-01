@@ -1,6 +1,7 @@
 // Srimad Bhagavatham: 12 cantos, fetched one at a time when they are opened.
 import { ask, typedCode, ready } from '../group.js';
 import { makeSteps } from '../steps.js';
+import { makeScroller } from '../scroll.js';
 import * as K from './keep.js';
 import * as F from './find.js';
 const $ = id => document.getElementById(id), root = document.documentElement;
@@ -8,7 +9,7 @@ const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.crea
 const FROM = (/[?&]from=(master|publisher)\b/.exec(location.search) || [])[1] || '';
 const store = { get: k => { try { return localStorage.getItem('bh-' + k); } catch { return null; } }, clear: () => { try { for (const k of Object.keys(localStorage)) if (k.startsWith('bh-')) localStorage.removeItem(k); } catch {} }, set: (k, v) => { try { localStorage.setItem('bh-' + k, v); } catch {} } };
 const plural = (n, one) => `${n.toLocaleString()} ${one}${n === 1 ? '' : 's'}`, mb = n => n < 1e5 ? `${Math.ceil(n / 1000)} KB` : `${(n / 1e6).toFixed(1)} MB`;
-let info = {}, pass = '', at = {}, shown = '', open = false, steps, busy = false, pair = null, sent = '';
+let info = {}, pass = '', at = {}, shown = '', open = false, steps, scroller, busy = false, pair = null, sent = '';
 const mem = new Map(); // the cantos in use, until the page is closed
 const names = new Map(); for (const x of F.NAMES) { const k = `${x.c}.${x.ch}`; names.set(k, [...(names.get(k) || []), x.name]); }
 
@@ -48,7 +49,7 @@ async function check() {
   Object.assign(info, { version: r.version, about: r.about || null, role: r.role }); await K.saveInfo(info); open = true;
   if (fresh || !info.about) { shown = ''; route(); }
 }
-async function forget() { mem.clear(); await K.dropCantos(); info = { ...info, version: 0, about: null, role: '' }; await K.saveInfo(info); shown = ''; at = {}; document.body.classList.remove('reading'); welcome(); draw(); }
+async function forget() { mem.clear(); await K.dropCantos(); info = { ...info, version: 0, about: null, role: '' }; await K.saveInfo(info); shown = ''; at = {}; scroller.open(null); document.body.classList.remove('reading'); welcome(); draw(); }
 function problem(text) { $('count').textContent = text; $('list').replaceChildren(); }
 function signInFirst(text) { problem(text); $('why').textContent = text; openMenu(true); }
 
@@ -111,6 +112,7 @@ async function chapter(top) {
   const { c, ch, n } = at, key = `${c}.${ch}`, read = $('read');
   document.body.classList.add('reading');
   if (shown !== key + script()) {
+    scroller.open(null);
     if (!mem.has(c)) { shown = ''; read.replaceChildren(el('div', { className: 'empty' }, el('h2', { textContent: `Canto ${c}, chapter ${ch}` }), 'Opening…')); foot(); }
     let x; try { x = await canto(c); } catch (e) { if (at.c === c && at.ch === ch) read.replaceChildren(el('div', { className: 'empty' }, el('h2', { textContent: `Canto ${c}, chapter ${ch}` }), el('p', { textContent: e.code === 'offline' ? 'This canto isn’t saved on this device. Connect to the internet to open it.' : e.friendly || 'Something went wrong.' }), el('button', { type: 'button', textContent: 'Try again', onclick: route }))); return; }
     if (at.c !== c || at.ch !== ch) return; // moved on meanwhile
@@ -128,16 +130,16 @@ function page(all) {
   const pick = el('div', { id: 'letters', role: 'group', ariaLabel: 'Letters' }, ...SCRIPTS.map(([k, t]) => { const b = el('button', { type: 'button', textContent: t, onclick() { const now = steps.now; store.set('script', k); page(all); shown = `${c}.${ch}${k}`; steps.jump(now); $('letters').querySelector('[aria-pressed=true]').focus({ preventScroll: true }); } }); b.setAttribute('aria-pressed', k === s); return b; }));
   const size = d => () => { const v = Math.min(36, Math.max(14, (+store.get('size') || 20) + d)); store.set('size', v); root.style.setProperty('--size', v + 'px'); };
   pick.append(el('i', { style: 'flex:1' }), el('button', { type: 'button', textContent: 'A−', ariaLabel: 'Smaller letters', onclick: size(-2) }), el('button', { type: 'button', textContent: 'A+', ariaLabel: 'Bigger letters', onclick: size(2) }));
-  const body = el('div', { id: 'slokas' }, ...parts, ...end);
+  const body = el('div', { id: 'lyrics' }, ...parts, ...end);
   steps.set(x0.map(v => ({ n: v[0], line: v[s === 'sa' ? 2 : 1].split('\n').find((l, i, L) => !/(?:uvaacha|oochu|उवाच|ऊचु):?$/i.test(l) || i === L.length - 1) })), parts.map(p => [p]));
-  $('read').replaceChildren(el('h2', { textContent: name ? name.join(' · ') : `Chapter ${ch}` }), el('p', { className: 'facts', textContent: `Canto ${c}, chapter ${ch}` }), pick, body); steps.put(body); foot();
+  $('read').replaceChildren(el('h2', { textContent: name ? name.join(' · ') : `Chapter ${ch}` }), el('p', { className: 'facts', textContent: `Canto ${c}, chapter ${ch}` }), pick, body); $('read').scrollTop = 0; steps.put(body); foot(); scroller.open('bhagavatham');
 }
 // Where reading goes on the next time.
 const remember = () => { if (at.ch && shown) store.set('last', `${at.c}.${at.ch}${steps.now ? '.' + x0[steps.now - 1][0] : ''}`); };
 function beside(d) { let { c, ch } = at; const all = info.about.slokas; ch += d; if (ch < 1) { c--; ch = all[c - 1]?.length; } else if (ch > all[c - 1].length) { c++; ch = 1; } return all[c - 1] ? `${c}.${ch}` : ''; }
 function foot() {
   const step = (d, text) => { const to = beside(d); return el('button', { type: 'button', className: 'step', textContent: text, ariaLabel: d < 0 ? 'Previous chapter' : 'Next chapter', disabled: !to, onclick: () => go(to, true) }); };
-  $('foot').replaceChildren(el('div', { id: 'nav' }, el('button', { type: 'button', textContent: 'Home', onclick: () => go('home') }), el('button', { type: 'button', id: 'back', textContent: 'Back', disabled: !history.state?.i, onclick: back }), el('i'), step(-1, '‹'), step(1, 'Next ›')));
+  $('foot').replaceChildren(el('div', { id: 'nav' }, el('button', { type: 'button', id: 'home', textContent: 'Home', onclick: () => go('home') }), el('button', { type: 'button', id: 'back', textContent: 'Back', disabled: !history.state?.i, onclick: back }), scroller.start, scroller.bar, el('i'), step(-1, '‹'), step(1, 'Next ›')));
 }
 function welcome() {
   shown = ''; $('foot').replaceChildren();
@@ -150,9 +152,10 @@ function route(top) {
   if (to.startsWith('q=')) { let q = ''; try { q = decodeURIComponent(to.slice(2)); } catch {} if ($('q').value.trim() !== q) $('q').value = q; at = {}; }
   else { const [c = 0, ch = 0, n = 0] = to.split('.').map(Number); at = all?.[c - 1] ? { c, ch: all[c - 1][ch - 1] ? ch : 0, n } : {}; if (!at.ch) $('q').value = ''; }
   if (at.ch) { draw(); if (had !== at.c) $('left').scrollTop = 0; return chapter(top); }
-  document.body.classList.remove('reading'); welcome(); draw(); $('left').scrollTop = top || 0;
+  scroller.open(null); document.body.classList.remove('reading'); welcome(); draw(); $('left').scrollTop = top || 0;
 }
-steps = makeSteps(el, $('read'), () => false, { one: 'sloka', many: 'slokas', whole: 'chapter' });
+scroller = makeScroller($('read'), store, el, on => $('foot').classList.toggle('rolling', on)); // the same as in the songs, with one speed for the whole book
+steps = makeSteps(el, $('read'), () => scroller.playing, { one: 'sloka', many: 'slokas', whole: 'chapter' });
 addEventListener('popstate', e => route(e.state?.top));
 // Typing goes to the results. Each further letter changes that same page, but a search something was opened from is kept for Back.
 function search() {
@@ -207,4 +210,4 @@ $('newer').onclick = () => location.reload();
 info = await K.loadInfo(); open = !!info.about; route();
 if (ready) await check();
 addEventListener('pagehide', remember);
-document.addEventListener('visibilitychange', () => { if (document.hidden) remember(); else if (!busy) check(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) remember(); else if (!busy && !scroller.playing) check(); });

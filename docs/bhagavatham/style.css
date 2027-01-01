@@ -6,14 +6,14 @@
 #list .no{display:flex;gap:14px;align-items:baseline}#list .no i{font-style:normal;font-weight:700;color:var(--red);flex:none;min-width:52px;font-size:17px;font-variant-numeric:tabular-nums}#list .no>span{flex:1;color:var(--ink)}
 #list .ask{padding:14px 16px;border-top:1px solid var(--line)}#list .ask button{border:0;border-radius:10px;background:var(--band);color:#fff;font-weight:700;text-align:center;min-height:50px}
 #letters{display:flex;gap:6px;margin:12px 0 4px}#letters button{border:1px solid var(--line);border-radius:8px;background:none;padding:0 14px}#letters [aria-pressed=true]{background:var(--band);border-color:var(--band);color:#fff;font-weight:700}
-#slokas{font-size:var(--size,20px);line-height:1.6;overflow-wrap:anywhere}
 .sloka{display:grid;grid-template-columns:2.1em 1fr;padding:12px 0;border-top:1px solid var(--line);scroll-margin-top:80px}.sloka:first-child{border-top:0}
 .sloka>b{color:var(--red);font-variant-numeric:tabular-nums}.sloka p{margin:0;padding-left:1em;text-indent:-1em}.sloka [lang=sa]+[lang=en]{margin-top:.6em}
 .sloka.here{background:var(--pick);box-shadow:-10px 0 0 var(--pick),10px 0 0 var(--pick)}
 .sloka.close{display:block;color:var(--soft);font-size:.85em}
-#nav{display:flex;gap:8px;padding:8px 0;align-items:center}#nav i{flex:1}#nav button{min-height:46px;border:1px solid var(--soft);border-radius:10px;background:none;padding:0 14px}
-#nav #back{max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #space,#publish{border-top:1px solid var(--line);margin-top:14px}#used,#now{margin:4px 0 10px}#publish .pick{text-align:center;padding:8px 12px}#found{font-weight:700}
 /* On a phone the search stays at the top while reading, without the title. */
 @media(max-width:760px){[data-app=bhagavatham] .reading header{display:flex;gap:8px;align-items:center;padding:6px 10px}.reading header .name{display:none}.reading header .top{order:2;margin:0}.reading header .box{flex:1}.reading header #q{height:44px;font-size:17px;padding-left:12px}.reading header #clear{top:0}}
-#nav button:disabled{opacity:.35}
+/* While it scrolls by itself, the speed buttons take the place of Home. */
+#foot.rolling #home{display:none}
+@media(max-width:420px){#nav #home,#nav #back{padding:0 9px}}
+@media(max-width:374px){#letters{gap:4px}#letters button{padding:0 9px}#nav #home,#nav #back{padding:0 5px;font-size:15px}#nav .go{width:54px;font-size:14px}#nav .step{min-width:38px;padding:0 6px}#nav .step:last-child{min-width:66px}}
