@@ -238,3 +238,7 @@ a.row{text-decoration:none;color:inherit}
 .row.sliding{transition:transform .15s}.row.lifted{position:relative;z-index:2;background:var(--pick);box-shadow:0 4px 16px #0005}.lifted button{background:none}
 @media(prefers-reduced-motion:reduce){.row.sliding{transition:none}}
 @media(max-width:419px){.name:has(#code:not([hidden])) img{display:none}} /* room for the passcode beside the buttons */
+/* The verse that was searched for, and the way back to a list. */
+#lyrics .here{background:var(--pick);box-shadow:-10px 0 0 var(--pick),10px 0 0 var(--pick)}.ln>b{display:inline!important;color:var(--red)}
+#picks{position:sticky;top:0;z-index:1;background:var(--bg);padding-bottom:8px}#adding:not([hidden])~#picks{position:static}
+#picks #back-to{background:none;color:var(--red);border-color:var(--line)}

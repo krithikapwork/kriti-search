@@ -18,6 +18,10 @@ The book and lists are kept in a "Kriti Search App" folder in that account's Dri
 
 If you change the script later, use **Deploy > Manage deployments > Edit > New version** so the address stays the same.
 
+## Going to a verse
+
+A song's name and a number, such as `thiruppavai 15` or `gita 2-47`, goes straight to that verse (`docs/verses.js`). It works for any song whose verses are numbered, in front (`15.`) or at the end (`|| 2-47 ||`).
+
 ## English, Tamil and Sanskrit
 
 The songbook comes as two PDFs: one in English letters, and one in Tamil and Devanagari letters. Choose both together in **☰ > Add songs**. Songs are matched by number, and each song then has a switch between the letters it is printed in. Search works in any of the three.

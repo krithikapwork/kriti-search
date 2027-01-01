@@ -1,9 +1,10 @@
-import { prepare, search, mark, words, sound } from './search.js';
+import { prepare, mark, words, sound } from './search.js';
 import { makeSplit } from './split.js';
 import { draggable } from './drag.js';
 import { makePlayer, tunesOf, tuneAt } from './player.js';
 import { makeGroups, findGroups, inOrder, FACETS, hasVideo, hasAudio, withAudio } from './groups.js';
 import { makeSeries, beside } from './series.js';
+import * as V from './verses.js';
 import { makeScroller } from './scroll.js';
 import * as W from './who.js';
 import { compare, choose, asNew, fill, missing, take } from './compare.js';
@@ -37,7 +38,8 @@ function more() {
     const b = el('button', {}, el('b', {}, ...ear(h.s), ...marked(h.s.title, found.sounds)));
     b.dataset.id = h.s.id;
     if (h.s.id === open) b.setAttribute('aria-current', 'true');
-    if (h.line) b.append(el('span', { className: 'ln' }, ...marked(h.line, found.sounds)));
+    if (h.verse) b.dataset.hit = shown + i;
+    if (h.line) b.append(el('span', { className: 'ln' }, ...(h.verse ? [el('b', { textContent: V.verseName(h.verse) }), h.line] : marked(h.line, found.sounds))));
     b.append(el('span', { textContent: [h.s.deity, h.s.ragam, place(h.s)].filter(Boolean).join(' · ') }));
     frag.append(target ? el('li', { className: 'row' }, b, addButton(h.s)) : mayAdd() ? el('li', { className: 'row' }, b, starButton(h.s)) : el('li', {}, b));
   }
@@ -48,6 +50,7 @@ const chosen = () => picks.map(k => groups.byKey.get(k));
 const count = (n, one, many = one + 's') => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 const label = g => g.facet === 'series' || /^main:(youtube|custom|edited)$/.test(g.key) ? g.name : `${FACETS[g.facet]}: ${g.name}`;
 function pick(g, alone) {
+  if (facet === g.facet) listAt = { key: g.key, q: $('q').value, top: $('left').scrollTop };
   picks = [...(alone ? [] : picks.filter(k => groups.byKey.get(k).facet !== g.facet)), g.key];
   facet = listId = null; advanced = false; $('q').value = ''; update(); go('');
 }
@@ -72,7 +75,7 @@ function update() {
   $('tabs').querySelector('[data-facet=series]').hidden = !groups.all.some(g => g.facet === 'series');
   $('q').placeholder = facet && facet !== 'lists' ? `Find a ${FACETS[facet].toLowerCase()}` : 'Title, lyrics or page number';
   $('picks').hidden = !picks.length;
-  $('picks').replaceChildren(...chosen().map(g => el('button', { textContent: label(g) + ' ×', ariaLabel: 'Remove ' + label(g), onclick() { picks = picks.filter(k => k !== g.key); update(); } })));
+  $('picks').replaceChildren(...backTo(), ...chosen().map(g => el('button', { textContent: label(g) + ' ×', ariaLabel: 'Remove ' + label(g), onclick() { picks = picks.filter(k => k !== g.key); update(); } })));
   $('list').replaceChildren(); $('left').scrollTop = 0;
   facet === 'lists' ? showLists() : facet ? browse(q) : results(q);
   try { sessionStorage.setItem(TAB + '-view', JSON.stringify({ q, picks, facet, listId, target })); } catch {}
@@ -273,7 +276,7 @@ function browse(q) {
     .map(g => ({ g, n: others.length ? [...g.songs].filter(id => others.every(o => o.songs.has(id))).length : g.songs.size })).filter(r => r.n);
   if (facet !== 'category' && facet !== 'ragam' && facet !== 'album' && facet !== 'series') rows.sort((a, b) => b.n - a.n);
   $('also').hidden = true;
-  if (q.trim()) { found = pickedFirst(search(ix, q), chosen()); if (found.first) found.heads = { ...found.heads, 0: chosen().length ? `Songs in ${chosen().map(g => g.name).join(' + ')}, ${found.first.toLocaleString()}` : `Songs, ${found.first.toLocaleString()}` }; }
+  if (q.trim()) { found = pickedFirst(V.find(ix, q), chosen()); if (found.first) found.heads = { ...found.heads, 0: chosen().length ? `Songs in ${chosen().map(g => g.name).join(' + ')}, ${found.first.toLocaleString()}` : `Songs, ${found.first.toLocaleString()}` }; }
   const songs = q.trim() && found.hits.length;
   $('count').replaceChildren(el('span', { textContent: rows.length ? count(rows.length, FACETS[facet].toLowerCase(), { category: 'categories', deity: 'deities', series: 'numbered series' }[facet]) : songs ? `No ${FACETS[facet].toLowerCase()} by that name` : 'Nothing by that name here.' }), el('button', { id: 'reset', textContent: 'Close list', onclick() { facet = null; $('q').value = ''; update(); } }));
   $('list').append(...rows.map(({ g, n }) => { const b = el('button', { className: 'val' }, el('b', { textContent: g.name }), el('span', { textContent: n.toLocaleString() })); b.dataset.group = g.key; return el('li', {}, b); }));
@@ -289,8 +292,8 @@ function pickedFirst(r, inside) {
 function results(q) {
   const inside = chosen();
   const { open: opened, also } = q.trim() ? findGroups(groups, q) : { open: null, also: inside.length === 1 && inside[0].parts?.length > 1 ? inside[0].parts : [] };
-  const asGroup = opened && titlesOnly !== q ? opened : null;
-  found = q.trim() && !asGroup ? search(ix, q) : { hits: ix.sorted, sounds: [] };
+  const asGroup = opened && !(V.asked(q) && V.find(ix, q).verse) && titlesOnly !== q ? opened : null;
+  found = q.trim() && !asGroup ? V.find(ix, q) : { hits: ix.sorted, sounds: [] };
   if (asGroup) found = { ...found, hits: found.hits.filter(h => asGroup.songs.has(h.s.id)) };
   if (inside.length) found = q.trim() ? pickedFirst(found, inside) : { ...found, hits: inOrder(found.hits.filter(h => inside.every(g => g.songs.has(h.s.id))), inside) };
   const n = found.hits.length, first = found.first ?? n;
@@ -304,6 +307,16 @@ function results(q) {
 }
 const SCRIPTS = [['lyrics', 'English'], ['tamil', 'தமிழ்'], ['sanskrit', 'संस्कृत']];
 const go = id => { location.hash = id ? 'song-' + id : 'songs'; };
+// A search for "thiruppavai 15" has verses in its list. Opening one goes to its place in the song, and stays there when the letters are changed.
+let verse = null;
+function openHit(h) { verse = h.verse ? { id: h.s.id, ...h.verse } : null; if (open === h.s.id) show(); else go(h.s.id); }
+// Back from one series, ragam and so on to the list it was picked from, at the same place.
+let listAt = null; // where that list was
+function backTo() {
+  const g = groups.byKey.get(picks.at(-1)); if (!g || g.main || !FACETS[g.facet]) return [];
+  return [el('button', { id: 'back-to', textContent: `‹ All ${MANY[g.facet]}`, onclick() { const was = listAt?.key === g.key ? listAt : null; picks = picks.slice(0, -1); listId = null; facet = g.facet; $('q').value = was?.q || ''; update(); go(''); if (was) $('left').scrollTop = was.top; } })];
+}
+const MANY = { category: 'categories', ragam: 'ragams', deity: 'deities', composer: 'composers', language: 'languages', album: 'albums', series: 'numbered series' };
 const setQuery = q => { facet = listId = null; picks = []; $('q').value = q; update(); };
 
 let scroller = null, player = null;
@@ -362,14 +375,17 @@ function show() {
   const lyrics = el('div', { id: 'lyrics', lang: { tamil: 'ta', sanskrit: 'sa' }[kind] || '' });
   let first = null;
   // Only words of real length are marked in the lyrics, so short ones don't speckle the page.
+  if (verse?.id !== s.id) verse = null;
+  const spot = verse && V.whereIs(s[kind], verse);
   const sounds = kind === 'lyrics' ? found.sounds.filter(x => x.length > 2) : [];
-  for (const l of s[kind].split('\n')) {
+  for (const [i, l] of s[kind].split('\n').entries()) {
     if (!l.trim()) { lyrics.append(el('div', { className: 'gap' })); continue; }
     const p = el('p', {}, ...marked(l.trim(), sounds));
     p.style.setProperty('--in', l.length - l.trimStart().length);
     if (/^\s*(pallavi|anupallavi|charaNam|nAmAvaLi|shlOkam|பல்லவி|அனுபல்லவி|சரணம்|நாமாவளி|ஶ்லோகம்|पल्लवि|अनुपल्लवि|चरणम्|नामावलि|श्लोकम्|\(.*kAlam\))\s*$/i.test(l)) p.className = 'part';
     lyrics.append(p);
-    if (!first && at >= 0 && found.hits[at].line === l.trim()) first = p;
+    if (spot && i >= spot.from && i <= spot.to) { p.classList.add('here'); if (i === spot.from) first = p; }
+    if (!spot && !first && at >= 0 && found.hits[at].line === l.trim()) first = p;
   }
   const goal = target && getList(target);
   const add = goal ? [addButton(s)] : [];
@@ -400,7 +416,7 @@ function show() {
   const cats = mine.filter(g => g.facet === 'category' || g.facet === 'album');
   if (cats.length) read.append(el('div', { className: 'gap' }), el('p', { className: 'facts', textContent: 'Found in' }), el('div', { className: 'cats' }, ...cats.map(g => el('button', { textContent: g.name, onclick: () => pick(g, true) }))));
   scroller.open(s.id); player.move(s);
-  if (first) first.scrollIntoView({ block: 'center' });
+  if (first) { if (spot) first.style.scrollMarginTop = (dock.offsetHeight + 12) + 'px'; first.scrollIntoView({ block: spot ? 'start' : 'center' }); }
   // After an update, carry on from the same place.
   let was = null; try { was = JSON.parse(sessionStorage.getItem(TAB + '-at')); sessionStorage.removeItem(TAB + '-at'); } catch {}
   if (was?.id === s.id) read.scrollTop = was.top;
@@ -409,9 +425,9 @@ function show() {
 $('left').after(makeSplit(el, store, { key: 'kirtan-side', name: 'Width of the song list', now: () => $('left').offsetWidth, limits: () => [300, innerWidth - 420], set: v => v ? root.style.setProperty('--side', v + 'px') : root.style.removeProperty('--side') }));
 const size = +store.get('kirtan-size'); if (size) root.style.setProperty('--size', size + 'px');
 $('q').addEventListener('input', () => { if (facet === 'lists') facet = listId = null; update(); });
-$('q').addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (facet && facet !== 'lists') { $('list').querySelector('button')?.click(); return; } if (found.hits[0]) { go(found.hits[0].s.id); e.target.blur(); } });
+$('q').addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (facet && facet !== 'lists') { $('list').querySelector('button')?.click(); return; } if (found.hits[0]) { openHit(found.hits[0]); e.target.blur(); } });
 $('clear').onclick = () => { setQuery(''); $('q').focus(); };
-$('list').onclick = e => { const d = e.target.closest('button')?.dataset; if (d?.group) pick(groups.byKey.get(d.group)); else if (d?.list) openList(d.list); else if (d?.id) go(d.id); };
+$('list').onclick = e => { const d = e.target.closest('button')?.dataset; if (d?.group) pick(groups.byKey.get(d.group)); else if (d?.list) openList(d.list); else if (d?.hit) openHit(found.hits[d.hit]); else if (d?.id) { verse = null; go(d.id); } };
 $('more').onclick = () => { advanced = !advanced; facet = listId = null; update(); };
 $('lists').onclick = () => { const on = facet === 'lists'; facet = on ? null : 'lists'; listId = target = null; $('q').value = ''; go(''); update(); if (on === false) look(); };
 $('left').addEventListener('scroll', e => { const t = e.target; if ((!facet || $('q').value.trim()) && shown < found.hits.length && t.scrollTop + t.clientHeight > t.scrollHeight - 600) more(); });

@@ -1,8 +1,9 @@
-import { prepare, search, mark, sound, words } from '../search.js';
+import { prepare, mark, sound, words } from '../search.js';
 import { makeGroups, findGroups, inOrder, hasVideo, FACETS } from '../groups.js';
 import { makeScroller } from '../scroll.js';
 import { makePlayer, tunesOf } from '../player.js';
 import { makeSeries, beside } from '../series.js';
+import * as V from '../verses.js';
 import { makeSplit } from '../split.js';
 import { load, save, clearAll, convert } from './book.js';
 import { ready, syncShelf, getCollection, putCollection, getEveryday, putEveryday, putLists } from './google.js';
@@ -27,6 +28,16 @@ const marked = (text, sounds) => mark(text, sounds).map(p => p.on ? el('mark', {
 const label = g => g.main || g.facet === 'series' ? g.name : `${FACETS[g.facet]}: ${g.name}`;
 const picked = () => picks.map(k => groups.byKey.get(k));
 const go = id => { location.hash = id ? 'song-' + id : 'songs'; };
+// A search for "thiruppavai 15" has verses in its list. Opening one goes to its place in the song, and stays there when the letters are changed.
+let verse = null;
+function openHit(h) { verse = h.verse ? { id: h.s.id, ...h.verse } : null; if (open === h.s.id) show(); else go(h.s.id); }
+// Back from one series, ragam and so on to the list it was picked from, at the same place.
+let listAt = null; // where that list was
+function backTo() {
+  const g = groups.byKey.get(picks.at(-1)); if (!g || g.main || !FACETS[g.facet]) return [];
+  return [el('button', { id: 'back-to', textContent: `‹ All ${MANY[g.facet]}`, onclick() { const was = listAt?.key === g.key ? listAt : null; picks = picks.slice(0, -1); at = null; facet = g.facet; $('q').value = was?.q || ''; update(); go(''); if (was) $('left').scrollTop = was.top; } })];
+}
+const MANY = { category: 'categories', ragam: 'ragams', deity: 'deities', composer: 'composers', language: 'languages', album: 'albums', series: 'numbered series' };
 $('everyday').href = EVERYDAY_APP;
 
 // ---- The list ----
@@ -38,7 +49,8 @@ function more() {
     if (found.heads?.[shown + i]) frag.append(el('li', { className: 'head', textContent: found.heads[shown + i] }));
     const b = el('button', {}, el('b', {}, ...ear(h.s), ...marked(h.s.title, found.sounds)));
     b.dataset.id = h.s.id; if (h.s.id === open) b.setAttribute('aria-current', 'true');
-    if (h.line) b.append(el('span', { className: 'ln' }, ...marked(h.line, found.sounds)));
+    if (h.verse) b.dataset.hit = shown + i;
+    if (h.line) b.append(el('span', { className: 'ln' }, ...(h.verse ? [el('b', { textContent: V.verseName(h.verse) }), h.line] : marked(h.line, found.sounds))));
     b.append(el('span', { textContent: [h.s.deity, h.s.ragam, h.s.composer, h.s.page && 'p. ' + h.s.page].filter(Boolean).join(' · ') }));
     const star = () => el('button', { className: 'star' }); // filled in by `stars`
     frag.append(choosing ? el('li', { className: 'row' }, el('label', { className: 'box1' }, el('input', { type: 'checkbox', value: h.s.id, checked: chosen.has(h.s.id), ariaLabel: 'Choose ' + h.s.title })), b) : el('li', { className: 'row' }, b, star()));
@@ -46,6 +58,7 @@ function more() {
   shown += 60; $('list').append(frag); stars();
 }
 function pick(g, alone) {
+  if (facet === g.facet) listAt = { key: g.key, q: $('q').value, top: $('left').scrollTop };
   picks = [...(alone ? [] : picks.filter(k => groups.byKey.get(k).facet !== g.facet)), g.key];
   at = facet = null; advanced = false; exact = false; $('q').value = ''; update(); go('');
 }
@@ -58,7 +71,7 @@ function update() {
   $('with-audio').setAttribute('aria-pressed', picks.includes(AUDIO)); $('tabs').querySelector('[data-facet=series]').hidden = !groups.all.some(g => g.facet === 'series');
   $('q').placeholder = facet ? `Find a ${FACETS[facet].toLowerCase()}` : 'Title, lyrics or page number';
   $('picks').hidden = !picks.length;
-  $('picks').replaceChildren(...picked().map(g => el('button', { textContent: label(g) + ' ×', ariaLabel: 'Remove ' + label(g), onclick() { picks = picks.filter(k => k !== g.key); update(); } })));
+  $('picks').replaceChildren(...backTo(), ...picked().map(g => el('button', { textContent: label(g) + ' ×', ariaLabel: 'Remove ' + label(g), onclick() { picks = picks.filter(k => k !== g.key); update(); } })));
   $('list').replaceChildren(); $('left').scrollTop = 0;
   $('folders').setAttribute('aria-pressed', !!at); drawNext(q);
   at === 'all' ? showFolders() : at ? showFolder() : facet ? browse(q) : results(q);
@@ -78,8 +91,8 @@ function browse(q) {
 function results(q) {
   const inside = picked(), has = h => inside.every(g => g.songs.has(h.s.id)), typed = !!q.trim();
   const { open: opened, also } = typed ? findGroups(groups, q) : { open: null, also: inside.length === 1 && inside[0].parts?.length > 1 ? inside[0].parts : [] };
-  const asGroup = opened && titlesOnly !== q && !exact ? opened : null;
-  found = typed && !asGroup ? search(ix, q) : { hits: ix.sorted, sounds: [] };
+  const asGroup = opened && !(V.asked(q) && V.find(ix, q).verse) && titlesOnly !== q && !exact ? opened : null;
+  found = typed && !asGroup ? V.find(ix, q) : { hits: ix.sorted, sounds: [] };
   if (asGroup) found = { ...found, hits: found.hits.filter(h => asGroup.songs.has(h.s.id)) };
   // Songs whose title has the very words typed, in any spelling: "anna" without "ananda".
   const keys = words(q).map(sound), named = typed && !asGroup && keys.length ? found.hits.filter(h => { const t = new Set(words(h.s.title).map(sound)); return keys.every(k => t.has(k)); }) : [];
@@ -254,11 +267,14 @@ function show() {
   const kinds = SCRIPTS.filter(([k]) => s[k]), want = store.get('script'), kind = kinds.some(([k]) => k === want) ? want : kinds[0]?.[0] || 'lyrics';
   const letters = kinds.length > 1 ? [el('div', { id: 'script', role: 'group', ariaLabel: 'Letters' }, ...kinds.map(([k, name]) => { const b = el('button', { textContent: name, onclick() { store.set('script', k); show(); } }); b.setAttribute('aria-pressed', k === kind); return b; }))] : [];
   const lyrics = el('div', { id: 'lyrics', lang: { tamil: 'ta', sanskrit: 'sa' }[kind] || '' }), sounds = kind === 'lyrics' ? found.sounds.filter(x => x.length > 2) : []; let first = null;
-  for (const l of s[kind].split('\n')) {
+  if (verse?.id !== s.id) verse = null;
+  const spot = verse && V.whereIs(s[kind], verse);
+  for (const [i, l] of s[kind].split('\n').entries()) {
     if (!l.trim()) { lyrics.append(el('div', { className: 'gap' })); continue; }
     const p = el('p', {}, ...marked(l.trim(), sounds)); p.style.setProperty('--in', l.length - l.trimStart().length);
     if (/^\s*(pallavi|anupallavi|charaNam|nAmAvaLi|shlOkam|பல்லவி|அனுபல்லவி|சரணம்|நாமாவளி|ஶ்லோகம்|पल्लवि|अनुपल्लवि|चरणम्|नामावलि|श्लोकम्|\(.*kAlam\))\s*$/i.test(l)) p.className = 'part';
-    lyrics.append(p); if (!first && pos >= 0 && found.hits[pos].line === l.trim()) first = p;
+    lyrics.append(p); if (spot && i >= spot.from && i <= spot.to) { p.classList.add('here'); if (i === spot.from) first = p; }
+    if (!spot && !first && pos >= 0 && found.hits[pos].line === l.trim()) first = p;
   }
   if (!kinds.length) lyrics.append(el('p', { textContent: `No English words could be read for this song. They may be on page ${s.page} of the PDF.` }));
   sizes.replaceChildren(el('button', { textContent: 'A−', ariaLabel: 'Smaller text', onclick: size(-2) }), el('button', { textContent: 'A+', ariaLabel: 'Larger text', onclick: size(2) }));
@@ -269,7 +285,7 @@ function show() {
   const cats = mine.filter(g => g.facet === 'category' || g.facet === 'album');
   if (cats.length) read.append(el('div', { className: 'gap' }), el('p', { className: 'facts', textContent: 'Found in' }), el('div', { className: 'cats' }, ...cats.map(g => el('button', { textContent: g.name, onclick: () => pick(g, true) }))));
   scroller.open(s.id); player.move(s);
-  if (first) first.scrollIntoView({ block: 'center' });
+  if (first) { if (spot) first.style.scrollMarginTop = (dock.offsetHeight + 12) + 'px'; first.scrollIntoView({ block: spot ? 'start' : 'center' }); }
 }
 
 // ---- Copying into the everyday app ----
@@ -493,10 +509,10 @@ $('with-audio').onclick = () => {
 };
 let typing; // it is a big collection, so it is searched once the typing pauses
 $('q').addEventListener('input', () => { clearTimeout(typing); exact = false; at = null; $('clear').hidden = !$('q').value; typing = setTimeout(update, 180); });
-$('q').addEventListener('keydown', e => { if (e.key !== 'Enter') return; clearTimeout(typing); update(); if (facet) { $('list').querySelector('button')?.click(); return; } if (found.hits[0] && !choosing) go(found.hits[0].s.id); e.target.blur(); });
+$('q').addEventListener('keydown', e => { if (e.key !== 'Enter') return; clearTimeout(typing); update(); if (facet) { $('list').querySelector('button')?.click(); return; } if (found.hits[0] && !choosing) openHit(found.hits[0]); e.target.blur(); });
 $('clear').onclick = () => { $('q').value = ''; at = null; exact = false; clearTimeout(typing); update(); $('q').focus(); };
 $('more').onclick = () => { advanced = !advanced; at = facet = null; update(); };
-$('list').onclick = e => { const b = e.target.closest('button'), d = b?.dataset; if (b?.classList.contains('star')) { const s = byId.get(b.previousElementSibling.dataset.id); change(F.set(state.shelf, F.MARKS, [s], !marked1(s.id))); stars(); drawMarks(); if (!at && !$('q').value) drawNext(''); return; } if (d?.group) pick(groups.byKey.get(d.group)); else if (d?.id) go(d.id); };
+$('list').onclick = e => { const b = e.target.closest('button'), d = b?.dataset; if (b?.classList.contains('star')) { const s = byId.get(b.previousElementSibling.dataset.id); change(F.set(state.shelf, F.MARKS, [s], !marked1(s.id))); stars(); drawMarks(); if (!at && !$('q').value) drawNext(''); return; } if (d?.group) pick(groups.byKey.get(d.group)); else if (d?.hit) openHit(found.hits[d.hit]); else if (d?.id) { verse = null; go(d.id); } };
 $('left').addEventListener('scroll', e => { const t = e.target; if (!facet && shown < found.hits.length && t.scrollTop + t.clientHeight > t.scrollHeight - 600) more(); });
 $('left').after(makeSplit(el, store, { key: 'side', name: 'Width of the song list', now: () => $('left').offsetWidth, limits: () => [300, innerWidth - 420], set: v => v ? root.style.setProperty('--side', v + 'px') : root.style.removeProperty('--side') }));
 if (+store.get('size')) root.style.setProperty('--size', +store.get('size') + 'px');

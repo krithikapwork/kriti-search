@@ -202,3 +202,7 @@ padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-rig
 #script{display:flex;margin:14px 0 4px;border:1px solid var(--soft);border-radius:10px;overflow:hidden;width:max-content;max-width:100%}
 #script button{border:0;border-radius:0;background:none;padding:0 14px;min-height:46px;font-size:17px}#script button+button{border-left:1px solid var(--soft)}
 #script button[aria-pressed=true]{background:var(--band);color:#fff;font-weight:700}
+/* The verse that was searched for, and the way back to a list. */
+#lyrics .here{background:var(--pick);box-shadow:-10px 0 0 var(--pick),10px 0 0 var(--pick)}.ln>b{display:inline!important;color:var(--red)}
+#picks{position:sticky;top:0;z-index:1;background:var(--bg);padding-bottom:8px}
+#picks #back-to{background:none;color:var(--red);border-color:var(--line)}

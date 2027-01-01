@@ -28,3 +28,13 @@ test('songs with a YouTube link are a group of their own', async () => {
   for (const q of ['youtube', 'youtube songs', 'songs with youtube link', 'videos']) assert.deepEqual([...findGroups(g, q).open.songs], ['1', '3'], q);
   assert.equal(hasVideo({ video: 'https://youtu.be.evil.com/' }), false);
 });
+
+test('verses are found by number, in either way of printing them', async () => {
+  const V = await import('../docs/verses.js'), { prepare } = await import('../docs/search.js');
+  const s = (id, title, lyrics) => ({ id, title, lyrics, tags: [], deity: '', ragam: '', composer: '', language: '', page: 1 });
+  const ix = prepare([s('1', 'thiruppAvai - ANDAL', 'intro\n\n01. mArgazhi\nmore\n\n02. vaiyatthu\nlast'), s('2', 'bhagavadgIthA | 01 x', 'a b\nc d || 1-1 ||\ne f || 1-2 ||'), s('3', 'bhagavadgIthA | 02 y', 'g h || 2-1 ||\n\nsays\ni j\nk l || 2-2 ||')]);
+  const top = q => { const h = V.find(ix, q).hits[0]; return h && [h.s.id, h.line, h.verse?.n]; };
+  assert.deepEqual(top('tiruppavai 2'), ['1', 'vaiyatthu', 2]); assert.deepEqual(top('gita 2-2'), ['3', 'says', 2]); assert.deepEqual(top('gita 2 1'), ['3', 'g h || 2-1 ||', 1]);
+  assert.deepEqual(top('gita 2'), ['3', '', undefined]); assert.deepEqual(top('thiruppavai 9'), ['1', '', undefined]); // a song's own number, and a verse that isn't there
+  assert.deepEqual(V.whereIs('01. a\nb\n\n02. c\nd', { n: 2, ch: 0, k: 0 }), { n: 2, ch: 0, from: 3, to: 4 }); assert.equal(V.asked('page 15'), null);
+});
