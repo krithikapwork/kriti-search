@@ -17,9 +17,9 @@ test('a well-known part is found by name, in any spelling', () => {
   for (const [q, to] of [['gopika geehtma', '10.31.0'], ['gopi geet 9', '10.31.9'], ['venu geetam', '10.21.0'], ['bhramara githam', '10.47.12'], ['narayana kavacham', '6.8.0'], ['gajendra moksham', '8.2.0'], ['rukmini kalyanam', '10.52.0']]) assert.equal(at(q), to, q);
 });
 test('words are found across splits, spellings and letters', () => {
-  const cantos = new Map([[1, { 1: [[1, 'om namo bhagavathe vaasu dhevaaya', 'x'], [2, 'kRuShNam vandhe jagadh gurum\nthava kaThaamRutham thaptha jeevanam', 'y'], [0, 'shree haraye nama:', 'z']] }]]);
+  const cantos = new Map([[1, { 1: [[1, 'om namo bhagavathe vaasu dhevaaya', 'x'], [2, 'kRuShNam vandhe jagadh gurum\nthava geetha maaDhuryam pibaama', 'y'], [0, 'shree haraye nama:', 'z']] }]]);
   const got = q => words(q, cantos).hits.map(h => h.n);
-  assert.deepEqual(got('namo bhagavate vasudevaya'), [1]); assert.deepEqual(got('krishnam vande'), [2]); assert.deepEqual(got('tava kathamritam'), [2]); assert.deepEqual(got('कृष्णम् वन्दे'), [2]); assert.deepEqual(got('haraye namah'), []);
+  assert.deepEqual(got('namo bhagavate vasudevaya'), [1]); assert.deepEqual(got('krishnam vande'), [2]); assert.deepEqual(got('tava gita madhuryam'), [2]); assert.deepEqual(got('कृष्णम् वन्दे'), [2]); assert.deepEqual(got('haraye namah'), []);
   assert.equal(fold('kRuShNa'), fold('krishna'));
 });
 test('the two PDFs are only put together when they match', () => {
