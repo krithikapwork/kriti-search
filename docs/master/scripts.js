@@ -1,6 +1,9 @@
 // The master copy's own version of ../scripts.js, which also picks up YouTube links, and reads a book with English beside the song's own letters. Kept apart so that changing it can't affect the everyday app.
 // Reads the Tamil and Sanskrit book. Works from glyph numbers, because the PDF's own text is scrambled.
-import { TAMIL, DEVANAGARI } from '../glyphs.js';
+import { TAMIL, DEVANAGARI as COMMON } from '../glyphs.js';
+// Rarer letters of Sanskrit Text, which only the master PDF uses. Each was read from its shape, since the PDF's own labels for many are wrong.
+const RARE = `485|492ईं|498ऎ|505ॠ|538ऴ|546ग़|576ॄ|592ी\ue000|598े\ue000ं|607्रू|610द्दृ|620ह्रु|621ह्रू|627क्ख|643क्प्र|647क्म्य|656क्श्म|669क्स्त|678क्स्व|679ख्ख|683ख्व|685ग्न्य|690ग्र्य|702ङ्क्त्य|704ङ्क्त्व|722ङ्ग्य|724ङ्ग्व|731ङ्च|732ङ्ज|733ङ्त|746ङ्य|753ङ्ह|758च्छ्य|759च्छ्ल|760च्छ्व|761च्ञ|763च्म|775ज्ञ्य|778ज्म|786झ्र|789ञ्च्य|793ञ्छ्य|797ञ्ज्ञ|800ञ्ज्व|816ट्छ|818ट्ट्य|819ट्ठ|820ट्ण|821ट्त|822ट्त्र|827ट्म|830ट्श|834ट्स|839ट्स्व|845ड्घ|847ड्ज|854ड्द|859ड्भ|862ड्म|864ड्ल|865ड्व|869ढ्व|874त्क्ल|879त्ख|896त्प्ल|907त्ष|912त्स्त्र|917त्स्प|919त्स्फ|923त्स्र|925थ्न|928थ्र|937द्द्य|938द्द्र|941थ्व्य|945द्ध्र|951द्भ्य|953द्भ्व|968ध्र्य|970ध्व्य|978न्ख|981न्ग्र|983न्घ|997न्त्व्य|998न्त्स|1021न्ध्र्य|1037न्म्र|1038न्म्ल|1045न्व्र|1057न्स्म|1065प्क|1069प्छ|1071प्ण|1075प्त्र्य|1096फ्र|1098ब्ग्र|1101ब्त|1107ब्ब|1109ब्भ|1123भ्ल|1129म्न्य|1135म्फ|1138म्ब्र|1151म्व|1158ल्क्य|1160ल्ग्व|1164ल्द|1167ल्फ|1174ल्र|1176ल्ल्य|1182व्ण|1188व्व|1189व्ह|1196श्र्व|1202ष्क्र|1211ष्ट्र्य|1218ष्ण्व|1223ष्फ|1225ष्म्य|1229ष्ष|1231स्क्र|1244स्थ्य|1259स्व्य|1261स्स्य|1282क्|1288घ्|1291छ्|1292ज्व्|1294झ्|1302थ्|1316फ्|1321भ्|1326य्|1328ल्|1330ळ्|1332व्|1335श्|1336ष्|1352क्ष्|1355ग्न्|1362ज्ञ्|1363त्त्|1368ध्र्|1397य|1537स्त्थ|1562ग्ग|1564ग्ण`;
+export const DEVANAGARI = new Map([...COMMON, ...RARE.split('|').map(x => [parseInt(x), x.replace(/^\d+/, '')])]);
 
 // Letters come in the order they are drawn. These put them in the order they are spelled.
 export function tamil(s) {
@@ -38,7 +41,7 @@ async function pieces(page, OPS) {
       case OPS.showText: {
         const kind = /Latha/.test(font.name) ? 't' : /Sanskrit|Mangal/.test(font.name) ? 'd' : '';
         // The simple fonts hold only Latin letters and figures; the numbered ones hold the scripts.
-        const map = !font.composite ? null : /Latha/.test(font.name) ? TAMIL : /SanskritText/.test(font.name) ? DEVANAGARI : null;
+        const map = !font.composite ? null : /Latha/.test(font.name) ? TAMIL : /Sanskrit ?Text/.test(font.name) ? DEVANAGARI : null;
         let s = '', w = 0;
         for (const g of a[0]) {
           if (typeof g === 'number') { w -= g / 1000 * size; continue; }
@@ -88,7 +91,8 @@ export async function parseScripts(doc, OPS, onProgress = () => {}) {
     }
     rows.sort((a, b) => b.y - a.y);
     // Songs in both scripts have Tamil on the left and Devanagari on the right.
-    let last = null;
+    // The columns aren't level with each other, so each one's blank lines are found from its own last line.
+    let ends = {};
     for (const r of rows) {
       // Kept in the order they were written: vowel signs can sit to the left of the letter they follow.
       const plain = r.items.map(i => i.s).join('');
@@ -105,9 +109,9 @@ export async function parseScripts(doc, OPS, onProgress = () => {}) {
           const m = s.match(/^(Composer|Deity|IndexedLinks|Language|Ragam|Tags):\s*/); if (m) { col[side] = m[1].toLowerCase(); s = s.slice(m[0].length); }
           if (s && col[side] in about) about[col[side]] = `${about[col[side]]} ${s}`.trim();
         }
-        if (/^\s*Language:/.test(plain)) { start(); Object.assign(titles.at(-1), about); mode = 'body'; last = null; } continue; }
+        if (/^\s*Language:/.test(plain)) { start(); Object.assign(titles.at(-1), about); mode = 'body'; ends = {}; } continue; }
       if (mode !== 'body') continue;
-      titles.at(-1).words += (last !== null && last - r.y > 22 ? '\n' : '') + english(r.items) + '\n'; r.items.forEach(i => i.s.trim() && fonts.add(i.font));
+      const words = english(r.items); if (words) { titles.at(-1).words += (ends.e - r.y > 22 ? '\n' : '') + words + '\n'; ends.e = r.y; } r.items.forEach(i => i.s.trim() && fonts.add(i.font));
       // Figures and punctuation belong to the script beside them.
       let k = null, end = null;
       for (const i of r.items) {
@@ -124,11 +128,11 @@ export async function parseScripts(doc, OPS, onProgress = () => {}) {
         let s = '', end = null;
         for (const i of items) { if (end !== null && i.x - end > 6 && !/\s$/.test(s) && !/^\s/.test(i.s)) s += ' '; s += i.s; end = Math.max(end ?? 0, i.end); }
         const body = cur[k];
-        if (last !== null && last - r.y > 22 && body.length && body.at(-1)) body.push('');
+        if (ends[k] - r.y > 22 && body.length && body.at(-1)) body.push('');
         const left = k === 't' ? 18 : (cur.left = Math.min(cur.left ?? 999, first.x));
         body.push(' '.repeat(Math.min(8, Math.max(0, Math.round((first.x - left) / 6)))) + (k === 't' ? tamil(s) : devanagari(s)).replace(/[ \u200c\u00a0]+/g, ' ').trim());
+        ends[k] = r.y;
       }
-      last = r.y;
     }
   }
   const text = a => a.filter(l => !/^\s*\*{3}\s*$/.test(l)).join('\n').trim();

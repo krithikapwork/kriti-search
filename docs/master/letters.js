@@ -1,6 +1,7 @@
 // Makes a small file with a picture of every letter shape the PDF uses for Tamil and Sanskrit, to work out a font the app has no table for.
 // Word stores the wrong letter beside many shapes, so only the shape itself can be trusted. A few pages are added as examples.
-import { TAMIL, DEVANAGARI } from '../glyphs.js';
+import { TAMIL } from '../glyphs.js';
+import { DEVANAGARI } from './scripts.js';
 const SIZE = 48, EXAMPLES = 24;
 export async function letterFile(data, onProgress = () => {}, every = false) {
   const pdfjs = await import('../vendor/pdf.min.mjs'), { OPS } = pdfjs;
@@ -27,7 +28,7 @@ export async function letterFile(data, onProgress = () => {}, every = false) {
           if (font.composite) await document.fonts.load(`${SIZE}px "${font.loadedName}"`).catch(() => {});
         } else if (fn === OPS.showText && f) {
           f.uses++;
-          const known = every ? null : /Latha/.test(f.name) ? TAMIL : /SanskritText/.test(f.name) ? DEVANAGARI : null;
+          const known = every ? null : /Latha/.test(f.name) ? TAMIL : /Sanskrit ?Text/.test(f.name) ? DEVANAGARI : null;
           for (const g of a[0]) if (typeof g === 'object' && font.composite && !known?.has(g.originalCharCode)) {
             const l = f.letters[g.originalCharCode] ||= { says: {}, n: 0, width: g.width, shape: shape(font, g) };
             l.n++; if (l.says[g.unicode] || Object.keys(l.says).length < 6) l.says[g.unicode] = (l.says[g.unicode] || 0) + 1;
