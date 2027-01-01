@@ -97,3 +97,9 @@ test('a numbered series can be browsed in order, and leaves searches alone', () 
   assert.deepEqual(run.map(x => x.name), ['aShTapadi']); assert.deepEqual(inOrder([{ s: { id: 'a' } }, { s: { id: 'b' } }], run).map(h => h.s.id), ['b', 'a']);
   const r = findGroups(g, 'ashtapadi songs'); assert.equal(r.open.facet, 'category'); assert.ok(!r.also.some(x => x.facet === 'series'));
 });
+test('Tamil and Sanskrit letters are kept beside the English, and go along when a song is copied', async () => {
+  const { mixed } = await import('../docs/master/scripts.js'), { toCustom } = await import('../docs/master/copy.js');
+  const [s, plain] = collection([{ id: '7', title: 'a', words: 'krishna', tamil: 'கண்ணன்', sanskrit: 'कृष्ण' }, { id: '8', title: 'b', words: 'rama' }]);
+  assert.equal(s.tamil, 'கண்ணன்'); assert.equal(toCustom(s).sanskrit, 'कृष्ण'); assert.ok(!('tamil' in plain) && !('tamil' in toCustom(plain)));
+  assert.equal(mixed([{ words: 'x'.repeat(90) }]), true); assert.equal(mixed([{ words: 'SB 1.08.42' }]), false);
+});

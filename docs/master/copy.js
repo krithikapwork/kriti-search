@@ -3,7 +3,7 @@ import { closest, SAME, CLOSE } from '../similar.js';
 import { near } from '../search.js';
 const idThere = s => 'm' + s.id; // says which master song it came from, and stays when the song is edited there
 // As the everyday app keeps its own custom songs: they can be edited and deleted there, and stay when a new book is published.
-export const toCustom = s => ({ id: idThere(s), mine: true, title: s.title, lyrics: s.lyrics, photos: [], ragam: s.ragam, deity: s.deity, composer: s.composer, language: s.language, tags: [], index: '', video: s.video || '', page: 0 });
+export const toCustom = s => ({ id: idThere(s), mine: true, title: s.title, lyrics: s.lyrics, ...(s.tamil && { tamil: s.tamil }), ...(s.sanskrit && { sanskrit: s.sanskrit }), photos: [], ragam: s.ragam, deity: s.deity, composer: s.composer, language: s.language, tags: [], index: '', video: s.video || '', page: 0 });
 // Sorts the songs into: fresh, had (already there, whatever its number), and alike (another version, perhaps). `there` is the everyday song it matched.
 export async function plan(songs, everyday, onProgress) {
   const ids = new Map(everyday.map(s => [s.id, s])), out = { fresh: [], had: [], alike: [] }, rest = [];

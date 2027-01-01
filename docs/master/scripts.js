@@ -1,4 +1,4 @@
-// The master copy's own version of ../scripts.js, which also picks up YouTube links. Kept apart so that changing it can't affect the everyday app.
+// The master copy's own version of ../scripts.js, which also picks up YouTube links, and reads a book with English beside the song's own letters. Kept apart so that changing it can't affect the everyday app.
 // Reads the Tamil and Sanskrit book. Works from glyph numbers, because the PDF's own text is scrambled.
 import { TAMIL, DEVANAGARI } from '../glyphs.js';
 
@@ -50,19 +50,16 @@ async function pieces(page, OPS) {
         // A sign drawn on its own belongs to the letter before it, wherever it sits.
         const sign = out.length && /^[\ue000\u0900-\u0903\u093c\u0941-\u094d]+$/.test(s);
         if (sign) { out.at(-1).s += s; break; }
-        out.push({ x: m[4], y: m[5], end: m[4] + w * hs * m[0], h: Math.abs(size * m[3]), s, kind: map || kind === 'd' ? kind : '', font: font.name });
+        const seen = /[\u0b80-\u0bff]/.test(s) ? 't' : /[\u0900-\u097f]/.test(s) ? 'd' : ''; // letters in some other font
+        out.push({ x: m[4], y: m[5], end: m[4] + w * hs * m[0], h: Math.abs(size * m[3]), s, kind: map || kind === 'd' ? kind : seen, font: font.name });
       }
     }
   }
   return out;
 }
 
-// Is this a book with English beside the Tamil or Sanskrit? Its columns aren't Tamil and Sanskrit, so its words can't be used as those.
-export function mixed(songs) {
-  const n = (t, re) => (t.match(re) || []).length;
-  const odd = [...songs.values()].filter(s => { const t = `${s.tamil} ${s.sanskrit}`; return n(t, /[a-z]/gi) > .3 * n(t, /[a-z\u0900-\u097f\u0b80-\u0bff]/gi); }).length;
-  return odd > songs.size * .2;
-}
+// Is this a book with English beside the Tamil or Sanskrit, and not one of Tamil beside Sanskrit?
+export const mixed = titles => titles.filter(t => (t.words.match(/[a-z]/gi) || []).length > 60).length > titles.length * .2;
 // The part of a row that is in English letters, whatever font it is printed in. The other script's column goes, with its figures.
 export function english(items) {
   const parts = []; let end = null;
@@ -74,7 +71,7 @@ const HEAD = /^\s*(Composer|Deity|IndexedLinks|Language|Tags|Ragam):/;
 export async function parseScripts(doc, OPS, onProgress = () => {}) {
   const songs = new Map(), titles = [], fonts = new Set(); // titles: every song printed, { id, title, page, language, composer, deity, ragam, tags, indexedlinks, words }, with or without a number; words: its lines in English letters
   let cur = null, mode = '', title = '', edition = '', at = 0, col = {}, about = {};
-  const start = () => { const name = title.replace(/\s+/g, ' ').replace(/^\s*Title:\s*/, '').trim(), id = name.match(/\((\d+)\)\s*$/)?.[1] || ''; titles.push({ id, title: name.replace(/\s*\(\d+\)\s*$/, ''), page: at, words: '' }); cur = { t: [], d: [] }; if (id && !songs.has(id)) songs.set(id, cur); };
+  const start = () => { const name = title.replace(/\s+/g, ' ').replace(/^\s*Title:\s*/, '').trim(), id = name.match(/\((\d+)\)\s*$/)?.[1] || ''; titles.push({ id, title: name.replace(/\s*\(\d+\)\s*$/, ''), page: at, words: '' }); cur = { t: [], d: [] }; titles.at(-1).letters = cur; if (id && !songs.has(id)) songs.set(id, cur); };
   for (let p = 1; p <= doc.numPages; p++) {
     const page = await doc.getPage(p);
     if (p % 25 === 0) onProgress(p / doc.numPages);
@@ -115,7 +112,8 @@ export async function parseScripts(doc, OPS, onProgress = () => {}) {
       let k = null, end = null;
       for (const i of r.items) {
         const ink = i.s.trim();
-        if (ink && i.kind) k = i.kind; else if (ink && end !== null && i.x - end > 20) k = null;
+        // English is a column of its own here, and isn't wanted with the other letters.
+        if (/[a-z]/i.test(ink) && (!i.kind || /^[\x20-\x7e]+$/.test(ink))) k = 'e'; else if (ink && i.kind) k = i.kind; else if (ink && end !== null && i.x - end > 20) k = null;
         i.col = k; if (ink) end = i.end;
       }
       k = 't'; for (const i of [...r.items].reverse()) i.col ? k = i.col : i.col = k;
@@ -137,5 +135,6 @@ export async function parseScripts(doc, OPS, onProgress = () => {}) {
   const out = new Map();
   // A few songs are in English in both books, so they have no Tamil.
   for (const [id, s] of songs) out.set(id, { tamil: /[\u0b80-\u0bff]/.test(s.t) ? text(s.t) : '', sanskrit: text(s.d) });
-  return { edition, songs: out, titles, fonts: [...fonts], mixed: mixed(out) };
+  for (const t of titles) { const c = t.letters; delete t.letters; t.tamil = /[\u0b80-\u0bff]/.test(c.t) ? text(c.t) : ''; t.sanskrit = /[\u0900-\u097f]/.test(c.d) ? text(c.d) : ''; }
+  return { edition, songs: out, titles, fonts: [...fonts], mixed: mixed(titles) };
 }

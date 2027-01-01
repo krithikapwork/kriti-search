@@ -49,7 +49,7 @@ export function collection(titles) {
     const lyrics = (t.words || '').split('\n').map(l => l.replace(/\s+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').replace(/([^\n])\n(?=\d{1,3}\. )/g, '$1\n\n').trim();
     const id = t.id || 'x' + hash(t.title + '\n' + lyrics); if (seen.has(id)) continue;
     seen.add(id);
-    out.push({ id, title: t.title, page: t.page || 0, composer: t.composer || '', deity: t.deity || '', ragam: t.ragam || '', language: t.language || '', tags: list(t.tags), index: list(t.indexedlinks), video: videoLink(t.video || '') || '', lyrics });
+    out.push({ id, title: t.title, page: t.page || 0, composer: t.composer || '', deity: t.deity || '', ragam: t.ragam || '', language: t.language || '', tags: list(t.tags), index: list(t.indexedlinks), video: videoLink(t.video || '') || '', lyrics, ...(t.tamil && { tamil: t.tamil }), ...(t.sanskrit && { sanskrit: t.sanskrit }) });
   }
   return out;
 }

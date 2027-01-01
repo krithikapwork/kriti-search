@@ -228,8 +228,9 @@ const player = makePlayer(el, jump => {
 aside.append(player.box); $('read').append(dock);
 new ResizeObserver(() => { root.style.setProperty('--play', aside.offsetHeight + 'px'); if (player.busy && roomy.matches) $('list').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }); }).observe(aside);
 const fill = (...kids) => { for (const x of [...$('read').children]) if (x !== dock) x.remove(); $('read').append(...kids); };
-function arrange() { const t = $('title'); if (roomy.matches) { bar.replaceChildren(t, sizes); dock.prepend(bar); } else { bar.remove(); dock.after(t); $('lyrics').before(sizes); } }
+function arrange() { const t = $('title'); if (roomy.matches) { bar.replaceChildren(t, sizes); dock.prepend(bar); } else { bar.remove(); dock.after(t); ($('script') || $('lyrics')).before(sizes); } }
 roomy.addEventListener('change', () => { if (open) { arrange(); scroller.measure(); } });
+const SCRIPTS = [['lyrics', 'English'], ['tamil', 'தமிழ்'], ['sanskrit', 'संस्कृत']];
 function show() {
   if (!ix) return;
   const s = byId.get(decodeURIComponent(location.hash.replace('#song-', ''))), read = $('read');
@@ -249,18 +250,21 @@ function show() {
   const facts = el('p', { className: 'facts' }), mine = groups.all.filter(g => !g.main && g.songs.has(s.id));
   for (const k of ['deity', 'ragam', 'composer', 'language']) for (const g of mine.filter(g => g.facet === k)) facts.append(el('button', { textContent: g.name, title: 'Show all songs: ' + label(g), onclick: () => pick(g, true) }), ' · ');
   facts.append([s.page && 'page ' + s.page, /^\d+$/.test(s.id) && 'song ' + s.id].filter(Boolean).join(' · '));
-  const lyrics = el('div', { id: 'lyrics' }), sounds = found.sounds.filter(x => x.length > 2); let first = null;
-  for (const l of s.lyrics.split('\n')) {
+  // Lyrics open in the letters last chosen, or English if this song isn't written in those.
+  const kinds = SCRIPTS.filter(([k]) => s[k]), want = store.get('script'), kind = kinds.some(([k]) => k === want) ? want : kinds[0]?.[0] || 'lyrics';
+  const letters = kinds.length > 1 ? [el('div', { id: 'script', role: 'group', ariaLabel: 'Letters' }, ...kinds.map(([k, name]) => { const b = el('button', { textContent: name, onclick() { store.set('script', k); show(); } }); b.setAttribute('aria-pressed', k === kind); return b; }))] : [];
+  const lyrics = el('div', { id: 'lyrics', lang: { tamil: 'ta', sanskrit: 'sa' }[kind] || '' }), sounds = kind === 'lyrics' ? found.sounds.filter(x => x.length > 2) : []; let first = null;
+  for (const l of s[kind].split('\n')) {
     if (!l.trim()) { lyrics.append(el('div', { className: 'gap' })); continue; }
     const p = el('p', {}, ...marked(l.trim(), sounds)); p.style.setProperty('--in', l.length - l.trimStart().length);
-    if (/^\s*(pallavi|anupallavi|charaNam|nAmAvaLi|shlOkam|\(.*kAlam\))\s*$/i.test(l)) p.className = 'part';
+    if (/^\s*(pallavi|anupallavi|charaNam|nAmAvaLi|shlOkam|பல்லவி|அனுபல்லவி|சரணம்|நாமாவளி|ஶ்லோகம்|पल्लवि|अनुपल्लवि|चरणम्|नामावलि|श्लोकम्|\(.*kAlam\))\s*$/i.test(l)) p.className = 'part';
     lyrics.append(p); if (!first && pos >= 0 && found.hits[pos].line === l.trim()) first = p;
   }
-  if (!s.lyrics) lyrics.append(el('p', { textContent: `No English words could be read for this song. They may be on page ${s.page} of the PDF.` }));
+  if (!kinds.length) lyrics.append(el('p', { textContent: `No English words could be read for this song. They may be on page ${s.page} of the PDF.` }));
   sizes.replaceChildren(el('button', { textContent: 'A−', ariaLabel: 'Smaller text', onclick: size(-2) }), el('button', { textContent: 'A+', ariaLabel: 'Larger text', onclick: size(2) }));
   foot.replaceChildren(el('div', { id: 'nav' }, el('button', { id: 'back', textContent: 'Back', onclick: () => go('') }), scroller.start, scroller.bar, el('i'), step('Previous', -1), step('Next', 1)));
   const tunes = tunesOf(s); dock.hidden = false; bar.remove();
-  fill(el('h2', { id: 'title', textContent: s.title }), facts, ...(run ? [el('p', { id: 'in-series', className: 'facts' }, 'Part of ', el('button', { textContent: run.name, title: 'Show all of them', onclick: () => pick(groups.byKey.get(run.key), true) }), `, ${count(run.songs.length, 'song')}`)] : []), ...(tunes.length ? [el('button', { id: 'listen', className: 'listen', textContent: '🎧 Listen to this song', hidden: player.busy, onclick: () => player.open(s) })] : []), ...(hasVideo(s) ? [el('a', { className: 'watch', href: s.video, target: '_blank', rel: 'noopener', textContent: (tunes.length ? 'Open in' : '🎧 Listen on') + ' YouTube' })] : []), el('div', { className: 'own' }, el('span', { id: 'marks' }), el('button', { id: 'copy-one', textContent: 'Copy to Kriti Search', onclick: () => openCopy([s]) })), lyrics);
+  fill(el('h2', { id: 'title', textContent: s.title }), facts, ...(run ? [el('p', { id: 'in-series', className: 'facts' }, 'Part of ', el('button', { textContent: run.name, title: 'Show all of them', onclick: () => pick(groups.byKey.get(run.key), true) }), `, ${count(run.songs.length, 'song')}`)] : []), ...(tunes.length ? [el('button', { id: 'listen', className: 'listen', textContent: '🎧 Listen to this song', hidden: player.busy, onclick: () => player.open(s) })] : []), ...(hasVideo(s) ? [el('a', { className: 'watch', href: s.video, target: '_blank', rel: 'noopener', textContent: (tunes.length ? 'Open in' : '🎧 Listen on') + ' YouTube' })] : []), el('div', { className: 'own' }, el('span', { id: 'marks' }), el('button', { id: 'copy-one', textContent: 'Copy to Kriti Search', onclick: () => openCopy([s]) })), ...letters, lyrics);
   arrange(); drawMarks();
   const cats = mine.filter(g => g.facet === 'category' || g.facet === 'album');
   if (cats.length) read.append(el('div', { className: 'gap' }), el('p', { className: 'facts', textContent: 'Found in' }), el('div', { className: 'cats' }, ...cats.map(g => el('button', { textContent: g.name, onclick: () => pick(g, true) }))));
@@ -414,7 +418,7 @@ function useBook(b) {
 }
 const say = (text, part) => { $('say').textContent = text; $('bar').hidden = part === undefined; if (part !== undefined) $('bar').value = part; };
 const nothing = text => { $('count').textContent = text; };
-const contents = () => `${count(book.songs.length, 'song')} from ${book.edition || book.name}, ${(groups.byKey.get(AUDIO)?.songs.size || 0).toLocaleString()} with YouTube links`;
+const contents = () => `${count(book.songs.length, 'song')} from ${book.edition || book.name}, ${(groups.byKey.get(AUDIO)?.songs.size || 0).toLocaleString()} with YouTube links, ${book.songs.filter(s => s.tamil || s.sanskrit).length.toLocaleString()} in Tamil or Sanskrit letters`;
 function openMenu() {
   const inside = !!state.pass, mine = book?.from === 'pdf';
   $('join').hidden = inside || !ready; $('inside').hidden = !inside; $('book-title').textContent = inside ? 'Menu' : 'Sign in';
