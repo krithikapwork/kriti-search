@@ -410,11 +410,12 @@ function useBook(b) {
 }
 const say = (text, part) => { $('say').textContent = text; $('bar').hidden = part === undefined; if (part !== undefined) $('bar').value = part; };
 const nothing = text => { $('count').textContent = text; };
+const contents = () => `${count(book.songs.length, 'song')} from ${book.edition || book.name}, ${(groups.byKey.get(AUDIO)?.songs.size || 0).toLocaleString()} with YouTube links`;
 function openMenu() {
   const inside = !!state.pass, mine = book?.from === 'pdf';
   $('join').hidden = inside || !ready; $('inside').hidden = !inside; $('book-title').textContent = inside ? 'Menu' : 'Sign in';
   $('have').textContent = !ready ? 'This app isn’t connected to its Google script yet. See the README.' : !inside ? 'This is the private master copy, for publishers only. Members: your songs are in Kriti Search.'
-    : mine ? `This device has ${count(book.songs.length, 'song')} from ${book.edition || book.name}, not published yet.` : book ? `${count(book.songs.length, 'song')} from ${book.edition || book.name}. It works offline.` : 'No collection has been published yet. Choose the master PDF to start.';
+    : mine ? `This device is showing its own copy of a PDF: ${contents()}. It isn’t published, so other devices don’t have it.` : book ? `The published collection: ${contents()}. It works offline.` : 'No collection has been published yet. Choose the master PDF to start.';
   $('publish').hidden = $('drop').hidden = !mine; $('check').hidden = mine; $('pick-text').textContent = book ? 'Choose a newer master PDF' : 'Choose the master PDF';
   const left = Object.keys(state.unsent).length;
   $('only-here').hidden = !inside || !(state.alone || left); $('only-here').textContent = state.alone ? 'Bookmarks and folders are only on this device for now. To have them on your other devices too, copy the newer master script into your Google project and deploy a new version.' : 'Some changes to your bookmarks and folders haven’t been saved to Google yet. They will be when you’re next online.';
@@ -479,7 +480,8 @@ $('tabs').append(el('button', { id: 'with-audio', textContent: '🎧 Songs with 
 $('with-audio').onclick = () => {
   if (picks.includes(AUDIO)) { picks = picks.filter(k => k !== AUDIO); return update(); }
   const g = groups?.byKey.get(AUDIO); if (g) return pick(g);
-  at = facet = null; update(); nothing('None of these songs has a YouTube link yet. If this PDF was chosen before links were added, choose it again from the ☰ menu, then publish.');
+  at = facet = null; update(); nothing(book?.from === 'pdf' ? 'This device is showing its own copy of the PDF, which has no YouTube links and was never published. Tap ☰, then “Use the published collection instead”.'
+    : 'The published collection has no YouTube links yet. On the device that has them, tap ☰ and publish. Or choose the master PDF again here, then publish.');
 };
 let typing; // it is a big collection, so it is searched once the typing pauses
 $('q').addEventListener('input', () => { clearTimeout(typing); exact = false; at = null; $('clear').hidden = !$('q').value; typing = setTimeout(update, 180); });
