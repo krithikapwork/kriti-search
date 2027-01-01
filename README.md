@@ -22,6 +22,8 @@ If you change the script later, use **Deploy > Manage deployments > Edit > New v
 
 A song's name and a number, such as `thiruppavai 15` or `gita 2-47`, goes straight to that verse (`docs/verses.js`). It works for any song whose verses are numbered, in front (`15.`) or at the end (`|| 2-47 ||`).
 
+A song of ten or more long verses, such as thiruppAvai, also has ▲ ▼ and an index of its verses above the words (`docs/steps.js`).
+
 ## English, Tamil and Sanskrit
 
 The songbook comes as two PDFs: one in English letters, and one in Tamil and Devanagari letters. Choose both together in **☰ > Add songs**. Songs are matched by number, and each song then has a switch between the letters it is printed in. Search works in any of the three.

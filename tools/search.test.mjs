@@ -38,3 +38,9 @@ test('verses are found by number, in either way of printing them', async () => {
   assert.deepEqual(top('gita 2'), ['3', '', undefined]); assert.deepEqual(top('thiruppavai 9'), ['1', '', undefined]); // a song's own number, and a verse that isn't there
   assert.deepEqual(V.whereIs('01. a\nb\n\n02. c\nd', { n: 2, ch: 0, k: 0 }), { n: 2, ch: 0, from: 3, to: 4 }); assert.equal(V.asked('page 15'), null);
 });
+
+test('only a song with many long verses gets the verse arrows', async () => {
+  const { indexed } = await import('../docs/verses.js'), song = (n, lines, from = 1) => 'intro\n\n' + Array.from({ length: n }, (_, i) => [`0${i + from}. start ${i + from} *`, ...Array(lines - 1).fill('more')].join('\n')).join('\n\n');
+  const got = indexed(song(30, 8)); assert.equal(got.length, 30); assert.deepEqual([got[14].n, got[14].line, got[14].to - got[14].from], [15, 'start 15', 7]);
+  for (const t of [song(9, 8), song(30, 4), song(30, 8, 2), song(10, 8) + '\n\n' + song(3, 8), '']) assert.equal(indexed(t).length, 0);
+});

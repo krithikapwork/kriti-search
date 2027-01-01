@@ -40,3 +40,10 @@ export function find(ix, query) {
 // Where that verse is in the letters being read, or null.
 export const whereIs = (text, { n, ch, k }) => { const all = verses(text).filter(v => v.n === n && (!ch || !v.ch || v.ch === ch)); return all[k] || all[0] || null; };
 export const verseName = v => `Go to verse ${v.ch ? v.ch + '-' : ''}${v.n}: `;
+// The verses of a song long enough to need an index: numbered 1, 2, 3 and so on, ten or more, and usually five lines or longer. Otherwise none.
+export function indexed(text) {
+  const L = text.split('\n'), all = verses(text).filter(v => !v.ch);
+  if (all.length < 10 || all.some((v, i) => v.n !== i + 1)) return [];
+  const long = all.map(v => v.to - v.from + 1).sort((a, b) => a - b);
+  return long[all.length >> 1] < 5 ? [] : all.map(v => ({ ...v, line: L[v.from].replace(/^\s*\(?\d{1,3}[.)]\s*/, '').replace(/[\s*]+$/, '') }));
+}

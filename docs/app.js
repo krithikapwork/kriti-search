@@ -5,6 +5,7 @@ import { makePlayer, tunesOf, tuneAt } from './player.js';
 import { makeGroups, findGroups, inOrder, FACETS, hasVideo, hasAudio, withAudio } from './groups.js';
 import { makeSeries, beside } from './series.js';
 import * as V from './verses.js';
+import { makeSteps } from './steps.js';
 import { makeScroller } from './scroll.js';
 import * as W from './who.js';
 import { compare, choose, asNew, fill, missing, take } from './compare.js';
@@ -329,10 +330,11 @@ function arrange() {
   const title = $('title');
   if (roomy.matches) { bar.replaceChildren(title, sizes); dock.prepend(bar); } else { bar.remove(); dock.after(title); }
   if (letters) roomy.matches ? title.after(letters) : $('lead').after(letters);
-  if (note) roomy.matches ? aside.prepend(note) : $('lyrics').before(note);
-  if (!roomy.matches) $('lyrics').before(sizes); // below the note, right at the words
+  if (note) roomy.matches ? aside.prepend(note) : (steps.box.isConnected ? steps.box : $('lyrics')).before(note);
+  if (!roomy.matches) (steps.box.isConnected ? steps.box : $('lyrics')).before(sizes); // below the note, right at the words
 }
 roomy.addEventListener('change', () => { if (open) { arrange(); scroller.measure(); } });
+const steps = makeSteps(el, $('read'), () => !!scroller?.playing); // from verse to verse in a long song
 const dock = el('div', { id: 'dock' }); // stays in place when a song is drawn again, so a recording plays on
 
 function show() {
@@ -364,7 +366,7 @@ function show() {
   const at = found.hits.findIndex(h => h.s.id === s.id);
   // A numbered song goes on by its number. In a folder the folder's own order counts, and so does the list while songs are being added to one.
   const run = facet === 'lists' || target ? null : series.get(s.id);
-  const step = (label, d) => el('button', { className: d < 0 ? 'step back' : 'step', textContent: d < 0 ? '‹' : 'Next ›', ariaLabel: label + ' song', title: label + ' song', disabled: !beside(run, s, found.hits, d), onclick: () => go(beside(run, s, found.hits, d).id) });
+  const step = (label, d) => el('button', { className: d < 0 ? 'step back' : 'step', ariaLabel: label + ' song', title: label + ' song', disabled: !beside(run, s, found.hits, d), onclick: () => go(beside(run, s, found.hits, d).id) }, ...(d < 0 ? ['‹'] : ['Next', ...(steps.on ? [el('span', { textContent: ' song' })] : []), ' ›']));
   const size = d => () => { const v = Math.min(36, Math.max(14, (+store.get('kirtan-size') || 20) + d)); store.set('kirtan-size', v); root.style.setProperty('--size', v + 'px'); };
   const facts = el('p', { className: 'facts' });
   const mine = groups.all.filter(g => !g.main && g.songs.has(s.id));
@@ -373,7 +375,7 @@ function show() {
   // Lyrics open in the letters last chosen, or English if this song isn't written in those.
   const kinds = SCRIPTS.filter(([k]) => s[k]), want = store.get('kirtan-script'), kind = kinds.some(([k]) => k === want) ? want : 'lyrics';
   const lyrics = el('div', { id: 'lyrics', lang: { tamil: 'ta', sanskrit: 'sa' }[kind] || '' });
-  let first = null;
+  let first = null; const ps = []; // the paragraph of each line
   // Only words of real length are marked in the lyrics, so short ones don't speckle the page.
   if (verse?.id !== s.id) verse = null;
   const spot = verse && V.whereIs(s[kind], verse);
@@ -383,15 +385,16 @@ function show() {
     const p = el('p', {}, ...marked(l.trim(), sounds));
     p.style.setProperty('--in', l.length - l.trimStart().length);
     if (/^\s*(pallavi|anupallavi|charaNam|nAmAvaLi|shlOkam|பல்லவி|அனுபல்லவி|சரணம்|நாமாவளி|ஶ்லோகம்|पल्लवि|अनुपल्लवि|चरणम्|नामावलि|श्लोकम्|\(.*kAlam\))\s*$/i.test(l)) p.className = 'part';
-    lyrics.append(p);
+    lyrics.append(p); ps[i] = p;
     if (spot && i >= spot.from && i <= spot.to) { p.classList.add('here'); if (i === spot.from) first = p; }
     if (!spot && !first && at >= 0 && found.hits[at].line === l.trim()) first = p;
   }
+  steps.open(s[kind], ps);
   const goal = target && getList(target);
   const add = goal ? [addButton(s)] : [];
   if (goal) { add[0].className = ''; add[0].addEventListener('click', show); }
   letters?.remove(); note?.remove();
-  letters = kinds.length > 1 ? el('div', { id: 'script', role: 'group', ariaLabel: 'Letters' }, ...kinds.map(([k, name]) => { const b = el('button', { textContent: name, onclick() { store.set('kirtan-script', k); show(); } }); b.setAttribute('aria-pressed', k === kind); return b; })) : null;
+  letters = kinds.length > 1 ? el('div', { id: 'script', role: 'group', ariaLabel: 'Letters' }, ...kinds.map(([k, name]) => { const b = el('button', { textContent: name, onclick() { store.set('kirtan-script', k); if (steps.now) verse = { id: s.id, n: steps.now, ch: 0, k: 0 }; show(); } }); b.setAttribute('aria-pressed', k === kind); return b; })) : null;
   sizes.replaceChildren(el('button', { textContent: 'A−', ariaLabel: 'Smaller text', onclick: size(-2) }), el('button', { textContent: 'A+', ariaLabel: 'Larger text', onclick: size(2) }));
   foot.replaceChildren(el('div', { id: 'nav' }, el('button', { id: 'back', textContent: 'Back', onclick: () => go('') }), scroller.start, scroller.bar, el('i'), ...add, step('Previous', -1), step('Next', 1)));
   dock.hidden = false; bar.remove(); // it holds the last song's title
@@ -416,7 +419,8 @@ function show() {
   const cats = mine.filter(g => g.facet === 'category' || g.facet === 'album');
   if (cats.length) read.append(el('div', { className: 'gap' }), el('p', { className: 'facts', textContent: 'Found in' }), el('div', { className: 'cats' }, ...cats.map(g => el('button', { textContent: g.name, onclick: () => pick(g, true) }))));
   scroller.open(s.id); player.move(s);
-  if (first) { if (spot) first.style.scrollMarginTop = (dock.offsetHeight + 12) + 'px'; first.scrollIntoView({ block: spot ? 'start' : 'center' }); }
+  if (steps.on) steps.put($('lyrics'));
+  if (first) { if (spot && steps.on) steps.jump(verse.n); else { if (spot) first.style.scrollMarginTop = (dock.offsetHeight + 12) + 'px'; first.scrollIntoView({ block: spot ? 'start' : 'center' }); } }
   // After an update, carry on from the same place.
   let was = null; try { was = JSON.parse(sessionStorage.getItem(TAB + '-at')); sessionStorage.removeItem(TAB + '-at'); } catch {}
   if (was?.id === s.id) read.scrollTop = was.top;

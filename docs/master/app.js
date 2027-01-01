@@ -4,6 +4,7 @@ import { makeScroller } from '../scroll.js';
 import { makePlayer, tunesOf } from '../player.js';
 import { makeSeries, beside } from '../series.js';
 import * as V from '../verses.js';
+import { makeSteps } from '../steps.js';
 import { makeSplit } from '../split.js';
 import { load, save, clearAll, convert } from './book.js';
 import { ready, syncShelf, getCollection, putCollection, getEveryday, putEveryday, putLists } from './google.js';
@@ -241,8 +242,9 @@ const player = makePlayer(el, jump => {
 aside.append(player.box); $('read').append(dock);
 new ResizeObserver(() => { root.style.setProperty('--play', aside.offsetHeight + 'px'); if (player.busy && roomy.matches) $('list').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }); }).observe(aside);
 const fill = (...kids) => { for (const x of [...$('read').children]) if (x !== dock) x.remove(); $('read').append(...kids); };
-function arrange() { const t = $('title'); if (roomy.matches) { bar.replaceChildren(t, sizes); dock.prepend(bar); } else { bar.remove(); dock.after(t); ($('script') || $('lyrics')).before(sizes); } }
+function arrange() { const t = $('title'); if (roomy.matches) { bar.replaceChildren(t, sizes); dock.prepend(bar); } else { bar.remove(); dock.after(t); ($('script') || (steps.box.isConnected ? steps.box : $('lyrics'))).before(sizes); } }
 roomy.addEventListener('change', () => { if (open) { arrange(); scroller.measure(); } });
+const steps = makeSteps(el, $('read'), () => scroller.playing); // from verse to verse in a long song
 const SCRIPTS = [['lyrics', 'English'], ['tamil', 'தமிழ்'], ['sanskrit', 'संस्कृत']];
 function show() {
   if (!ix) return;
@@ -258,25 +260,26 @@ function show() {
   const pos = found.hits.findIndex(h => h.s.id === s.id);
   // A numbered song goes on by its number. In a folder the folder's own order counts.
   const run = at && at !== 'all' ? null : series.get(s.id);
-  const step = (name, d) => el('button', { className: d < 0 ? 'step back' : 'step', textContent: d < 0 ? '‹' : 'Next ›', ariaLabel: name + ' song', disabled: !beside(run, s, found.hits, d), onclick: () => go(beside(run, s, found.hits, d).id) });
+  const step = (name, d) => el('button', { className: d < 0 ? 'step back' : 'step', ariaLabel: name + ' song', disabled: !beside(run, s, found.hits, d), onclick: () => go(beside(run, s, found.hits, d).id) }, ...(d < 0 ? ['‹'] : ['Next', ...(steps.on ? [el('span', { textContent: ' song' })] : []), ' ›']));
   const size = d => () => { const v = Math.min(36, Math.max(14, (+store.get('size') || 20) + d)); store.set('size', v); root.style.setProperty('--size', v + 'px'); };
   const facts = el('p', { className: 'facts' }), mine = groups.all.filter(g => !g.main && g.songs.has(s.id));
   for (const k of ['deity', 'ragam', 'composer', 'language']) for (const g of mine.filter(g => g.facet === k)) facts.append(el('button', { textContent: g.name, title: 'Show all songs: ' + label(g), onclick: () => pick(g, true) }), ' · ');
   facts.append([s.page && 'page ' + s.page, /^\d+$/.test(s.id) && 'song ' + s.id].filter(Boolean).join(' · '));
   // Lyrics open in the letters last chosen, or English if this song isn't written in those.
   const kinds = SCRIPTS.filter(([k]) => s[k]), want = store.get('script'), kind = kinds.some(([k]) => k === want) ? want : kinds[0]?.[0] || 'lyrics';
-  const letters = kinds.length > 1 ? [el('div', { id: 'script', role: 'group', ariaLabel: 'Letters' }, ...kinds.map(([k, name]) => { const b = el('button', { textContent: name, onclick() { store.set('script', k); show(); } }); b.setAttribute('aria-pressed', k === kind); return b; }))] : [];
-  const lyrics = el('div', { id: 'lyrics', lang: { tamil: 'ta', sanskrit: 'sa' }[kind] || '' }), sounds = kind === 'lyrics' ? found.sounds.filter(x => x.length > 2) : []; let first = null;
+  const letters = kinds.length > 1 ? [el('div', { id: 'script', role: 'group', ariaLabel: 'Letters' }, ...kinds.map(([k, name]) => { const b = el('button', { textContent: name, onclick() { store.set('script', k); if (steps.now) verse = { id: s.id, n: steps.now, ch: 0, k: 0 }; show(); } }); b.setAttribute('aria-pressed', k === kind); return b; }))] : [];
+  const lyrics = el('div', { id: 'lyrics', lang: { tamil: 'ta', sanskrit: 'sa' }[kind] || '' }), sounds = kind === 'lyrics' ? found.sounds.filter(x => x.length > 2) : [], ps = []; let first = null;
   if (verse?.id !== s.id) verse = null;
   const spot = verse && V.whereIs(s[kind], verse);
   for (const [i, l] of s[kind].split('\n').entries()) {
     if (!l.trim()) { lyrics.append(el('div', { className: 'gap' })); continue; }
     const p = el('p', {}, ...marked(l.trim(), sounds)); p.style.setProperty('--in', l.length - l.trimStart().length);
     if (/^\s*(pallavi|anupallavi|charaNam|nAmAvaLi|shlOkam|பல்லவி|அனுபல்லவி|சரணம்|நாமாவளி|ஶ்லோகம்|पल्लवि|अनुपल्लवि|चरणम्|नामावलि|श्लोकम्|\(.*kAlam\))\s*$/i.test(l)) p.className = 'part';
-    lyrics.append(p); if (spot && i >= spot.from && i <= spot.to) { p.classList.add('here'); if (i === spot.from) first = p; }
+    lyrics.append(p); ps[i] = p; if (spot && i >= spot.from && i <= spot.to) { p.classList.add('here'); if (i === spot.from) first = p; }
     if (!spot && !first && pos >= 0 && found.hits[pos].line === l.trim()) first = p;
   }
   if (!kinds.length) lyrics.append(el('p', { textContent: `No English words could be read for this song. They may be on page ${s.page} of the PDF.` }));
+  steps.open(s[kind], ps);
   sizes.replaceChildren(el('button', { textContent: 'A−', ariaLabel: 'Smaller text', onclick: size(-2) }), el('button', { textContent: 'A+', ariaLabel: 'Larger text', onclick: size(2) }));
   foot.replaceChildren(el('div', { id: 'nav' }, el('button', { id: 'back', textContent: 'Back', onclick: () => go('') }), scroller.start, scroller.bar, el('i'), step('Previous', -1), step('Next', 1)));
   const tunes = tunesOf(s); dock.hidden = false; bar.remove();
@@ -285,7 +288,8 @@ function show() {
   const cats = mine.filter(g => g.facet === 'category' || g.facet === 'album');
   if (cats.length) read.append(el('div', { className: 'gap' }), el('p', { className: 'facts', textContent: 'Found in' }), el('div', { className: 'cats' }, ...cats.map(g => el('button', { textContent: g.name, onclick: () => pick(g, true) }))));
   scroller.open(s.id); player.move(s);
-  if (first) { if (spot) first.style.scrollMarginTop = (dock.offsetHeight + 12) + 'px'; first.scrollIntoView({ block: spot ? 'start' : 'center' }); }
+  if (steps.on) steps.put($('lyrics'));
+  if (first) { if (spot && steps.on) steps.jump(verse.n); else { if (spot) first.style.scrollMarginTop = (dock.offsetHeight + 12) + 'px'; first.scrollIntoView({ block: spot ? 'start' : 'center' }); } }
 }
 
 // ---- Copying into the everyday app ----

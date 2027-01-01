@@ -1,7 +1,7 @@
 // Keeps the app itself available offline: newest version when online, saved copy when not.
-const MINE = 'kriti-master-app-', CACHE = MINE + '14';
+const MINE = 'kriti-master-app-', CACHE = MINE + '15';
 const FILES = ['./', 'app.js', 'style.css', 'config.js', 'book.js', 'google.js', 'copy.js', 'shelf.js', 'scripts.js', 'letters.js', 'manifest.webmanifest', 'icons/icon-48.png', 'icons/icon-192.png',
-  ...['search.js', 'groups.js', 'edits.js', 'own.js', 'similar.js', 'scroll.js', 'series.js', 'verses.js', 'player.js', 'split.js', 'parse.js', 'glyphs.js', 'vendor/pdf.min.mjs', 'vendor/pdf.worker.min.mjs'].map(f => '../' + f)]; // the last ones are shared with the everyday app
+  ...['search.js', 'groups.js', 'edits.js', 'own.js', 'similar.js', 'scroll.js', 'series.js', 'verses.js', 'steps.js', 'player.js', 'split.js', 'parse.js', 'glyphs.js', 'vendor/pdf.min.mjs', 'vendor/pdf.worker.min.mjs'].map(f => '../' + f)]; // the last ones are shared with the everyday app
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => skipWaiting())));
 // The everyday app keeps its files in the same browser, so only this app's old ones are cleared.
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith(MINE) && k !== CACHE).map(k => caches.delete(k)))).then(() => clients.claim())));
