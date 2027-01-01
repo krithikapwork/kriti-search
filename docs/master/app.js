@@ -474,7 +474,8 @@ $('update').onclick = openMenu; $('close').onclick = () => $('book').close();
 
 // ---- Controls ----
 for (const [k, name] of Object.entries(FACETS)) { const b = el('button', { textContent: name, onclick() { facet = facet === k ? null : k; at = null; $('q').value = ''; go(''); update(); } }); b.dataset.facet = k; $('tabs').append(b); }
-// The songs with a recording.
+// The songs with a recording have a button of their own, always there.
+$('tabs').append(el('button', { id: 'with-audio', textContent: '🎧 Songs with audio' }));
 $('with-audio').onclick = () => {
   if (picks.includes(AUDIO)) { picks = picks.filter(k => k !== AUDIO); return update(); }
   const g = groups?.byKey.get(AUDIO); if (g) return pick(g);
