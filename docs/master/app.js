@@ -481,6 +481,16 @@ $('file').onchange = e => {
     return `Read ${count(b.songs.length, 'song')}${blank ? `. No English words could be read in ${count(blank, 'song')}` : ''}. Close this and look at a few, then come back. It’s only on this device until you tap Publish, which saves it to the server.${kept ? '' : ' This device has no room to keep them, so publish before you leave.'}`;
   });
 };
+// For a PDF whose Tamil or Sanskrit comes out wrong: pictures of its letters, to be sent to whoever looks after the app.
+$('letters').onchange = e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  work(async () => {
+    say('Looking at the letters. This takes a few minutes, so keep this screen open…', 0);
+    const { letterFile } = await import('./letters.js'), text = await letterFile(await f.arrayBuffer(), p => say('Looking at the letters. Keep this screen open…', p)), a = $('letters-save');
+    if (a.href) URL.revokeObjectURL(a.href); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = 'letter-check.txt'; a.hidden = false;
+    return 'Done. Tap “Save the letter check file”, then send that file. Your collection hasn’t changed.';
+  });
+};
 $('publish').onclick = () => work(async () => {
   say('Publishing. Keep this screen open…', 0);
   const { from, ...b } = book; state.version = await putCollection(state.pass, b, p => say('Publishing. Keep this screen open…', p));
