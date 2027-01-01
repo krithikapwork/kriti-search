@@ -1,6 +1,7 @@
 // Finds slokas by number, by the name of a well-known part, or by their words.
 import { romanise, near } from '../search.js';
 import { NAMES } from './names.js';
+export { NAMES };
 
 // Words reduced to their sound, with no spaces: the PDFs split words for learners, and everyone spells them differently.
 const word = w => w.replace(/zh/g, 'l').replace(/jn|gn|gy/g, 'n').replace(/x/g, 'ks').replace(/c?ch+|c|sh|j|z/g, 's').replace(/[kgq]h?/g, 'k').replace(/[td]h*/g, 't').replace(/[pb]h?|f/g, 'p').replace(/w/g, 'v')

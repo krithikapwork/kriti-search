@@ -1,0 +1,192 @@
+// Srimad Bhagavatham: 12 cantos, fetched one at a time when they are opened.
+import { ask, typedCode, ready } from '../group.js';
+import { makeSteps } from '../steps.js';
+import * as K from './keep.js';
+import * as F from './find.js';
+const $ = id => document.getElementById(id), root = document.documentElement;
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const FROM = (/[?&]from=(master|publisher)\b/.exec(location.search) || [])[1] || '';
+const store = { get: k => { try { return localStorage.getItem('bh-' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('bh-' + k, v); } catch {} } };
+const plural = (n, one) => `${n.toLocaleString()} ${one}${n === 1 ? '' : 's'}`, mb = n => n < 1e5 ? `${Math.ceil(n / 1000)} KB` : `${(n / 1e6).toFixed(1)} MB`;
+let info = {}, pass = '', at = {}, shown = '', open = false, steps, busy = false, pair = null, sent = '';
+const mem = new Map(); // the cantos in use, until the page is closed
+const names = new Map(); for (const x of F.NAMES) { const k = `${x.c}.${x.ch}`; names.set(k, [...(names.get(k) || []), x.name]); }
+
+$('home').href = FROM ? `../${FROM}/` : '../'; $('home').textContent = { master: '‹ Kriti Search - Master Copy', publisher: '‹ Kriti Search - Publisher' }[FROM] || '‹ Kriti Search';
+const say = text => { $('say').textContent = text || ''; };
+const bar = p => { $('bar').hidden = p == null; if (p != null) $('bar').value = p; };
+
+// ---- Getting it ----
+async function patiently(action, more) {
+  for (let n = 1; ; n++) {
+    try { return await ask(action, pass, more); }
+    catch (e) { if (n > 3 || !['offline', 'script-failed'].includes(e.code) || navigator.onLine === false) throw e; }
+    await new Promise(ok => setTimeout(ok, 1500 * n * (0.5 + Math.random())));
+  }
+}
+const coming = new Map();
+function canto(n) {
+  if (mem.has(n)) return Promise.resolve(mem.get(n));
+  if (!coming.has(n)) coming.set(n, (async () => {
+    let c = await K.loadCanto(n);
+    if (!c) { const r = await patiently('bh-canto', { n }); c = r.canto; if (r.version === info.version) await K.saveCanto(n, c, info.room); else check(); }
+    mem.set(n, c); return c;
+  })().finally(() => coming.delete(n)));
+  return coming.get(n);
+}
+// Looks for a newer version, and whether this person may still read it.
+async function check() {
+  const had = pass; pass = await K.signIn(FROM) || info.pass || '';
+  if (!pass) { if (info.about) await forget(); return signInFirst('Sign in to read the Srimad Bhagavatham.'); }
+  let r; try { r = await patiently('bh', {}); } catch (e) {
+    if (['offline', 'script-failed'].includes(e.code)) { if (!info.about) problem(e.friendly); return; }
+    await forget();
+    if (e.code === 'wrong-code') { info.pass = ''; await K.saveInfo(info); return signInFirst(had ? e.friendly : 'Sign in to read the Srimad Bhagavatham.'); }
+    return problem(e.code === 'old-script' ? 'The Srimad Bhagavatham needs the newer Kriti Search script in your Google project.' : e.code === 'not-allowed' ? 'Your publishers haven’t opened the Srimad Bhagavatham to members.' : e.friendly);
+  }
+  const fresh = r.version !== info.version || !info.about && r.about; if (r.version !== info.version) { mem.clear(); await K.dropCantos(); }
+  Object.assign(info, { version: r.version, about: r.about || null, role: r.role }); await K.saveInfo(info); open = true;
+  if (fresh || !info.about) { shown = ''; draw(); }
+}
+async function forget() { mem.clear(); await K.dropCantos(); info = { ...info, version: 0, about: null, role: '' }; await K.saveInfo(info); shown = ''; draw(); }
+function problem(text) { $('count').textContent = text; $('list').replaceChildren(); }
+function signInFirst(text) { problem(text); $('why').textContent = text; openMenu(true); }
+
+// ---- The left side: cantos, chapters, or what was found ----
+const row = (to, no, title, sub, line) => { const b = el('button', { type: 'button', className: 'no', onclick: () => go(to) }, el('i', { textContent: no }), el('span', {}, el('b', { textContent: title }), ...(line ? [el('span', { className: 'ln', textContent: line })] : []), ...(sub ? [el('span', { textContent: sub })] : []))); if (to === `${at.c}.${at.ch}` || to === `${at.c}`) b.setAttribute('aria-current', 'true'); return el('li', {}, b); };
+const go = to => { if (location.hash.slice(1) === to) route(); else location.hash = to; };
+function list(text, ...rows) { $('count').replaceChildren(text); $('list').replaceChildren(...rows); }
+const title = x => `${x.c}.${x.ch}${x.n ? '.' + x.n : ''}`;
+let wide = false; // whether all the cantos were asked for, to search their words
+function draw() {
+  const q = $('q').value.trim(); $('clear').hidden = !q;
+  if (!info.about) { if (open) list(info.role === 'publisher' ? 'Nothing has been published yet.' : 'It hasn’t been published yet.', ...(info.role === 'publisher' ? [el('li', { className: 'ask' }, el('button', { type: 'button', textContent: 'Choose the two PDFs', onclick: () => openMenu() }))] : [])); return; }
+  if (q) return found(q);
+  const all = info.about.slokas;
+  if (at.c && all[at.c - 1]) return list(`Canto ${at.c}: ${plural(all[at.c - 1].length, 'chapter')}`, el('li', {}, el('button', { type: 'button', onclick: () => go('') }, el('span', { textContent: '‹ All cantos' }))),
+    ...all[at.c - 1].map((n, i) => row(`${at.c}.${i + 1}`, `${at.c}.${i + 1}`, (names.get(`${at.c}.${i + 1}`) || [`Chapter ${i + 1}`]).join(' · '), plural(n, 'sloka'))));
+  list('12 cantos', ...all.map((chs, i) => row(`${i + 1}`, String(i + 1), `Canto ${i + 1}`, `${plural(chs.length, 'chapter')}, ${plural(chs.reduce((a, b) => a + b, 0), 'sloka')}`)));
+}
+let first = '';
+function found(q) {
+  const p = F.place(q, info.about, at.c); first = '';
+  if (p) {
+    if (!p.c) return list(p.wrong);
+    const to = p.ch ? title(p) : String(p.c); first = to;
+    return list(p.wrong || 'Tap to open', row(to, to, p.ch ? `Canto ${p.c}, chapter ${p.ch}${p.n ? `, sloka ${p.n}` : ''}` : `Canto ${p.c}`, (names.get(`${p.c}.${p.ch}`) || []).join(' · ')));
+  }
+  const some = F.names(q), rows = some.map(x => { const most = info.about.slokas[x.c - 1]?.[x.ch - 1] || 0, y = { ...x, n: x.n > most ? 0 : x.n }; return row(title(y), title(y), x.name, `Canto ${x.c}, chapter ${x.ch}${y.n ? `, sloka ${y.n}` : ''}`); });
+  if (some[0]?.score >= 75) { const x = some[0]; first = title({ ...x, n: x.n > info.about.slokas[x.c - 1][x.ch - 1] ? 0 : x.n }); }
+  const missing = info.about.slokas.map((_, i) => i + 1).filter(n => !mem.has(n));
+  if (missing.length) {
+    if (wide) { fetchAll(missing); return list('Getting the cantos…', ...rows); }
+    return list(rows.length ? plural(rows.length, 'well-known part') : 'No well-known part has that name', ...rows, el('li', { className: 'ask' }, el('button', { type: 'button', textContent: 'Search the words of every sloka', onclick: () => { wide = true; found(q); } })));
+  }
+  const r = F.words(q, mem), n = r.hits.length; if (!first && n === 1) first = title(r.hits[0]);
+  list(!n && !rows.length ? 'Nothing found. Try fewer words, or a number such as 10.31.' : [n && (r.close ? 'Closest slokas' : plural(n, 'sloka')), n > 100 && 'showing the first 100'].filter(Boolean).join(', ') || plural(rows.length, 'well-known part'), ...rows,
+    ...r.hits.slice(0, 100).map(h => row(title(h), title(h), r.line(h), (names.get(`${h.c}.${h.ch}`) || [`Canto ${h.c}, chapter ${h.ch}`]).join(' · '))));
+}
+let fetching = false;
+async function fetchAll(missing) {
+  if (fetching) return; fetching = true; let done = 12 - missing.length;
+  const tell = () => { if ($('q').value.trim()) $('count').textContent = `Getting the cantos: ${done} of 12`; };
+  const work = async () => { while (missing.length) { await canto(missing.shift()); done++; tell(); } };
+  // The ones on this device first, so the limit drops nothing that is about to be read.
+  try { tell(); await Promise.all([work(), work(), work()]); } catch (e) { wide = false; fetching = false; $('count').textContent = e.friendly || 'Something went wrong. Please try again.'; return; }
+  fetching = false; draw();
+}
+
+// ---- A chapter ----
+const SCRIPTS = [['en', 'English'], ['sa', 'संस्कृत'], ['both', 'Both']];
+const script = () => SCRIPTS.some(x => x[0] === store.get('script')) ? store.get('script') : 'en';
+async function chapter() {
+  const { c, ch, n } = at, key = `${c}.${ch}`, read = $('read');
+  document.body.classList.add('reading');
+  if (shown !== key + script()) {
+    if (!mem.has(c)) { shown = ''; read.replaceChildren(el('div', { className: 'empty' }, el('h2', { textContent: `Canto ${c}, chapter ${ch}` }), 'Opening…')); foot(); }
+    let x; try { x = await canto(c); } catch (e) { if (at.c === c && at.ch === ch) read.replaceChildren(el('div', { className: 'empty' }, el('h2', { textContent: `Canto ${c}, chapter ${ch}` }), el('p', { textContent: e.code === 'offline' ? 'This canto isn’t saved on this device. Connect to the internet to open it.' : e.friendly || 'Something went wrong.' }), el('button', { type: 'button', textContent: 'Try again', onclick: route }))); return; }
+    if (at.c !== c || at.ch !== ch) return; // moved on meanwhile
+    page(x[ch]); shown = key + script();
+  }
+  const i = n ? x0.findIndex(v => v[0] === n) + 1 : 0; steps.jump(i); read.focus({ preventScroll: true });
+}
+let x0 = [];
+function page(all) {
+  const { c, ch } = at, s = script(), name = names.get(`${c}.${ch}`); x0 = all.filter(v => v[0]);
+  const words = (lang, text) => el('div', { lang }, ...text.split('\n').map(t => el('p', { textContent: t })));
+  const both = v => [...(s !== 'en' ? [words('sa', v[2])] : []), ...(s !== 'sa' ? [words('en', v[1])] : [])];
+  const parts = x0.map(v => el('section', { className: 'sloka' }, el('b', { textContent: v[0] }), el('div', {}, ...both(v)))), end = all.filter(v => !v[0]).map(v => el('section', { className: 'sloka close' }, ...both(v)));
+  const pick = el('div', { id: 'letters', role: 'group', ariaLabel: 'Letters' }, ...SCRIPTS.map(([k, t]) => { const b = el('button', { type: 'button', textContent: t, onclick() { const now = steps.now; store.set('script', k); page(all); shown = `${c}.${ch}${k}`; steps.jump(now); $('letters').querySelector('[aria-pressed=true]').focus({ preventScroll: true }); } }); b.setAttribute('aria-pressed', k === s); return b; }));
+  const size = d => () => { const v = Math.min(36, Math.max(14, (+store.get('size') || 20) + d)); store.set('size', v); root.style.setProperty('--size', v + 'px'); };
+  pick.append(el('i', { style: 'flex:1' }), el('button', { type: 'button', textContent: 'A−', ariaLabel: 'Smaller letters', onclick: size(-2) }), el('button', { type: 'button', textContent: 'A+', ariaLabel: 'Bigger letters', onclick: size(2) }));
+  const body = el('div', { id: 'slokas' }, ...parts, ...end);
+  steps.set(x0.map(v => ({ n: v[0], line: v[s === 'sa' ? 2 : 1].split('\n').find((l, i, L) => !/(?:uvaacha|oochu|उवाच|ऊचु):?$/i.test(l) || i === L.length - 1) })), parts.map(p => [p]));
+  $('read').replaceChildren(el('h2', { textContent: name ? name.join(' · ') : `Chapter ${ch}` }), el('p', { className: 'facts', textContent: `Canto ${c}, chapter ${ch}` }), pick, body); steps.put(body); foot();
+}
+function beside(d) { let { c, ch } = at; const all = info.about.slokas; ch += d; if (ch < 1) { c--; ch = all[c - 1]?.length; } else if (ch > all[c - 1].length) { c++; ch = 1; } return all[c - 1] ? `${c}.${ch}` : ''; }
+function foot() {
+  const q = $('q').value.trim(), step = (d, text) => { const to = beside(d); return el('button', { type: 'button', className: 'step', textContent: text, ariaLabel: d < 0 ? 'Previous chapter' : 'Next chapter', disabled: !to, onclick: () => go(to) }); };
+  $('foot').replaceChildren(el('div', { id: 'nav' }, el('button', { type: 'button', id: 'back', textContent: q ? 'Back' : `Canto ${at.c}`, onclick: () => go(q ? '' : String(at.c)) }), el('i'), step(-1, '‹'), step(1, 'Next chapter ›')));
+}
+function welcome() {
+  shown = ''; $('foot').replaceChildren();
+  $('read').replaceChildren(el('div', { className: 'empty' }, el('h2', { textContent: 'Srimad Bhagavatham' }), 'Type a number such as 10.31.5, a name such as Gopika Gitam, or the first words of a sloka. Or choose a canto.'));
+}
+// #10 is a canto, #10.31 a chapter, #10.31.5 a sloka.
+function route() {
+  const [c = 0, ch = 0, n = 0] = location.hash.slice(1).split('.').map(Number), all = info.about?.slokas, had = at.c;
+  at = all?.[c - 1] ? { c, ch: all[c - 1][ch - 1] ? ch : 0, n } : {};
+  if ($('q').value.trim() && at.c && !at.ch) $('q').value = '';
+  draw(); if (had !== at.c) $('left').scrollTop = 0;
+  if (at.ch) return chapter();
+  document.body.classList.remove('reading'); welcome();
+}
+steps = makeSteps(el, $('read'), () => false, { one: 'sloka', many: 'slokas', whole: 'chapter' });
+addEventListener('hashchange', route);
+let wait; $('q').oninput = () => { clearTimeout(wait); wait = setTimeout(() => { $('left').scrollTop = 0; draw(); }, 150); };
+$('q').onkeydown = e => { if (e.key !== 'Enter') return; clearTimeout(wait); draw(); $('q').blur(); if (first) go(first); };
+$('clear').onclick = () => { $('q').value = ''; draw(); $('q').focus(); };
+
+// ---- The menu ----
+async function openMenu(join = false) {
+  $('join').hidden = !join; $('inside').hidden = join; $('menu-title').textContent = join ? 'Sign in' : 'Menu'; if (!busy) say('');
+  const kept = await K.kept(); $('used').textContent = kept.length ? `${mb(kept.reduce((a, x) => a + x.size, 0))}: canto${kept.length > 1 ? 's' : ''} ${kept.map(x => x.n).sort((a, b) => a - b).join(', ')}` : 'Nothing yet. A canto is saved when you open it.';
+  $('empty').hidden = !kept.length; $('room').value = info.room; $('publish').hidden = info.role !== 'publisher';
+  const a = info.about; $('now').textContent = a ? `Published: ${plural(a.slokas.reduce((s, c) => s + c.length, 0), 'chapter')}, ${plural(a.count, 'sloka')}.` : 'Nothing has been published yet.';
+  if (!$('menu').open) $('menu').showModal();
+}
+$('update').onclick = () => openMenu(!pass); $('close').onclick = () => $('menu').close(); $('menu').onclick = e => { if (e.target === $('menu')) $('menu').close(); };
+$('show-pass').onchange = e => { $('pass').type = e.target.checked ? 'text' : 'password'; };
+$('room').onchange = async e => { info.room = +e.target.value; await K.saveInfo(info); await K.limit(info.room); openMenu(); };
+$('empty').onclick = async () => { await K.dropCantos(); await openMenu(); say('Cleared.'); };
+async function job(f) { if (busy) return; busy = true; try { say(await f()); } catch (e) { if (!e.friendly) console.error(e); say(e.friendly || 'Something went wrong. Please try again.'); } finally { busy = false; bar(); } }
+$('join').onsubmit = e => { e.preventDefault(); const p = typedCode($('pass').value.trim()); if (!p) return; job(async () => {
+  say('Opening…'); const had = pass; pass = p; let r; try { r = await ask('bh', p); } catch (x) { pass = had; if (x.code === 'not-allowed') x.friendly = 'Your publishers haven’t opened the Srimad Bhagavatham to members.'; throw x; }
+  Object.assign(info, { pass: p, version: r.version, about: r.about || null, role: r.role }); await K.saveInfo(info); open = true; $('pass').value = ''; $('menu').close(); route(); return ''; }); };
+
+// ---- Publishing ----
+const friendly = text => Object.assign(new Error(text), { friendly: text });
+$('file').onchange = e => { const files = [...e.target.files]; e.target.value = ''; if (!files.length) return; pair = null; $('send').hidden = true; $('found').textContent = ''; job(async () => {
+  if (files.length !== 2) throw friendly('Choose both PDFs together: the English one and the Sanskrit one.');
+  const { readPair } = await import('./pair.js'); say('Reading the PDFs…'); pair = await readPair(files, bar);
+  $('found').textContent = `Both PDFs match: ${plural(pair.about.slokas.length, 'canto')}, ${plural(pair.about.slokas.reduce((s, c) => s + c.length, 0), 'chapter')}, ${plural(pair.about.count, 'sloka')}.`; $('send').hidden = false; return 'Nothing is published yet.'; }); };
+$('send').onclick = () => job(async () => {
+  const upload = [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join(''); let n = 0;
+  for (const [c, data] of pair.cantos) { say(`Publishing canto ${c} of 12. Please keep this page open.`); bar(n++ / 12); await patiently('bh-put', { upload, n: c, data }); }
+  const r = await ask('bh-done', pass, { upload, about: pair.about });
+  mem.clear(); await K.dropCantos(); Object.assign(info, { version: r.version, about: pair.about }); await K.saveInfo(info); pair = null; $('send').hidden = true; $('found').textContent = ''; shown = ''; route(); await openMenu();
+  return 'Published. Publishers can read it now. Members can’t, until you open it to them: Publisher app, ☰, Members.'; });
+
+// ---- Starting ----
+const view = window.visualViewport, fit = () => { root.style.setProperty('--vt', Math.max(0, view.offsetTop) + 'px'); root.style.setProperty('--vh', view.height + 'px'); };
+if (view) { view.addEventListener('resize', fit); view.addEventListener('scroll', fit); fit(); }
+if (+store.get('size')) root.style.setProperty('--size', +store.get('size') + 'px');
+if ('serviceWorker' in navigator) {
+  const had = navigator.serviceWorker.controller?.scriptURL === new URL('./sw.js', location).href;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) $('newer').hidden = false; });
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
+}
+$('newer').onclick = () => location.reload();
+info = { room: K.LIMITS[1], ...await K.loadInfo() }; open = !!info.about; route();
+if (ready) await check(); if (info.about && !at.c && location.hash) route();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !busy) check(); });

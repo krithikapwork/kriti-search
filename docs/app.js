@@ -487,6 +487,7 @@ function openBook(to = page) {
   $('to-publisher').hidden = PUB; $('row-publisher').textContent = unsent().length ? 'Publish your changes here first, then move to the publishers’ own link' : 'The publishers’ own link, so this one can stay signed in as a member';
   $('row-about').textContent = `${$('ver').textContent.replace('App version', 'Version')}, updates and sign out`;
   $('sees').value = g?.sees || 'all';
+  $('bh-box').hidden = g?.bh === undefined; $('bh-sees').hidden = !g?.bh; $('bh-say').hidden = !!g?.bh; $('bh-sees').value = g?.bhSees ? '1' : '';
   $('me').hidden = !(page === 'about' && counted()); fillMe('my'); if (page === 'join') $('join-name').value ||= state.name || '';
   if (page === 'members') drawWho();
   $('check').hidden = $('fresh').hidden = !publisher();
@@ -700,9 +701,11 @@ async function refresh(pass, all) {
   if (PUB && r.role !== 'publisher') throw Object.assign(new Error('member'), { code: 'wrong-code', friendly: 'That’s the members’ passcode. This link needs the publisher password.' });
   // A newer script tells every publisher device the passcode, unless this one has just changed it.
   const code = r.passcode !== undefined && g?.passcode === had ? group.shown(r.passcode) || undefined : g?.pass === pass ? g.passcode : undefined;
-  state.group = { pass, role: r.role, guest: !!r.guest, sees: r.sees, counts: r.counts || false, details: !!r.details, hides: !!r.hides, passcode: code, shared: r.passcode !== undefined, bookVersion: r.bookVersion, listsVersion: r.listsVersion };
+  state.group = { pass, role: r.role, guest: !!r.guest, sees: r.sees, counts: r.counts || false, details: !!r.details, hides: !!r.hides, passcode: code, shared: r.passcode !== undefined, bh: r.bhagavatham, bhSees: r.bhSees, bookVersion: r.bookVersion, listsVersion: r.listsVersion };
   // An answer that was overtaken by a publish from this device is out of date.
   if (g && g.pass === pass && (g.listsVersion !== asked || publishing)) { r.lists = undefined; state.group.listsVersion = g.listsVersion; }
+  if (r.role !== 'publisher' && !r.bhagavatham && g?.bh) dropBhagavatham(); // closed to members again
+  drawBhagavatham();
   const seen = JSON.stringify(state.lists);
   // A publisher's unpublished folders wait out of sight while the device is signed in as a member.
   if (r.role === 'publisher') { if (state.drafts) { const has = new Set(state.lists.filter(l => l.dirty).map(l => l.id)), back = state.drafts.filter(l => !has.has(l.id)), ids = new Set(back.map(l => l.id)); state.lists = [...state.lists.filter(l => !ids.has(l.id)), ...back]; delete state.drafts; } } else putAway();
@@ -739,17 +742,23 @@ async function noBook() {
   for (const id of ['next', 'adding', 'also', 'picks']) $(id).hidden = true;
   document.body.classList.remove('reading'); $('count').textContent = 'No songbook on this device.';
 }
+// The Srimad Bhagavatham has a page of its own. Publishers find it in the menu at the top of their app.
+function drawBhagavatham() { $('bh').hidden = PUB || !state.group?.bh && !(publisher() && state.group.bh === 0); }
+function dropBhagavatham() { try { indexedDB.deleteDatabase('kriti-bhagavatham'); } catch {} }
+for (const a of document.querySelectorAll('.apps')) addEventListener('click', e => { if (!a.contains(e.target) || e.target.closest('a')) a.open = false; });
 async function leave() {
+  dropBhagavatham();
   player?.close(); await dropAudio();
   fresh = null; state.group = null; putAway(); state.lists = []; state.removed = []; target = listId = null;
   if (book?.from === 'group') {
     await noBook();
   } else update();
-  await keep(); tabs?.postMessage('out');
+  drawBhagavatham(); await keep(); tabs?.postMessage('out');
 }
 $('join').onsubmit = e => { e.preventDefault(); const pass = group.typedCode($('pass').value.trim()), name = $('join-name').value; if (!W.goodName(name)) { say(W.NEEDED); $('join-name').focus(); return; } if (!pass.trim()) { $('pass').focus(); return; } job(async () => { say('Opening…'); state.name = W.cleanName(name); await refresh(pass); tabs?.postMessage('in'); page = 'menu'; $('pass').value = ''; if (state.group.role === 'user' && book) { $('book').close(); } return ''; }); };
 $('check').onclick = () => job(async () => { say('Checking…'); return await refresh(state.group.pass, true) ? 'Updated.' : 'You have the latest book and folders.'; });
 $('sees').onchange = e => { const sees = e.target.value; job(async () => { await group.ask('sees', state.group.pass, { sees }); state.group.sees = sees; await keep(); return sees === 'all' ? 'Members can now see the whole book.' : 'Members now see only the songs in your published folders.'; }); };
+$('bh-sees').onchange = e => { const on = !!e.target.value; job(async () => { try { await group.ask('bh-see', state.group.pass, { on }); } catch (x) { $('bh-sees').value = state.group.bhSees ? '1' : ''; throw x; } state.group.bhSees = on; await keep(); return on ? 'Members can now open the Srimad Bhagavatham. They see its button the next time they open the app.' : 'Only publishers can open the Srimad Bhagavatham now. Members’ saved copies are removed the next time they open the app online.'; }); };
 $('pubbook').onclick = () => job(shareBook);
 // ---- How many use the app ----
 async function drawWho() {
@@ -989,7 +998,7 @@ $('leave').onclick = () => job(async () => { await leave(); return 'Signed out.'
 $('update').onclick = () => { openBook('menu'); if (publisher()) checkPasscode(); };
 $('close').onclick = () => $('book').close();
 
-state = { ...state, ...await loadState() };
+state = { ...state, ...await loadState() }; drawBhagavatham();
 nameMenu(); drawCode();
 const saved = await loadBook(), invite = group.inviteCode(location.hash);
 if (saved) useBook(saved);

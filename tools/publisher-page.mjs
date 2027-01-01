@@ -8,13 +8,13 @@ export const page = () => swap(read('index.html').replace(/<meta name="claude:se
   ['<title>Kriti Search</title>', '<meta name="robots" content="noindex,nofollow">\n<title>Kriti Search - Publisher</title>'],
   ['name="apple-mobile-web-app-title" content="Kriti Search"', 'name="apple-mobile-web-app-title" content="Kriti Publisher"'],
   ['"./style.css"', '"../style.css"'], ['"./app.js"', '"../app.js"'],
-  ['<body>', '<body>\n<div id="where"><span><b>PUBLISHER</b></span><a href="../">Open the members’ app ›</a></div>'],
+  ['<body>', '<body>\n<div id="where"><span><b>PUBLISHER</b></span><details class="apps"><summary>Open ▾</summary><div><a href="../bhagavatham/?from=publisher">Srimad Bhagavatham</a><a href="../">Kriti Search, the members’ app</a></div></details></div>'],
   ['<label for="pass">Passcode</label>', '<label for="pass">Publisher password</label>']);
 export const worker = () => {
   const s = read('sw.js'), list = s.match(/const FILES = \[(.*?)\];/s)[1];
   const mine = f => f === './' || /^(manifest|icons\/)/.test(f);
   return swap(s, [list, list.replace(/'([^']+)'/g, (q, f) => mine(f) ? q : `'../${f}'`)], ["'kriti-app-", "'kriti-publisher-"],
-    ["k !== CACHE && !/^kriti-(master|publisher)-/.test(k)", "k !== CACHE && k.startsWith('kriti-publisher-')"],
+    ["k !== CACHE && !/^kriti-(master|publisher|bhagavatham)-/.test(k)", "k !== CACHE && k.startsWith('kriti-publisher-')"],
     [/const OTHERS = .*\n/.exec(s)[0], ''], [/ {2}if \(OTHERS.*\n/.exec(s)[0], '']);
 };
 if (process.argv[1]?.endsWith('publisher-page.mjs')) { fs.writeFileSync(new URL('publisher/index.html', DOCS), page()); fs.writeFileSync(new URL('publisher/sw.js', DOCS), worker()); }

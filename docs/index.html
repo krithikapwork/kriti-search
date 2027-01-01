@@ -16,7 +16,7 @@
 <header>
 <div class="top"><div class="name"><img src="./icons/icon-192.png" alt="" width="40" height="40"><div><h1>Kriti Search</h1><button id="code" hidden></button></div></div><button id="lists">Folders</button><button id="update">☰</button></div>
 <div class="box"><input id="q" type="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Title, lyrics or page number" aria-label="Search songs"><button id="clear" aria-label="Clear search" hidden>×</button></div>
-<button id="more" aria-controls="tabs" aria-expanded="false">Advanced search</button>
+<div class="links"><button id="more" aria-controls="tabs" aria-expanded="false">Advanced search</button><a id="bh" href="./bhagavatham/" hidden>Srimad Bhagavatham ›</a></div>
 <nav id="tabs" aria-label="Browse by" hidden></nav>
 </header>
 <main>
@@ -50,6 +50,7 @@
 <button id="discard" data-page="songs about" hidden>Discard changes on this device</button>
 <div data-page="members">
 <div id="sees-box"><label for="sees">Members can see</label><select id="sees"><option value="lists">Only the songs in my folders</option><option value="all">The whole book</option></select></div>
+<div id="bh-box"><label for="bh-sees">Srimad Bhagavatham</label><select id="bh-sees"><option value="">Publishers only</option><option value="1">Members can open it too</option></select><p id="bh-say" class="small" hidden>It isn’t published yet. Tap Open ▾ at the top of the publisher app, then Srimad Bhagavatham.</p></div>
 <h3>Who uses the app</h3><p id="who-total" role="status"></p><ul id="who-list"></ul>
 </div>
 <form id="me" hidden><label for="my-name">Your first name</label><input id="my-name" maxlength="30" autocomplete="given-name"><div class="more" hidden><label for="my-email">Email (optional)</label><input id="my-email" type="email" maxlength="80" autocomplete="email" autocapitalize="off"><label for="my-phone">Phone (optional)</label><input id="my-phone" type="tel" maxlength="24" autocomplete="tel"><label for="my-state">US state (optional)</label><input id="my-state" maxlength="30" autocomplete="address-level1"></div><button>Save</button><p class="small">Your publishers can see what you give here, your country or time zone, and when this device used the app, not what you search for or read.</p></form>
