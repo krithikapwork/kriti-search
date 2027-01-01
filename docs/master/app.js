@@ -1,6 +1,7 @@
 import { prepare, search, mark, sound, words } from '../search.js';
-import { makeGroups, findGroups, FACETS } from '../groups.js';
+import { makeGroups, findGroups, hasVideo, FACETS } from '../groups.js';
 import { makeScroller } from '../scroll.js';
+import { makePlayer, tunesOf } from '../player.js';
 import { makeSplit } from '../split.js';
 import { load, save, clearAll, convert } from './book.js';
 import { ready, syncShelf, getCollection, putCollection, getEveryday, putEveryday } from './google.js';
@@ -18,6 +19,7 @@ let book = null, groups, ix, byId = new Map(), found = { hits: [], sounds: [] },
 let picks = [], facet = null, advanced = false, titlesOnly = '', exact = false;
 let extras = null; // with "not in Kriti Search" on: the groups it doesn't have
 let choosing = false; const chosen = new Set(); // songs ticked for copying; they stay ticked from one search to the next
+const AUDIO = 'main:youtube';
 const keep = () => save('state', state);
 const marked = (text, sounds) => mark(text, sounds).map(p => p.on ? el('mark', { textContent: p.t }) : p.t);
 const label = g => g.main ? g.name : `${FACETS[g.facet]}: ${g.name}`;
@@ -26,11 +28,13 @@ const go = id => { location.hash = id ? 'song-' + id : 'songs'; };
 $('everyday').href = EVERYDAY_APP;
 
 // ---- The list ----
+// Before the title of a song that has a recording.
+const ear = s => hasVideo(s) ? [el('i', { className: 'ear', role: 'img', ariaLabel: 'Has audio', textContent: '🎧' })] : [];
 function more() {
   const frag = document.createDocumentFragment();
   for (const [i, h] of found.hits.slice(shown, shown + 60).entries()) {
     if (found.heads?.[shown + i]) frag.append(el('li', { className: 'head', textContent: found.heads[shown + i] }));
-    const b = el('button', {}, el('b', {}, ...marked(h.s.title, found.sounds)));
+    const b = el('button', {}, el('b', {}, ...ear(h.s), ...marked(h.s.title, found.sounds)));
     b.dataset.id = h.s.id; if (h.s.id === open) b.setAttribute('aria-current', 'true');
     if (h.line) b.append(el('span', { className: 'ln' }, ...marked(h.line, found.sounds)));
     b.append(el('span', { textContent: [h.s.deity, h.s.ragam, h.s.composer, h.s.page && 'p. ' + h.s.page].filter(Boolean).join(' · ') }));
@@ -48,7 +52,8 @@ function update() {
   const q = $('q').value;
   $('clear').hidden = !q; if (facet) advanced = true;
   $('tabs').hidden = !advanced; $('more').setAttribute('aria-expanded', advanced); $('more').textContent = advanced ? 'Close advanced search' : 'Advanced search';
-  for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.facet === facet);
+  for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.group ? picks.includes(b.dataset.group) : b.dataset.facet === facet);
+  $('with-audio').hidden = !groups.byKey.has(AUDIO);
   $('q').placeholder = facet ? `Find a ${FACETS[facet].toLowerCase()}` : 'Title, lyrics or page number';
   $('picks').hidden = !picks.length;
   $('picks').replaceChildren(...picked().map(g => el('button', { textContent: label(g) + ' ×', ariaLabel: 'Remove ' + label(g), onclick() { picks = picks.filter(k => k !== g.key); update(); } })));
@@ -212,7 +217,16 @@ $('list').onchange = e => { e.target.checked ? chosen.add(e.target.value) : chos
 const roomy = matchMedia('(min-width:761px) and (min-height:560px)');
 const bar = el('div', { className: 'bar' }), sizes = el('div', { className: 'sizes' }), foot = $('foot');
 const scroller = makeScroller($('read'), store, el, on => foot.classList.toggle('rolling', on));
-function arrange() { const t = $('title'); if (roomy.matches) { bar.replaceChildren(t, sizes); $('read').prepend(bar); } else { bar.remove(); $('read').prepend(t); $('lyrics').before(sizes); } }
+const aside = el('div', { id: 'aside' }), dock = el('div', { id: 'dock', hidden: true }, aside); // stays in place from song to song, so the recording isn't lost
+const player = makePlayer(el, jump => {
+  const b = $('listen'); if (b) b.hidden = player.busy; scroller.measure();
+  // On a phone the player covers half the screen, so bring the words up to it.
+  if (jump && !roomy.matches && getComputedStyle(dock).position === 'sticky') $('read').scrollTop += Math.max(0, $('lyrics').getBoundingClientRect().top - dock.getBoundingClientRect().bottom - 8);
+}, () => Promise.reject(new Error('no recordings here'))); // the master copy only has YouTube ones
+aside.append(player.box); $('read').append(dock);
+new ResizeObserver(() => { root.style.setProperty('--play', aside.offsetHeight + 'px'); if (player.busy && roomy.matches) $('list').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }); }).observe(aside);
+const fill = (...kids) => { for (const x of [...$('read').children]) if (x !== dock) x.remove(); $('read').append(...kids); };
+function arrange() { const t = $('title'); if (roomy.matches) { bar.replaceChildren(t, sizes); dock.prepend(bar); } else { bar.remove(); dock.after(t); $('lyrics').before(sizes); } }
 roomy.addEventListener('change', () => { if (open) { arrange(); scroller.measure(); } });
 function show() {
   if (!ix) return;
@@ -221,8 +235,8 @@ function show() {
   for (const b of $('list').querySelectorAll('button')) b.dataset.id === open ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current');
   read.scrollTop = 0;
   if (!s) {
-    scroller.open(null);
-    read.replaceChildren(el('div', { className: 'empty' }, el('h2', { textContent: 'The whole collection' }), 'Search by title, any line of the lyrics, or a page number, or browse by composer, deity, ragam and more in Advanced search. Songs you copy from here go to your everyday Kriti Search. Nothing else on this screen is seen by anyone but the publishers.'));
+    scroller.open(null); player.move(null); dock.hidden = true; bar.remove();
+    fill(el('div', { className: 'empty' }, el('h2', { textContent: 'The whole collection' }), 'Search by title, any line of the lyrics, or a page number, or browse by composer, deity, ragam and more in Advanced search. Songs you copy from here go to your everyday Kriti Search. Nothing else on this screen is seen by anyone but the publishers.'));
     return;
   }
   const pos = found.hits.findIndex(h => h.s.id === s.id);
@@ -241,11 +255,12 @@ function show() {
   if (!s.lyrics) lyrics.append(el('p', { textContent: `No English words could be read for this song. They may be on page ${s.page} of the PDF.` }));
   sizes.replaceChildren(el('button', { textContent: 'A−', ariaLabel: 'Smaller text', onclick: size(-2) }), el('button', { textContent: 'A+', ariaLabel: 'Larger text', onclick: size(2) }));
   foot.replaceChildren(el('div', { id: 'nav' }, el('button', { id: 'back', textContent: 'Back', onclick: () => go('') }), scroller.start, scroller.bar, el('i'), step('Previous', -1), step('Next', 1)));
-  read.replaceChildren(el('h2', { id: 'title', textContent: s.title }), facts, el('div', { className: 'own' }, el('span', { id: 'marks' }), el('button', { id: 'copy-one', textContent: 'Copy to Kriti Search', onclick: () => openCopy([s]) })), lyrics);
+  const tunes = tunesOf(s); dock.hidden = false; bar.remove();
+  fill(el('h2', { id: 'title', textContent: s.title }), facts, ...(tunes.length ? [el('button', { id: 'listen', className: 'listen', textContent: '🎧 Listen to this song', hidden: player.busy, onclick: () => player.open(s) })] : []), ...(hasVideo(s) ? [el('a', { className: 'watch', href: s.video, target: '_blank', rel: 'noopener', textContent: (tunes.length ? 'Open in' : '🎧 Listen on') + ' YouTube' })] : []), el('div', { className: 'own' }, el('span', { id: 'marks' }), el('button', { id: 'copy-one', textContent: 'Copy to Kriti Search', onclick: () => openCopy([s]) })), lyrics);
   arrange(); drawMarks();
   const cats = mine.filter(g => g.facet === 'category' || g.facet === 'album');
   if (cats.length) read.append(el('div', { className: 'gap' }), el('p', { className: 'facts', textContent: 'Found in' }), el('div', { className: 'cats' }, ...cats.map(g => el('button', { textContent: g.name, onclick: () => pick(g, true) }))));
-  scroller.open(s.id);
+  scroller.open(s.id); player.move(s);
   if (first) first.scrollIntoView({ block: 'center' });
 }
 
@@ -371,10 +386,10 @@ async function refresh(pass, quietly) {
 // After a new password, changes that haven't been sent wait here for the next sign-in.
 async function leave(wait) {
   const unsent = wait ? state.unsent : {};
-  await clearAll(); state = { pass: '', version: 0, everyday: '', copies: [], shelf: { ...unsent }, unsent }; if (wait) await keep();
+  player.close(); await clearAll(); state = { pass: '', version: 0, everyday: '', copies: [], shelf: { ...unsent }, unsent }; if (wait) await keep();
   at = null; book = ix = extras = null; byId = new Map(); picks = []; facet = null; choosing = false; chosen.clear(); found = { hits: [], sounds: [] }; $('q').value = '';
   try { sessionStorage.removeItem('master-view'); } catch {}
-  for (const id of ['list', 'read', 'picks', 'also', 'foot', 'next']) $(id).replaceChildren(); for (const id of ['picks', 'also', 'chosen', 'tabs', 'next']) $(id).hidden = true;
+  fill(); dock.hidden = true; for (const id of ['list', 'picks', 'also', 'foot', 'next']) $(id).replaceChildren(); for (const id of ['picks', 'also', 'chosen', 'tabs', 'next']) $(id).hidden = true;
   scroller.open(null); document.body.classList.remove('reading'); nothing('Signed out.'); history.replaceState(null, '', location.pathname);
 }
 $('join').onsubmit = e => { e.preventDefault(); const pass = $('pass').value.trim(); if (!pass) return; work(async () => { say('Opening…'); await refresh(pass); $('pass').value = ''; tabs?.postMessage('in'); if (book) $('book').close(); return ''; }); };
@@ -407,6 +422,9 @@ $('update').onclick = openMenu; $('close').onclick = () => $('book').close();
 
 // ---- Controls ----
 for (const [k, name] of Object.entries(FACETS)) { const b = el('button', { textContent: name, onclick() { facet = facet === k ? null : k; at = null; $('q').value = ''; go(''); update(); } }); b.dataset.facet = k; $('tabs').append(b); }
+// The songs with a recording have a button of their own, shown once there are any.
+$('tabs').append(Object.assign(el('button', { id: 'with-audio', textContent: 'Songs with audio', hidden: true, onclick() { if (picks.includes(AUDIO)) { picks = picks.filter(k => k !== AUDIO); update(); } else pick(groups.byKey.get(AUDIO)); } })));
+$('with-audio').dataset.group = AUDIO;
 let typing; // it is a big collection, so it is searched once the typing pauses
 $('q').addEventListener('input', () => { clearTimeout(typing); exact = false; at = null; $('clear').hidden = !$('q').value; typing = setTimeout(update, 180); });
 $('q').addEventListener('keydown', e => { if (e.key !== 'Enter') return; clearTimeout(typing); update(); if (facet) { $('list').querySelector('button')?.click(); return; } if (found.hits[0] && !choosing) go(found.hits[0].s.id); e.target.blur(); });
@@ -432,7 +450,7 @@ if (saved) useBook(saved); else if (!state.pass) { nothing('Sign in to open the 
 // Quietly looks for a newer collection. A changed password shuts this device out and clears it; being offline doesn't.
 let looked = 0;
 async function look() {
-  if (!ready || !state.pass || busy || book?.from === 'pdf' || choosing || scroller.playing || document.querySelector('dialog[open]') || Date.now() - looked < 60000) return;
+  if (!ready || !state.pass || busy || book?.from === 'pdf' || choosing || scroller.playing || player.playing || document.querySelector('dialog[open]') || Date.now() - looked < 60000) return;
   looked = Date.now();
   try { await refresh(state.pass, true); }
   catch (e) { if (e.code === 'wrong-code') { await leave(true); openMenu(); say('The master password has changed. Type the new one.'); } else if (!book) nothing('Couldn’t get the collection. Check your connection, then tap ☰ and check again.'); }
