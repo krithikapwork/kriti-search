@@ -36,7 +36,9 @@ async function linesOf(page, OPS) {
   }
   return rows.sort((a, b) => a.y - b.y); // y counts downwards here, and follows the page's rotation
 }
-const tidy = (s, script) => (script ? devanagari(s) : s.replace(/ӥ/g, 'ṅ').replace(/§/g, 'ñ')).replace(/[\s\u200c\u200d]+/g, ' ').replace(/ ([:|;!])/g, '$1').trim();
+// The hook is sounded before its whole cluster, which here can end in the middle of a split word: मूर्त् यभि. And the long vowel r is a sign of its own after a consonant.
+const hooks = s => s.replace(/((?:[क-हळ]्)*[क-हळ]्?[\u093e-\u094c]*)\ue000/g, 'र्$1').replace(/्ॠ/g, 'ॄ');
+const tidy = (s, script) => (script ? devanagari(hooks(s)) : s.replace(/ӥ/g, 'ṅ').replace(/§/g, 'ñ')).replace(/[\s\u200c\u200d]+/g, ' ').replace(/ ([:|;!])/g, '$1').trim();
 
 // Returns { script, chapters: Map('10.31' → [{ n, text }]) }. Slokas are numbered in front.
 export async function readBook(doc, OPS, onProgress = () => {}) {

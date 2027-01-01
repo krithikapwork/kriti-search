@@ -10,6 +10,7 @@ const SAY = {
   'not-audio': 'That file isn’t a recording the app can play. Use an m4a or mp3 file.',
   'big-audio': 'That recording is too big. Use one under 25 MB, about 25 minutes as m4a or mp3.',
   'no-audio': 'This recording is no longer in the group’s Drive folder. Please tell your publisher.',
+  'no-canto': 'That canto isn’t in the group’s Drive. Please tell your publisher.',
   'short-code': 'Use at least 8 letters or numbers, and not the publisher password.',
 };
 // The app's own address never changes. The passcode lets people in, and changes whenever the publisher likes.
@@ -46,7 +47,7 @@ export async function ask(action, pass, more = {}) {
     const res = await fetch(GROUP_URL, { method: 'POST', body: JSON.stringify({ action, pass, ...more }), headers: { 'Content-Type': 'text/plain;charset=utf-8' } });
     r = await res.json();
   } catch { throw Object.assign(new Error('offline'), { code: 'offline', friendly: 'Couldn’t reach the group. Check your connection and try again.' }); }
-  if (r.error === 'bad-request' && ['qr', 'sees', 'audio', 'audio-add', 'who'].includes(action)) r.error = 'old-script';
+  if (r.error === 'bad-request' && (/^bh/.test(action) || ['qr', 'sees', 'audio', 'audio-add', 'who'].includes(action))) r.error = 'old-script';
   if (!r.ok) throw Object.assign(new Error(r.error), { code: r.error, reply: r, friendly: SAY[r.error] || 'The group script had a problem. Please try again.' });
   return r;
 }
