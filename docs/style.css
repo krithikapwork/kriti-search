@@ -153,7 +153,7 @@ main{position:relative;--w:clamp(300px,var(--side,34vw),calc(100vw - 420px));gri
 .split::before{left:5px;top:0;bottom:0;width:1px;background:var(--line)}.split::after{left:3px;top:calc(50% - 24px);width:5px;height:48px;background:var(--soft)}
 .split:hover::after,.dragging .split:focus::after{background:var(--red)}.dragging{user-select:none;-webkit-user-select:none}.dragging iframe{pointer-events:none}
 header{display:grid;grid-template-columns:auto minmax(180px,1fr) auto auto auto;align-items:center;column-gap:14px;padding-top:calc(10px + var(--top));padding-bottom:10px}
-header .top{display:contents}header .name{grid-area:1/1}header h1{margin:0}header .box{grid-area:1/2}header #more{grid-area:1/3;margin:0}header #lists{grid-area:1/4}header #update{grid-area:1/5;min-width:52px}
+header .top{display:contents}header .name{grid-area:1/1}header h1{margin:0}header .box{grid-area:1/2}header .links{grid-area:1/3;margin:0}header #more{margin:0}header #lists{grid-area:1/4}header #update{grid-area:1/5;min-width:52px}
 header #q{height:46px}header #clear{top:1px}header #tabs{grid-area:2/1/3/6;margin:10px 0 0}
 }
 /* The note and the recording go under the song list, so the words keep the full height. */
@@ -252,3 +252,7 @@ a.row{text-decoration:none;color:inherit}
 .firsts button{justify-content:flex-start;gap:12px;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;margin:0;padding:10px 6px}.firsts b{flex:none;min-width:24px;color:var(--red)}
 #verses [aria-current]{background:var(--band);color:#fff;border-color:var(--band)}#verses [aria-current] b{color:#fff}#verses .head{position:sticky;top:-22px;background:var(--bg);padding:10px 0;margin-top:-10px}
 #foot.rolling .step span{display:none}
+/* Other parts of Kriti Search: a link for members, a small menu for publishers. */
+.links{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;column-gap:16px}#bh{color:#fff;font-weight:700;font-size:15px;min-height:44px;display:flex;align-items:center;margin:4px 0 -8px}@media(min-width:761px){#bh{margin:0}}
+.apps{position:relative}.apps summary{list-style:none;cursor:pointer;min-height:40px;display:flex;align-items:center;padding:0 4px;font-weight:700;text-decoration:underline;text-underline-offset:3px}.apps summary::-webkit-details-marker{display:none}
+.apps div{position:absolute;right:0;top:100%;z-index:5;width:max-content;max-width:86vw;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px #0005;overflow:hidden}#where .apps a{min-height:50px;padding:0 18px;font-size:16px;text-align:left;text-decoration:none}#where .apps a+a{border-top:1px solid var(--line)}

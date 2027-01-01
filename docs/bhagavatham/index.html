@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en" data-app="bhagavatham">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Srimad Bhagavatham</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta+Malar:wght@400;500;700&family=Mukta:wght@400;700&display=swap">
+<link rel="icon" href="../icons/icon-48.png" type="image/png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Bhagavatham">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div id="where"><a id="home" href="../">‹ Kriti Search</a></div>
+<header>
+<div class="top"><div class="name"><h1>Srimad Bhagavatham</h1></div><button id="update" aria-label="Menu">☰</button></div>
+<div class="box"><input id="q" type="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="10.31.5, Gopika Gitam, or words" aria-label="Search by number, name or words"><button id="clear" aria-label="Clear search" hidden>×</button></div>
+</header>
+<main>
+<section id="left" aria-label="Cantos, chapters and slokas"><p id="count" aria-live="polite">Opening…</p><ul id="list"></ul></section>
+<article id="read" tabindex="-1"></article>
+<div id="foot"></div>
+</main>
+<button id="newer" hidden>A new version is ready. <b>Update</b></button>
+<dialog id="menu" aria-labelledby="menu-title">
+<div class="head"><h2 id="menu-title">Menu</h2><button id="close">Close</button></div>
+<form id="join" hidden><p id="why"></p><label for="pass">Passcode or publisher password</label><input id="pass" type="password" autocomplete="current-password" autocapitalize="off"><label class="tick"><input id="show-pass" type="checkbox"> Show what I type</label><button class="main">Open</button></form>
+<div id="inside">
+<div id="space"><h3>Saved on this device</h3><p id="used"></p><button id="reset">Clear saved pages and settings</button><p class="small">Everything goes back to how it was at first. You stay signed in, and pages are saved again as you read.</p></div>
+<div id="publish" hidden><h3>For publishers</h3><p id="now"></p><label class="pick"><span>Choose the two PDFs, English and Sanskrit</span><input id="file" type="file" accept="application/pdf,.pdf" multiple></label><p id="found"></p><button id="send" class="main" hidden>Publish to the server</button></div>
+</div>
+<p id="say" role="status"></p><progress id="bar" max="1" hidden></progress>
+<p id="ver" class="small">App version 2</p>
+</dialog>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

@@ -102,3 +102,12 @@ To set it up:
 5. Open the master app, sign in, choose the master PDF in the menu, look at some songs, then publish.
 
 It shares the search, PDF and scrolling code in `docs/`. After changing any of that, raise the version in `docs/master/index.html` and `docs/master/sw.js` too.
+
+## Srimad Bhagavatham
+
+A page of its own at `docs/bhagavatham/`, opened from **Open ▾** in the publisher app and the Master Copy. It finds slokas by number (`10.31.5`), by the name of a well-known part (`docs/bhagavatham/names.js`), or by their words.
+
+- **Publishing:** on that page, ☰ > **Choose the two PDFs**, one in English letters and one in Devanagari. Both must have the same chapters and slokas.
+- **Where it is kept:** 12 files in a "Srimad Bhagavatham" folder in the publisher's Drive, apart from the songs. It uses the same Google script (`google/Code.gs`) and the same passwords.
+- **Members** can open it only after a publisher allows it: publisher app, ☰ > Members.
+- **On the device:** one canto is fetched at a time and kept up to a limit. The one unused for longest is removed first.

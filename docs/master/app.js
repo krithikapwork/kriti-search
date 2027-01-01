@@ -41,6 +41,7 @@ function backTo() {
 }
 const MANY = { category: 'categories', ragam: 'ragams', deity: 'deities', composer: 'composers', language: 'languages', album: 'albums', series: 'numbered series' };
 $('everyday').href = EVERYDAY_APP;
+for (const a of document.querySelectorAll('.apps')) addEventListener('click', e => { if (!a.contains(e.target) || e.target.closest('a')) a.open = false; });
 
 // ---- The list ----
 // Before the title of a song that has a recording.

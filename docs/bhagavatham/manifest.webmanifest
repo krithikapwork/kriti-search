@@ -1,0 +1,12 @@
+{
+  "name": "Srimad Bhagavatham",
+  "short_name": "Bhagavatham",
+  "start_url": "./",
+  "scope": "../",
+  "display": "standalone",
+  "background_color": "#17427a",
+  "theme_color": "#17427a",
+  "icons": [
+    { "src": "../icons/icon-192.png", "sizes": "192x192", "type": "image/png" }
+  ]
+}

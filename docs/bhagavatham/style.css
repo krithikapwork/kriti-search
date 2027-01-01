@@ -1,0 +1,19 @@
+/* On top of the everyday app's look: blue, so nobody mistakes it for the songs. */
+:root[data-app=bhagavatham]{--band:light-dark(#17427a,#0f2c54);--red:light-dark(#17427a,#a9cbf7);--pick:light-dark(#eaf2fc,#152538);--line:light-dark(#d9e3ef,#26384e);--soft:light-dark(#52647a,#a9b9cc);--ink:light-dark(#14202e,#edf3fa);--bg:light-dark(#fff,#0c141d)}
+[data-app=bhagavatham]>body>header,[data-app=bhagavatham]>body>main{--top:0px}
+#where{justify-content:flex-start}#where a{text-decoration:none;font-weight:700;font-size:15px}
+@media(min-width:761px){[data-app=bhagavatham] header{grid-template-columns:auto minmax(180px,1fr) auto}[data-app=bhagavatham] header #update{grid-area:1/3}}
+#list .no{display:flex;gap:14px;align-items:baseline}#list .no i{font-style:normal;font-weight:700;color:var(--red);flex:none;min-width:52px;font-size:17px;font-variant-numeric:tabular-nums}#list .no>span{flex:1;color:var(--ink)}
+#list .ask{padding:14px 16px;border-top:1px solid var(--line)}#list .ask button{border:0;border-radius:10px;background:var(--band);color:#fff;font-weight:700;text-align:center;min-height:50px}
+#letters{display:flex;gap:6px;margin:12px 0 4px}#letters button{border:1px solid var(--line);border-radius:8px;background:none;padding:0 14px}#letters [aria-pressed=true]{background:var(--band);border-color:var(--band);color:#fff;font-weight:700}
+.sloka{display:grid;grid-template-columns:2.1em 1fr;padding:12px 0;border-top:1px solid var(--line);scroll-margin-top:80px}.sloka:first-child{border-top:0}
+.sloka>b{color:var(--red);font-variant-numeric:tabular-nums}.sloka p{margin:0;padding-left:1em;text-indent:-1em}.sloka [lang=sa]+[lang=en]{margin-top:.6em}
+.sloka.here{background:var(--pick);box-shadow:-10px 0 0 var(--pick),10px 0 0 var(--pick)}
+.sloka.close{display:block;color:var(--soft);font-size:.85em}
+#space,#publish{border-top:1px solid var(--line);margin-top:14px}#used,#now{margin:4px 0 10px}#publish .pick{text-align:center;padding:8px 12px}#found{font-weight:700}
+/* On a phone the search stays at the top while reading, without the title. */
+@media(max-width:760px){[data-app=bhagavatham] .reading header{display:flex;gap:8px;align-items:center;padding:6px 10px}.reading header .name{display:none}.reading header .top{order:2;margin:0}.reading header .box{flex:1}.reading header #q{height:44px;font-size:17px;padding-left:12px}.reading header #clear{top:0}}
+/* While it scrolls by itself, the speed buttons take the place of Home. */
+#foot.rolling #home{display:none}
+@media(max-width:420px){#nav #home,#nav #back{padding:0 9px}}
+@media(max-width:374px){#letters{gap:4px}#letters button{padding:0 9px}#nav #home,#nav #back{padding:0 5px;font-size:15px}#nav .go{width:54px;font-size:14px}#nav .step{min-width:38px;padding:0 6px}#nav .step:last-child{min-width:66px}}

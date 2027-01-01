@@ -22,6 +22,7 @@ function doPost(e) {
     if (!role) { Utilities.sleep(1500); return reply({ ok: false, error: 'wrong-code' }); }
     if (ask.action === 'get') { count(ask, role, props); return get(ask, role, fast, guest); }
     if (ask.action === 'audio') return audio(ask, fast);
+    if (ask.action === 'bh' || ask.action === 'bh-canto') return bhagavatham(ask, role, fast);
     if (role !== 'publisher') return reply({ ok: false, error: 'not-allowed' });
     if (ask.action === 'who') return reply({ ok: true, who: who(props) });
 
@@ -40,6 +41,12 @@ function doPost(e) {
         props.setProperty('sees', ask.sees === 'all' ? 'all' : 'lists');
         return reply({ ok: true });
       }
+      if (ask.action === 'bh-see') {
+        if (ask.on) props.setProperty('bhSees', '1'); else props.deleteProperty('bhSees');
+        return reply({ ok: true });
+      }
+      if (ask.action === 'bh-put') return putCanto(ask, props);
+      if (ask.action === 'bh-done') return finishBhagavatham(ask, props);
       if (ask.action === 'qr') {
         // One QR code works at a time. A fresh one stops the last one.
         const code = !ask.fresh && qr || Utilities.getUuid().replace(/-/g, '').slice(0, 20);
@@ -63,7 +70,7 @@ function doPost(e) {
 }
 
 // Google allows a limited number of looks at the settings each day. With hundreds of people using the app, one look a minute is shared by all of them.
-const SHARED = ['passcode', 'qr', 'bookVersion', 'listsVersion', 'sees', 'bookFile', 'listsFile'];
+const SHARED = ['passcode', 'qr', 'bookVersion', 'listsVersion', 'sees', 'bookFile', 'listsFile', 'bhVersion', 'bhSees', 'bhFiles', 'bhAbout'];
 function cache() { try { return CacheService.getScriptCache(); } catch (err) { return null; } }
 function quick(props, again) {
   const c = cache(); let kept = null;
@@ -87,6 +94,7 @@ function get(ask, role, props, guest) {
   return reply({ ok: true, role: role, guest: guest, sees: all ? 'all' : 'lists', counts: 'all', details: true, hides: true, hasPasscode: !!props.getProperty('passcode'),
     // Every device signed in as the publisher shows the same passcode. Members are never sent it.
     passcode: role === 'publisher' ? props.getProperty('passcode') || '' : undefined,
+    bhagavatham: seesBhagavatham(role, props) ? Number(props.getProperty('bhVersion') || 0) : 0, bhSees: role === 'publisher' ? !!props.getProperty('bhSees') : undefined,
     bookVersion: v.book, listsVersion: v.lists }, raw);
 }
 
@@ -241,6 +249,42 @@ function appFolder(props) {
   props.setProperty('folder', folder.getId());
   return folder;
 }
+
+// ---- Srimad Bhagavatham ----
+// Kept in a "Srimad Bhagavatham" folder of its own, one file for each canto. Members are sent it only while a publisher has opened it to them.
+const CANTOS = 12;
+function seesBhagavatham(role, props) { return role === 'publisher' || !!props.getProperty('bhSees'); }
+function bhagavatham(ask, role, props) {
+  if (!seesBhagavatham(role, props)) return reply({ ok: false, error: 'not-allowed' });
+  const version = Number(props.getProperty('bhVersion') || 0);
+  if (ask.action === 'bh') return reply({ ok: true, role: role, version: version }, { about: version ? props.getProperty('bhAbout') : '' });
+  const id = version && JSON.parse(props.getProperty('bhFiles'))[Number(ask.n)];
+  if (!id) return reply({ ok: false, error: 'no-canto' });
+  return reply({ ok: true, version: version }, { canto: DriveApp.getFileById(id).getBlob().getDataAsString('UTF-8') });
+}
+// The cantos arrive one at a time, and replace the ones in use only when all of them are here.
+function putCanto(ask, props) {
+  const n = Number(ask.n), upload = String(ask.upload || '');
+  if (!(n >= 1 && n <= CANTOS && n % 1 === 0) || !/^[0-9a-f]{16}$/.test(upload) || !ask.data) return reply({ ok: false, error: 'bad-request' });
+  let next = JSON.parse(props.getProperty('bhNext') || 'null');
+  if (!next || next.upload !== upload) { if (next) trash(next.files); next = { upload: upload, files: {} }; }
+  if (next.files[n]) trash([next.files[n]]);
+  let folder = null; const had = props.getProperty('bhFolder');
+  if (had) try { folder = DriveApp.getFolderById(had); if (folder.isTrashed()) folder = null; } catch (err) { console.error(err); }
+  folder = folder || DriveApp.createFolder('Srimad Bhagavatham'); props.setProperty('bhFolder', folder.getId());
+  next.files[n] = folder.createFile('canto-' + ('0' + n).slice(-2) + '.json', JSON.stringify(ask.data), 'application/json').getId();
+  props.setProperty('bhNext', JSON.stringify(next));
+  return reply({ ok: true });
+}
+function finishBhagavatham(ask, props) {
+  const next = JSON.parse(props.getProperty('bhNext') || 'null'), about = JSON.stringify(ask.about || null);
+  if (!next || next.upload !== ask.upload || Object.keys(next.files).length !== CANTOS || about.length > 8000) return reply({ ok: false, error: 'bad-request' });
+  const old = JSON.parse(props.getProperty('bhFiles') || '{}'), version = Number(props.getProperty('bhVersion') || 0) + 1;
+  props.setProperty('bhFiles', JSON.stringify(next.files)); props.setProperty('bhAbout', about); props.setProperty('bhVersion', String(version)); props.deleteProperty('bhNext');
+  trash(old);
+  return reply({ ok: true, version: version });
+}
+function trash(files) { Object.keys(files).forEach(k => { try { DriveApp.getFileById(files[k]).setTrashed(true); } catch (err) { console.error(err); } }); }
 
 // Recordings. Each one is copied into an "Audio" folder inside "Kriti Search App", and only those copies are ever sent out.
 const MOST = 25e6, PART = 8e6; // bytes: the biggest recording, and how much is sent at a time
