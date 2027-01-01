@@ -52,8 +52,8 @@ function update() {
   const q = $('q').value;
   $('clear').hidden = !q; if (facet) advanced = true;
   $('tabs').hidden = !advanced; $('more').setAttribute('aria-expanded', advanced); $('more').textContent = advanced ? 'Close advanced search' : 'Advanced search';
-  for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.group ? picks.includes(b.dataset.group) : b.dataset.facet === facet);
-  $('with-audio').hidden = !groups.byKey.has(AUDIO);
+  for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.facet === facet);
+  $('with-audio').setAttribute('aria-pressed', picks.includes(AUDIO));
   $('q').placeholder = facet ? `Find a ${FACETS[facet].toLowerCase()}` : 'Title, lyrics or page number';
   $('picks').hidden = !picks.length;
   $('picks').replaceChildren(...picked().map(g => el('button', { textContent: label(g) + ' ×', ariaLabel: 'Remove ' + label(g), onclick() { picks = picks.filter(k => k !== g.key); update(); } })));
@@ -151,8 +151,7 @@ function showFolder() {
   found = { hits: here.map(s => ({ s: byId.get(s.id), line: '' })), sounds: [], first: here.length }; $('also').hidden = true;
   const tool = (id, textContent, onclick) => el('button', { id, textContent, onclick });
   $('count').replaceChildren(el('div', { className: 'listhead' }, el('h2', { textContent: f.name }), el('p', { textContent: f.songs.length ? count(f.songs.length, 'song') : marks ? 'Tap ☆ beside any song to bookmark it.' : 'Nothing here yet. Open a song and tap Add to folder, or use Choose songs to add many at once.' }),
-    ...(choosing ? [] : [el('div', { className: 'acts' }, tool('to-all', '‹ All folders', () => openFolder('all')), ...(here.length ? [Object.assign(tool('choose', 'Choose songs', () => { choosing = true; update(); }), { className: 'main' })] : []),
-      ...(marks || !here.length ? [] : [tool('send', 'Send to Kriti Search', () => openCopy(here.map(s => byId.get(s.id)), null, f))]),
+    ...(choosing ? [] : [el('div', { className: 'acts' }, tool('to-all', '‹ All folders', () => openFolder('all')), ...(here.length ? [Object.assign(tool('send', 'Send to Kriti Search', () => openCopy(here.map(s => byId.get(s.id)), null, f)), { className: 'main' }), tool('choose', 'Choose songs', () => { choosing = true; update(); })] : []),
       ...(marks ? [] : [tool('rename', 'Rename', () => openPut(null, f)), tool('delete', 'Delete folder', e => { const b = e.target; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete'; return; } change(F.drop(state.shelf, f.id)); openFolder('all'); })]))])));
   shown = 0; more();
   // A newer master PDF may not have them any more.
@@ -475,9 +474,12 @@ $('update').onclick = openMenu; $('close').onclick = () => $('book').close();
 
 // ---- Controls ----
 for (const [k, name] of Object.entries(FACETS)) { const b = el('button', { textContent: name, onclick() { facet = facet === k ? null : k; at = null; $('q').value = ''; go(''); update(); } }); b.dataset.facet = k; $('tabs').append(b); }
-// The songs with a recording have a button of their own, shown once there are any.
-$('tabs').append(Object.assign(el('button', { id: 'with-audio', textContent: 'Songs with audio', hidden: true, onclick() { if (picks.includes(AUDIO)) { picks = picks.filter(k => k !== AUDIO); update(); } else pick(groups.byKey.get(AUDIO)); } })));
-$('with-audio').dataset.group = AUDIO;
+// The songs with a recording.
+$('with-audio').onclick = () => {
+  if (picks.includes(AUDIO)) { picks = picks.filter(k => k !== AUDIO); return update(); }
+  const g = groups?.byKey.get(AUDIO); if (g) return pick(g);
+  at = facet = null; update(); nothing('None of these songs has a YouTube link yet. If this PDF was chosen before links were added, choose it again from the ☰ menu, then publish.');
+};
 let typing; // it is a big collection, so it is searched once the typing pauses
 $('q').addEventListener('input', () => { clearTimeout(typing); exact = false; at = null; $('clear').hidden = !$('q').value; typing = setTimeout(update, 180); });
 $('q').addEventListener('keydown', e => { if (e.key !== 'Enter') return; clearTimeout(typing); update(); if (facet) { $('list').querySelector('button')?.click(); return; } if (found.hits[0] && !choosing) go(found.hits[0].s.id); e.target.blur(); });
