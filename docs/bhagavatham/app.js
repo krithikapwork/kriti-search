@@ -6,7 +6,7 @@ import * as F from './find.js';
 const $ = id => document.getElementById(id), root = document.documentElement;
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const FROM = (/[?&]from=(master|publisher)\b/.exec(location.search) || [])[1] || '';
-const store = { get: k => { try { return localStorage.getItem('bh-' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('bh-' + k, v); } catch {} } };
+const store = { get: k => { try { return localStorage.getItem('bh-' + k); } catch { return null; } }, clear: () => { try { for (const k of Object.keys(localStorage)) if (k.startsWith('bh-')) localStorage.removeItem(k); } catch {} }, set: (k, v) => { try { localStorage.setItem('bh-' + k, v); } catch {} } };
 const plural = (n, one) => `${n.toLocaleString()} ${one}${n === 1 ? '' : 's'}`, mb = n => n < 1e5 ? `${Math.ceil(n / 1000)} KB` : `${(n / 1e6).toFixed(1)} MB`;
 let info = {}, pass = '', at = {}, shown = '', open = false, steps, busy = false, pair = null, sent = '';
 const mem = new Map(); // the cantos in use, until the page is closed
@@ -29,7 +29,7 @@ function canto(n) {
   if (mem.has(n)) return Promise.resolve(mem.get(n));
   if (!coming.has(n)) coming.set(n, (async () => {
     let c = await K.loadCanto(n);
-    if (!c) { const r = await patiently('bh-canto', { n }); c = r.canto; if (r.version === info.version) await K.saveCanto(n, c, info.room); else check(); }
+    if (!c) { const r = await patiently('bh-canto', { n }); c = r.canto; if (r.version === info.version) await K.saveCanto(n, c); else check(); }
     mem.set(n, c); return c;
   })().finally(() => coming.delete(n)));
   return coming.get(n);
@@ -46,15 +46,23 @@ async function check() {
   }
   const fresh = r.version !== info.version || !info.about && r.about; if (r.version !== info.version) { mem.clear(); await K.dropCantos(); }
   Object.assign(info, { version: r.version, about: r.about || null, role: r.role }); await K.saveInfo(info); open = true;
-  if (fresh || !info.about) { shown = ''; draw(); }
+  if (fresh || !info.about) { shown = ''; route(); }
 }
-async function forget() { mem.clear(); await K.dropCantos(); info = { ...info, version: 0, about: null, role: '' }; await K.saveInfo(info); shown = ''; draw(); }
+async function forget() { mem.clear(); await K.dropCantos(); info = { ...info, version: 0, about: null, role: '' }; await K.saveInfo(info); shown = ''; at = {}; document.body.classList.remove('reading'); welcome(); draw(); }
 function problem(text) { $('count').textContent = text; $('list').replaceChildren(); }
 function signInFirst(text) { problem(text); $('why').textContent = text; openMenu(true); }
 
 // ---- The left side: cantos, chapters, or what was found ----
-const row = (to, no, title, sub, line) => { const b = el('button', { type: 'button', className: 'no', onclick: () => go(to) }, el('i', { textContent: no }), el('span', {}, el('b', { textContent: title }), ...(line ? [el('span', { className: 'ln', textContent: line })] : []), ...(sub ? [el('span', { textContent: sub })] : []))); if (to === `${at.c}.${at.ch}` || to === `${at.c}`) b.setAttribute('aria-current', 'true'); return el('li', {}, b); };
-const go = to => { if (location.hash.slice(1) === to) route(); else location.hash = to; };
+const row = (to, no, title, sub, line) => { const b = el('button', { type: 'button', className: 'no', onclick: () => go(to) }, el('i', { textContent: no }), el('span', {}, el('b', { textContent: title }), ...(line ? [el('span', { className: 'ln', textContent: line })] : []), ...(sub ? [el('span', { textContent: sub })] : []))); if (at.ch && to === `${at.c}.${at.ch}`) b.setAttribute('aria-current', 'true'); return el('li', {}, b); };
+// Back goes through the pages and searches of this visit. Going on through the text takes the place of the page it was on, so Back still leads to the search or list it came from.
+const side = () => document.body.classList.contains('reading') ? $('read') : $('left');
+function go(to, instead = false) {
+  if (location.hash.slice(1) === to) return route();
+  const i = history.state?.i || 0;
+  if (!instead) history.replaceState({ i, top: side().scrollTop, used: true }, '');
+  history[instead ? 'replaceState' : 'pushState']({ i: instead ? i : i + 1 }, '', '#' + to); route();
+}
+const back = () => { if (history.state?.i) history.back(); else go('home', true); };
 function list(text, ...rows) { $('count').replaceChildren(text); $('list').replaceChildren(...rows); }
 const title = x => `${x.c}.${x.ch}${x.n ? '.' + x.n : ''}`;
 let wide = false; // whether all the cantos were asked for, to search their words
@@ -63,7 +71,7 @@ function draw() {
   if (!info.about) { if (open) list(info.role === 'publisher' ? 'Nothing has been published yet.' : 'It hasn’t been published yet.', ...(info.role === 'publisher' ? [el('li', { className: 'ask' }, el('button', { type: 'button', textContent: 'Choose the two PDFs', onclick: () => openMenu() }))] : [])); return; }
   if (q) return found(q);
   const all = info.about.slokas;
-  if (at.c && all[at.c - 1]) return list(`Canto ${at.c}: ${plural(all[at.c - 1].length, 'chapter')}`, el('li', {}, el('button', { type: 'button', onclick: () => go('') }, el('span', { textContent: '‹ All cantos' }))),
+  if (at.c && all[at.c - 1]) return list(`Canto ${at.c}: ${plural(all[at.c - 1].length, 'chapter')}`, el('li', {}, el('button', { type: 'button', onclick: () => go('home') }, el('span', { textContent: '‹ All cantos' }))),
     ...all[at.c - 1].map((n, i) => row(`${at.c}.${i + 1}`, `${at.c}.${i + 1}`, (names.get(`${at.c}.${i + 1}`) || [`Chapter ${i + 1}`]).join(' · '), plural(n, 'sloka'))));
   list('12 cantos', ...all.map((chs, i) => row(`${i + 1}`, String(i + 1), `Canto ${i + 1}`, `${plural(chs.length, 'chapter')}, ${plural(chs.reduce((a, b) => a + b, 0), 'sloka')}`)));
 }
@@ -99,7 +107,7 @@ async function fetchAll(missing) {
 // ---- A chapter ----
 const SCRIPTS = [['en', 'English'], ['sa', 'संस्कृत'], ['both', 'Both']];
 const script = () => SCRIPTS.some(x => x[0] === store.get('script')) ? store.get('script') : 'en';
-async function chapter() {
+async function chapter(top) {
   const { c, ch, n } = at, key = `${c}.${ch}`, read = $('read');
   document.body.classList.add('reading');
   if (shown !== key + script()) {
@@ -108,7 +116,8 @@ async function chapter() {
     if (at.c !== c || at.ch !== ch) return; // moved on meanwhile
     page(x[ch]); shown = key + script();
   }
-  const i = n ? x0.findIndex(v => v[0] === n) + 1 : 0; steps.jump(i); read.focus({ preventScroll: true });
+  steps.jump(n ? x0.findIndex(v => v[0] === n) + 1 : 0); if (top != null) read.scrollTop = top; // as it was left
+  if (document.activeElement !== $('q')) read.focus({ preventScroll: true }); remember();
 }
 let x0 = [];
 function page(all) {
@@ -123,42 +132,50 @@ function page(all) {
   steps.set(x0.map(v => ({ n: v[0], line: v[s === 'sa' ? 2 : 1].split('\n').find((l, i, L) => !/(?:uvaacha|oochu|उवाच|ऊचु):?$/i.test(l) || i === L.length - 1) })), parts.map(p => [p]));
   $('read').replaceChildren(el('h2', { textContent: name ? name.join(' · ') : `Chapter ${ch}` }), el('p', { className: 'facts', textContent: `Canto ${c}, chapter ${ch}` }), pick, body); steps.put(body); foot();
 }
+// Where reading goes on the next time.
+const remember = () => { if (at.ch && shown) store.set('last', `${at.c}.${at.ch}${steps.now ? '.' + x0[steps.now - 1][0] : ''}`); };
 function beside(d) { let { c, ch } = at; const all = info.about.slokas; ch += d; if (ch < 1) { c--; ch = all[c - 1]?.length; } else if (ch > all[c - 1].length) { c++; ch = 1; } return all[c - 1] ? `${c}.${ch}` : ''; }
 function foot() {
-  const q = $('q').value.trim(), step = (d, text) => { const to = beside(d); return el('button', { type: 'button', className: 'step', textContent: text, ariaLabel: d < 0 ? 'Previous chapter' : 'Next chapter', disabled: !to, onclick: () => go(to) }); };
-  $('foot').replaceChildren(el('div', { id: 'nav' }, el('button', { type: 'button', id: 'back', textContent: q ? 'Back' : `Canto ${at.c}`, onclick: () => go(q ? '' : String(at.c)) }), el('i'), step(-1, '‹'), step(1, 'Next chapter ›')));
+  const step = (d, text) => { const to = beside(d); return el('button', { type: 'button', className: 'step', textContent: text, ariaLabel: d < 0 ? 'Previous chapter' : 'Next chapter', disabled: !to, onclick: () => go(to, true) }); };
+  $('foot').replaceChildren(el('div', { id: 'nav' }, el('button', { type: 'button', textContent: 'Home', onclick: () => go('home') }), el('button', { type: 'button', id: 'back', textContent: 'Back', disabled: !history.state?.i, onclick: back }), el('i'), step(-1, '‹'), step(1, 'Next ›')));
 }
 function welcome() {
   shown = ''; $('foot').replaceChildren();
   $('read').replaceChildren(el('div', { className: 'empty' }, el('h2', { textContent: 'Srimad Bhagavatham' }), 'Type a number such as 10.31.5, a name such as Gopika Gitam, or the first words of a sloka. Or choose a canto.'));
 }
-// #10 is a canto, #10.31 a chapter, #10.31.5 a sloka.
-function route() {
-  const [c = 0, ch = 0, n = 0] = location.hash.slice(1).split('.').map(Number), all = info.about?.slokas, had = at.c;
-  at = all?.[c - 1] ? { c, ch: all[c - 1][ch - 1] ? ch : 0, n } : {};
-  if ($('q').value.trim() && at.c && !at.ch) $('q').value = '';
-  draw(); if (had !== at.c) $('left').scrollTop = 0;
-  if (at.ch) return chapter();
-  document.body.classList.remove('reading'); welcome();
+// #home is the list of cantos, #10 a canto, #10.31 a chapter, #10.31.5 a sloka, and #q=gopika a search.
+function route(top) {
+  let to = location.hash.slice(1); const all = info.about?.slokas, had = at.c;
+  if (!to && all) { to = F.place(store.get('last') || '', info.about)?.ch ? store.get('last') : '1.1'; history.replaceState({ i: 0 }, '', '#' + to); }
+  if (to.startsWith('q=')) { let q = ''; try { q = decodeURIComponent(to.slice(2)); } catch {} if ($('q').value.trim() !== q) $('q').value = q; at = {}; }
+  else { const [c = 0, ch = 0, n = 0] = to.split('.').map(Number); at = all?.[c - 1] ? { c, ch: all[c - 1][ch - 1] ? ch : 0, n } : {}; if (!at.ch) $('q').value = ''; }
+  if (at.ch) { draw(); if (had !== at.c) $('left').scrollTop = 0; return chapter(top); }
+  document.body.classList.remove('reading'); welcome(); draw(); $('left').scrollTop = top || 0;
 }
 steps = makeSteps(el, $('read'), () => false, { one: 'sloka', many: 'slokas', whole: 'chapter' });
-addEventListener('hashchange', route);
-let wait; $('q').oninput = () => { clearTimeout(wait); wait = setTimeout(() => { $('left').scrollTop = 0; draw(); }, 150); };
-$('q').onkeydown = e => { if (e.key !== 'Enter') return; clearTimeout(wait); draw(); $('q').blur(); if (first) go(first); };
-$('clear').onclick = () => { $('q').value = ''; draw(); $('q').focus(); };
+addEventListener('popstate', e => route(e.state?.top));
+// Typing goes to the results. Each further letter changes that same page, but a search something was opened from is kept for Back.
+function search() {
+  const q = $('q').value.trim(), on = location.hash.startsWith('#q='); $('clear').hidden = !q;
+  if (!info.about) return; if (q) go('q=' + encodeURIComponent(q), on && !history.state?.used); else if (on) go('home', true); else draw();
+}
+let wait; $('q').oninput = () => { clearTimeout(wait); wait = setTimeout(search, 150); };
+$('q').onkeydown = e => { if (e.key !== 'Enter') return; clearTimeout(wait); search(); $('q').blur(); if (first) go(first); };
+$('clear').onclick = () => { $('q').value = ''; search(); $('q').focus(); };
 
 // ---- The menu ----
 async function openMenu(join = false) {
   $('join').hidden = !join; $('inside').hidden = join; $('menu-title').textContent = join ? 'Sign in' : 'Menu'; if (!busy) say('');
   const kept = await K.kept(); $('used').textContent = kept.length ? `${mb(kept.reduce((a, x) => a + x.size, 0))}: canto${kept.length > 1 ? 's' : ''} ${kept.map(x => x.n).sort((a, b) => a - b).join(', ')}` : 'Nothing yet. A canto is saved when you open it.';
-  $('empty').hidden = !kept.length; $('room').value = info.room; $('publish').hidden = info.role !== 'publisher';
+  $('publish').hidden = info.role !== 'publisher';
   const a = info.about; $('now').textContent = a ? `Published: ${plural(a.slokas.reduce((s, c) => s + c.length, 0), 'chapter')}, ${plural(a.count, 'sloka')}.` : 'Nothing has been published yet.';
   if (!$('menu').open) $('menu').showModal();
 }
 $('update').onclick = () => openMenu(!pass); $('close').onclick = () => $('menu').close(); $('menu').onclick = e => { if (e.target === $('menu')) $('menu').close(); };
 $('show-pass').onchange = e => { $('pass').type = e.target.checked ? 'text' : 'password'; };
-$('room').onchange = async e => { info.room = +e.target.value; await K.saveInfo(info); await K.limit(info.room); openMenu(); };
-$('empty').onclick = async () => { await K.dropCantos(); await openMenu(); say('Cleared.'); };
+$('reset').onclick = async () => {
+  await K.dropCantos(); store.clear(); mem.clear(); wide = false; shown = ''; $('q').value = ''; root.style.removeProperty('--size'); history.replaceState({ i: 0 }, '', '#1.1'); await route(); await openMenu(); say('Done. Everything is back to how it was at first.');
+};
 async function job(f) { if (busy) return; busy = true; try { say(await f()); } catch (e) { if (!e.friendly) console.error(e); say(e.friendly || 'Something went wrong. Please try again.'); } finally { busy = false; bar(); } }
 $('join').onsubmit = e => { e.preventDefault(); const p = typedCode($('pass').value.trim()); if (!p) return; job(async () => {
   say('Opening…'); const had = pass; pass = p; let r; try { r = await ask('bh', p); } catch (x) { pass = had; if (x.code === 'not-allowed') x.friendly = 'Your publishers haven’t opened the Srimad Bhagavatham to members.'; throw x; }
@@ -187,6 +204,7 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
 }
 $('newer').onclick = () => location.reload();
-info = { room: K.LIMITS[1], ...await K.loadInfo() }; open = !!info.about; route();
-if (ready) await check(); if (info.about && !at.c && location.hash) route();
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !busy) check(); });
+info = await K.loadInfo(); open = !!info.about; route();
+if (ready) await check();
+addEventListener('pagehide', remember);
+document.addEventListener('visibilitychange', () => { if (document.hidden) remember(); else if (!busy) check(); });

@@ -29,7 +29,7 @@
 <div class="head"><h2 id="menu-title">Menu</h2><button id="close">Close</button></div>
 <form id="join" hidden><p id="why"></p><label for="pass">Passcode or publisher password</label><input id="pass" type="password" autocomplete="current-password" autocapitalize="off"><label class="tick"><input id="show-pass" type="checkbox"> Show what I type</label><button class="main">Open</button></form>
 <div id="inside">
-<div id="space"><h3>Space used on this device</h3><p id="used"></p><label for="room">Keep at most</label><select id="room"><option value="1000000">1 MB</option><option value="2000000">2 MB</option></select><p class="small">When it’s full, the canto unused for longest is removed. It comes back when you open it again.</p><button id="empty">Clear the saved cantos</button></div>
+<div id="space"><h3>Saved on this device</h3><p id="used"></p><button id="reset">Clear saved pages and settings</button><p class="small">Everything goes back to how it was at first. You stay signed in, and pages are saved again as you read.</p></div>
 <div id="publish" hidden><h3>For publishers</h3><p id="now"></p><label class="pick"><span>Choose the two PDFs, English and Sanskrit</span><input id="file" type="file" accept="application/pdf,.pdf" multiple></label><p id="found"></p><button id="send" class="main" hidden>Publish to the server</button></div>
 </div>
 <p id="say" role="status"></p><progress id="bar" max="1" hidden></progress>

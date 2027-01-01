@@ -13,8 +13,8 @@ async function tx(mode, f) {
 }
 const get = key => tx('readonly', s => s.get(key)).catch(() => undefined);
 const put = (key, v) => tx('readwrite', s => s.put(v, key)).catch(() => {});
-export const LIMITS = [1e6, 2e6];
-export const loadInfo = async () => await get('info') || {}; // { version, about, role, pass, script, size, room }
+const ROOM = 2e6; // bytes. Nobody is asked about it: when it's full, the canto unused for longest goes.
+export const loadInfo = async () => await get('info') || {}; // { version, about, role, pass }
 export const saveInfo = info => put('info', info);
 
 const pipe = async (data, by) => new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(by)).arrayBuffer());
@@ -25,8 +25,8 @@ export const fits = (list, room) => { let sum = 0; return list.filter(x => (sum 
 // Changes to the list take turns, as several cantos can arrive together.
 let last = Promise.resolve();
 const turn = f => { const mine = last.then(f); last = mine.catch(() => {}); return mine; };
-async function settle(list, room) {
-  const stay = fits(list, room), gone = list.filter(x => !stay.includes(x));
+async function settle(list) {
+  const stay = fits(list, ROOM), gone = list.filter(x => !stay.includes(x));
   await tx('readwrite', s => { for (const x of gone) s.delete('canto:' + x.n); return s.put(stay, 'kept'); });
 }
 export async function loadCanto(n) {
@@ -36,13 +36,12 @@ export async function loadCanto(n) {
     return JSON.parse(await unzip(x));
   } catch { return null; }
 }
-export async function saveCanto(n, canto, room) {
+export async function saveCanto(n, canto) {
   try {
     const x = await zip(JSON.stringify(canto));
-    await turn(async () => { const list = [{ n, size: x.bytes.length, used: Date.now() }, ...(await kept()).filter(k => k.n !== n)]; await tx('readwrite', s => s.put(x, 'canto:' + n)); await settle(list, room); });
+    await turn(async () => { const list = [{ n, size: x.bytes.length, used: Date.now() }, ...(await kept()).filter(k => k.n !== n)]; await tx('readwrite', s => s.put(x, 'canto:' + n)); await settle(list); });
   } catch {} // no room: it is still shown, and fetched again next time
 }
-export const limit = room => turn(async () => settle(await kept(), room)).catch(() => {});
 export const dropCantos = () => turn(() => tx('readwrite', s => { for (let n = 1; n <= 12; n++) s.delete('canto:' + n); return s.delete('kept'); })).catch(() => {});
 export const dropAll = () => tx('readwrite', s => s.clear()).catch(() => {});
 
