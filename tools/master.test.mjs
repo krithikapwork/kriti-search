@@ -4,6 +4,7 @@ import { fakeGoogle as google } from './fake-google.mjs';
 import { cut } from '../docs/master/google.js';
 import { collection } from '../docs/master/book.js';
 import { plan, add, undo, putFolder, takeFolder, folderThere, toCustom, extra } from '../docs/master/copy.js';
+import { makeSeries } from '../docs/master/series.js';
 const fakeGoogle = pass => google(pass, new URL('../google/master/Code.gs', import.meta.url));
 import { makeGroups } from '../docs/groups.js';
 import * as F from '../docs/master/shelf.js';
@@ -85,4 +86,9 @@ test('a folder is sent hidden, sent again without losing what publishers did, an
   const out = takeFolder(songs, [{ ...mine, songs: [{ id: 'm4' }] }, l], f);
   assert.deepEqual(out.songs.map(s => s.id), ['1', 'm4']); assert.equal(out.kept, 1); assert.deepEqual(out.lists.map(l => l.id), ['x']);
   assert.deepEqual(takeFolder(songs, [mine], f).songs, songs);
+});
+test('numbered titles make a series, in the order of their numbers', () => {
+  const s = (id, title) => ({ id, title, page: 1 }), m = makeSeries([s('a', 'aShTapadi 10 ten'), s('b', 'Ashtapadi 02 two'), s('c', 'ashtapadi 1'), s('d', 'guru jay (3 guru)'), s('e', 'guru jay (4 guru)'), s('f', 'kELikA 001 | pAhi'), s('g', '01 alone'), s('h', '02 alone'), s('i', 'thODaya| Sri Swamiji| 01 x'), s('j', 'thODaya| 01 x'), s('k', 'thODaya| 02 y')]);
+  assert.deepEqual(m.get('a').songs.map(x => x.id), ['c', 'b', 'a']); assert.deepEqual(m.get('j').songs.map(x => x.id), ['j', 'k']);
+  for (const id of 'defghi') assert.equal(m.get(id), undefined, id);
 });

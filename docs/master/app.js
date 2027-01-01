@@ -2,6 +2,7 @@ import { prepare, search, mark, sound, words } from '../search.js';
 import { makeGroups, findGroups, hasVideo, FACETS } from '../groups.js';
 import { makeScroller } from '../scroll.js';
 import { makePlayer, tunesOf } from '../player.js';
+import { makeSeries } from './series.js';
 import { makeSplit } from '../split.js';
 import { load, save, clearAll, convert } from './book.js';
 import { ready, syncShelf, getCollection, putCollection, getEveryday, putEveryday, putLists } from './google.js';
@@ -20,6 +21,7 @@ let picks = [], facet = null, advanced = false, titlesOnly = '', exact = false;
 let extras = null; // with "not in Kriti Search" on: the groups it doesn't have
 let choosing = false; const chosen = new Set(); // songs ticked for copying; they stay ticked from one search to the next
 const AUDIO = 'main:youtube';
+let series = new Map(); // from a song's id to the numbered songs it belongs with
 const keep = () => save('state', state);
 const marked = (text, sounds) => mark(text, sounds).map(p => p.on ? el('mark', { textContent: p.t }) : p.t);
 const label = g => g.main ? g.name : `${FACETS[g.facet]}: ${g.name}`;
@@ -240,7 +242,12 @@ function show() {
     return;
   }
   const pos = found.hits.findIndex(h => h.s.id === s.id);
-  const step = (name, d) => el('button', { className: d < 0 ? 'step back' : 'step', textContent: d < 0 ? '‹' : 'Next ›', ariaLabel: name + ' song', disabled: pos < 0 || !found.hits[pos + d], onclick: () => go(found.hits[pos + d].s.id) });
+  // A numbered song goes on by its number. In a folder the folder's own order counts, and past either end it is the list again.
+  const run = at && at !== 'all' ? null : series.get(s.id), beside = d => {
+    const next = run?.songs[run.songs.indexOf(s) + d]; if (next) return next; if (pos < 0) return null;
+    let n = pos + d; while (run && found.hits[n] && run.songs.includes(found.hits[n].s)) n += d; return found.hits[n]?.s;
+  };
+  const step = (name, d) => el('button', { className: d < 0 ? 'step back' : 'step', textContent: d < 0 ? '‹' : 'Next ›', ariaLabel: name + ' song', disabled: !beside(d), onclick: () => go(beside(d).id) });
   const size = d => () => { const v = Math.min(36, Math.max(14, (+store.get('size') || 20) + d)); store.set('size', v); root.style.setProperty('--size', v + 'px'); };
   const facts = el('p', { className: 'facts' }), mine = groups.all.filter(g => !g.main && g.songs.has(s.id));
   for (const k of ['deity', 'ragam', 'composer', 'language']) for (const g of mine.filter(g => g.facet === k)) facts.append(el('button', { textContent: g.name, title: 'Show all songs: ' + label(g), onclick: () => pick(g, true) }), ' · ');
@@ -256,7 +263,7 @@ function show() {
   sizes.replaceChildren(el('button', { textContent: 'A−', ariaLabel: 'Smaller text', onclick: size(-2) }), el('button', { textContent: 'A+', ariaLabel: 'Larger text', onclick: size(2) }));
   foot.replaceChildren(el('div', { id: 'nav' }, el('button', { id: 'back', textContent: 'Back', onclick: () => go('') }), scroller.start, scroller.bar, el('i'), step('Previous', -1), step('Next', 1)));
   const tunes = tunesOf(s); dock.hidden = false; bar.remove();
-  fill(el('h2', { id: 'title', textContent: s.title }), facts, ...(tunes.length ? [el('button', { id: 'listen', className: 'listen', textContent: '🎧 Listen to this song', hidden: player.busy, onclick: () => player.open(s) })] : []), ...(hasVideo(s) ? [el('a', { className: 'watch', href: s.video, target: '_blank', rel: 'noopener', textContent: (tunes.length ? 'Open in' : '🎧 Listen on') + ' YouTube' })] : []), el('div', { className: 'own' }, el('span', { id: 'marks' }), el('button', { id: 'copy-one', textContent: 'Copy to Kriti Search', onclick: () => openCopy([s]) })), lyrics);
+  fill(el('h2', { id: 'title', textContent: s.title }), facts, ...(run ? [el('p', { id: 'in-series', className: 'small', textContent: `Part of ${run.name}, ${count(run.songs.length, 'song')}` })] : []), ...(tunes.length ? [el('button', { id: 'listen', className: 'listen', textContent: '🎧 Listen to this song', hidden: player.busy, onclick: () => player.open(s) })] : []), ...(hasVideo(s) ? [el('a', { className: 'watch', href: s.video, target: '_blank', rel: 'noopener', textContent: (tunes.length ? 'Open in' : '🎧 Listen on') + ' YouTube' })] : []), el('div', { className: 'own' }, el('span', { id: 'marks' }), el('button', { id: 'copy-one', textContent: 'Copy to Kriti Search', onclick: () => openCopy([s]) })), lyrics);
   arrange(); drawMarks();
   const cats = mine.filter(g => g.facet === 'category' || g.facet === 'album');
   if (cats.length) read.append(el('div', { className: 'gap' }), el('p', { className: 'facts', textContent: 'Found in' }), el('div', { className: 'cats' }, ...cats.map(g => el('button', { textContent: g.name, onclick: () => pick(g, true) }))));
@@ -402,7 +409,7 @@ async function undoCopy(c) {
 // ---- The collection and the menu ----
 function useBook(b) {
   let v = {}; if (!book) try { v = JSON.parse(sessionStorage.getItem('master-view')) || {}; } catch {}
-  ix = prepare(b.songs); byId = new Map(b.songs.map(s => [s.id, s])); groups = makeGroups(b.songs);
+  ix = prepare(b.songs); byId = new Map(b.songs.map(s => [s.id, s])); groups = makeGroups(b.songs); series = makeSeries(b.songs);
   ix.sorted = b.songs.map(s => [s.title.toLowerCase(), s]).sort((a, b) => a[0] < b[0] ? -1 : 1).map(([, s]) => ({ s, line: '' }));
   extras = null; picks = (book ? picks : v.picks || []).filter(k => groups.byKey.has(k));
   if (!book) { facet = v.facet in FACETS ? v.facet : null; at = v.at || null; $('q').value ||= v.q || ''; }
