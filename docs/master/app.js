@@ -1,0 +1,336 @@
+import { prepare, search, mark, sound, words } from '../search.js';
+import { makeGroups, findGroups, FACETS } from '../groups.js';
+import { makeScroller } from '../scroll.js';
+import { makeSplit } from '../split.js';
+import { load, save, clearAll, convert } from './book.js';
+import { ready, getCollection, putCollection, getEveryday, putEveryday } from './google.js';
+import { EVERYDAY_APP } from './config.js';
+import * as C from './copy.js';
+const $ = id => document.getElementById(id), root = document.documentElement;
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+// The everyday app shares this browser's storage, so every name here starts with "master".
+const store = { get(k) { try { return localStorage.getItem('master:' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('master:' + k, v); } catch {} } };
+const count = (n, one, many = one + 's') => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+let state = { pass: '', version: 0, everyday: '', copies: [] }; // kept on this device
+let book = null, groups, ix, byId = new Map(), found = { hits: [], sounds: [] }, shown = 0, open = null, busy = false;
+let picks = [], facet = null, advanced = false, titlesOnly = '', exact = false;
+let choosing = false; const chosen = new Set(); // songs ticked for copying; they stay ticked from one search to the next
+const keep = () => save('state', state);
+const marked = (text, sounds) => mark(text, sounds).map(p => p.on ? el('mark', { textContent: p.t }) : p.t);
+const label = g => g.main ? g.name : `${FACETS[g.facet]}: ${g.name}`;
+const picked = () => picks.map(k => groups.byKey.get(k));
+const go = id => { location.hash = id ? 'song-' + id : 'songs'; };
+$('everyday').href = EVERYDAY_APP;
+
+// ---- The list ----
+function more() {
+  const frag = document.createDocumentFragment();
+  for (const [i, h] of found.hits.slice(shown, shown + 60).entries()) {
+    if (found.heads?.[shown + i]) frag.append(el('li', { className: 'head', textContent: found.heads[shown + i] }));
+    const b = el('button', {}, el('b', {}, ...marked(h.s.title, found.sounds)));
+    b.dataset.id = h.s.id; if (h.s.id === open) b.setAttribute('aria-current', 'true');
+    if (h.line) b.append(el('span', { className: 'ln' }, ...marked(h.line, found.sounds)));
+    b.append(el('span', { textContent: [h.s.deity, h.s.ragam, h.s.composer, h.s.page && 'p. ' + h.s.page].filter(Boolean).join(' · ') }));
+    frag.append(choosing ? el('li', { className: 'row' }, el('label', { className: 'box1' }, el('input', { type: 'checkbox', value: h.s.id, checked: chosen.has(h.s.id), ariaLabel: 'Choose ' + h.s.title })), b) : el('li', {}, b));
+  }
+  shown += 60; $('list').append(frag);
+}
+function pick(g, alone) {
+  picks = [...(alone ? [] : picks.filter(k => groups.byKey.get(k).facet !== g.facet)), g.key];
+  facet = null; advanced = false; exact = false; $('q').value = ''; update(); go('');
+}
+function update() {
+  if (!ix) return;
+  const q = $('q').value;
+  $('clear').hidden = !q; if (facet) advanced = true;
+  $('tabs').hidden = !advanced; $('more').setAttribute('aria-expanded', advanced); $('more').textContent = advanced ? 'Close advanced search' : 'Advanced search';
+  for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.facet === facet);
+  $('q').placeholder = facet ? `Find a ${FACETS[facet].toLowerCase()}` : 'Title, lyrics or page number';
+  $('picks').hidden = !picks.length;
+  $('picks').replaceChildren(...picked().map(g => el('button', { textContent: label(g) + ' ×', ariaLabel: 'Remove ' + label(g), onclick() { picks = picks.filter(k => k !== g.key); update(); } })));
+  $('list').replaceChildren(); $('left').scrollTop = 0;
+  facet ? browse(q) : results(q);
+  drawChosen();
+  try { sessionStorage.setItem('master-view', JSON.stringify({ q, picks, facet })); } catch {}
+}
+function browse(q) {
+  const others = picked().filter(g => g.facet !== facet), keys = words(q).map(sound);
+  const rows = groups.all.filter(g => g.facet === facet && keys.every(w => words(g.name).some(x => sound(x).includes(w))))
+    .map(g => ({ g, n: others.length ? [...g.songs].filter(id => others.every(o => o.songs.has(id))).length : g.songs.size })).filter(r => r.n);
+  if (!['category', 'ragam', 'album'].includes(facet)) rows.sort((a, b) => b.n - a.n);
+  found = { hits: [], sounds: [] }; $('also').hidden = true;
+  $('count').replaceChildren(el('span', { textContent: rows.length ? count(rows.length, FACETS[facet].toLowerCase(), { category: 'categories', deity: 'deities' }[facet]) : 'Nothing by that name here.' }), el('button', { id: 'reset', textContent: 'Close list', onclick() { facet = null; $('q').value = ''; update(); } }));
+  $('list').append(...rows.map(({ g, n }) => { const b = el('button', { className: 'val' }, el('b', { textContent: g.name }), el('span', { textContent: n.toLocaleString() })); b.dataset.group = g.key; return el('li', {}, b); }));
+}
+function results(q) {
+  const inside = picked(), has = h => inside.every(g => g.songs.has(h.s.id)), typed = !!q.trim();
+  const { open: opened, also } = typed ? findGroups(groups, q) : { open: null, also: inside.length === 1 && inside[0].parts?.length > 1 ? inside[0].parts : [] };
+  const asGroup = opened && titlesOnly !== q && !exact ? opened : null;
+  found = typed && !asGroup ? search(ix, q) : { hits: ix.sorted, sounds: [] };
+  if (asGroup) found = { ...found, hits: found.hits.filter(h => asGroup.songs.has(h.s.id)) };
+  // Songs whose title has the very words typed, in any spelling: "anna" without "ananda".
+  const keys = words(q).map(sound), named = typed && !asGroup && keys.length ? found.hits.filter(h => { const t = new Set(words(h.s.title).map(sound)); return keys.every(k => t.has(k)); }) : [];
+  if (exact && !named.length) exact = false;
+  const wide = found.hits.length; if (exact) found.hits = named;
+  let first = null;
+  if (inside.length) {
+    const yes = found.hits.filter(has), no = typed ? found.hits.filter(h => !has(h)) : [];
+    found = { ...found, hits: [...yes, ...no], heads: no.length ? { [yes.length]: `In all other songs, ${no.length.toLocaleString()}` } : {} }; first = yes.length;
+  }
+  const n = found.hits.length; found.first = first ?? n;
+  const c = $('count');
+  c.replaceChildren(el('span', { textContent: !n ? 'No songs match. Try fewer words, or just the part you remember.' : !found.first ? `None in ${inside.map(g => g.name).join(' + ')}` : (asGroup ? label(asGroup) + ', ' : '') + count(found.first, 'song') + (found.fuzzy ? ', closest spellings' : '') }));
+  if (opened && !exact) c.append(el('button', { id: 'reset', textContent: asGroup ? 'Search lyrics instead' : 'Show the group', onclick() { titlesOnly = asGroup ? q : ''; update(); } }));
+  if (n && !choosing) c.append(el('button', { id: 'choose', className: 'main', textContent: 'Choose songs', onclick() { choosing = true; update(); } }));
+  const chips = also.map(g => el('button', { textContent: `${g.facet === 'category' ? g.name : label(g)} (${g.songs.size})`, onclick: () => pick(g) }));
+  if (exact) chips.unshift(el('button', { id: 'exact', textContent: 'Show every match ×', onclick() { exact = false; update(); } }));
+  else if (named.length && named.length < wide) chips.unshift(el('button', { id: 'exact', textContent: `Only “${q.trim()}” in the title (${named.length.toLocaleString()})`, onclick() { exact = true; update(); } }));
+  $('also').hidden = !chips.length; $('also').replaceChildren(...chips);
+  shown = 0; more();
+}
+// ---- Choosing ----
+const listed = () => facet ? [] : found.hits.slice(0, found.first).map(h => h.s.id);
+function drawChosen() {
+  const here = listed(), all = here.length > 0 && here.every(id => chosen.has(id));
+  $('chosen').hidden = !choosing; if (!choosing) return;
+  $('chosen').replaceChildren(el('span', { textContent: chosen.size ? `${count(chosen.size, 'song')} chosen` : 'Tick the songs you want, or choose all of these.' }),
+    el('button', { id: 'all', textContent: all ? 'Untick these' : `Choose all ${here.length.toLocaleString()}`, disabled: !here.length, onclick() { for (const id of here) all ? chosen.delete(id) : chosen.add(id); ticks(); } }),
+    el('button', { id: 'stop', textContent: 'Cancel', onclick() { choosing = false; chosen.clear(); update(); } }),
+    el('button', { id: 'copy-these', className: 'main', textContent: chosen.size ? `Copy ${chosen.size.toLocaleString()} to Kriti Search` : 'Copy to Kriti Search', disabled: !chosen.size, onclick: () => openCopy([...chosen].map(id => byId.get(id)).filter(Boolean)) }));
+}
+const ticks = () => { for (const i of $('list').querySelectorAll('.box1 input')) i.checked = chosen.has(i.value); drawChosen(); };
+$('list').onchange = e => { e.target.checked ? chosen.add(e.target.value) : chosen.delete(e.target.value); drawChosen(); };
+
+// ---- A song ----
+const roomy = matchMedia('(min-width:761px) and (min-height:560px)');
+const bar = el('div', { className: 'bar' }), sizes = el('div', { className: 'sizes' }), foot = $('foot');
+const scroller = makeScroller($('read'), store, el, on => foot.classList.toggle('rolling', on));
+function arrange() { const t = $('title'); if (roomy.matches) { bar.replaceChildren(t, sizes); $('read').prepend(bar); } else { bar.remove(); $('read').prepend(t); $('lyrics').before(sizes); } }
+roomy.addEventListener('change', () => { if (open) { arrange(); scroller.measure(); } });
+function show() {
+  if (!ix) return;
+  const s = byId.get(decodeURIComponent(location.hash.replace('#song-', ''))), read = $('read');
+  open = s ? s.id : null; document.body.classList.toggle('reading', !!s);
+  for (const b of $('list').querySelectorAll('button')) b.dataset.id === open ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current');
+  read.scrollTop = 0;
+  if (!s) {
+    scroller.open(null);
+    read.replaceChildren(el('div', { className: 'empty' }, el('h2', { textContent: 'The whole collection' }), 'Search by title, any line of the lyrics, or a page number, or browse by composer, deity, ragam and more in Advanced search. Songs you copy from here go to your everyday Kriti Search. Nothing else on this screen is seen by anyone but the publishers.'));
+    return;
+  }
+  const at = found.hits.findIndex(h => h.s.id === s.id);
+  const step = (name, d) => el('button', { className: d < 0 ? 'step back' : 'step', textContent: d < 0 ? '‹' : 'Next ›', ariaLabel: name + ' song', disabled: at < 0 || !found.hits[at + d], onclick: () => go(found.hits[at + d].s.id) });
+  const size = d => () => { const v = Math.min(36, Math.max(14, (+store.get('size') || 20) + d)); store.set('size', v); root.style.setProperty('--size', v + 'px'); };
+  const facts = el('p', { className: 'facts' }), mine = groups.all.filter(g => !g.main && g.songs.has(s.id));
+  for (const k of ['deity', 'ragam', 'composer', 'language']) for (const g of mine.filter(g => g.facet === k)) facts.append(el('button', { textContent: g.name, title: 'Show all songs: ' + label(g), onclick: () => pick(g, true) }), ' · ');
+  facts.append([s.page && 'page ' + s.page, /^\d+$/.test(s.id) && 'song ' + s.id].filter(Boolean).join(' · '));
+  const lyrics = el('div', { id: 'lyrics' }), sounds = found.sounds.filter(x => x.length > 2); let first = null;
+  for (const l of s.lyrics.split('\n')) {
+    if (!l.trim()) { lyrics.append(el('div', { className: 'gap' })); continue; }
+    const p = el('p', {}, ...marked(l.trim(), sounds)); p.style.setProperty('--in', l.length - l.trimStart().length);
+    if (/^\s*(pallavi|anupallavi|charaNam|nAmAvaLi|shlOkam|\(.*kAlam\))\s*$/i.test(l)) p.className = 'part';
+    lyrics.append(p); if (!first && at >= 0 && found.hits[at].line === l.trim()) first = p;
+  }
+  if (!s.lyrics) lyrics.append(el('p', { textContent: `No English words could be read for this song. They may be on page ${s.page} of the PDF.` }));
+  sizes.replaceChildren(el('button', { textContent: 'A−', ariaLabel: 'Smaller text', onclick: size(-2) }), el('button', { textContent: 'A+', ariaLabel: 'Larger text', onclick: size(2) }));
+  foot.replaceChildren(el('div', { id: 'nav' }, el('button', { id: 'back', textContent: 'Back', onclick: () => go('') }), scroller.start, scroller.bar, el('i'), step('Previous', -1), step('Next', 1)));
+  read.replaceChildren(el('h2', { id: 'title', textContent: s.title }), facts, el('div', { className: 'own' }, el('button', { id: 'copy-one', textContent: 'Copy to Kriti Search', onclick: () => openCopy([s]) })), lyrics);
+  arrange();
+  const cats = mine.filter(g => g.facet === 'category' || g.facet === 'album');
+  if (cats.length) read.append(el('div', { className: 'gap' }), el('p', { className: 'facts', textContent: 'Found in' }), el('div', { className: 'cats' }, ...cats.map(g => el('button', { textContent: g.name, onclick: () => pick(g, true) }))));
+  scroller.open(s.id);
+  if (first) first.scrollIntoView({ block: 'center' });
+}
+
+// ---- Copying into the everyday app ----
+let job = null; // the songs being copied, and what the everyday app said
+const copySay = t => { $('copy-say').textContent = t; };
+function openCopy(songs) {
+  job = { songs }; $('plan').replaceChildren(); $('copy-yes').hidden = true; copySay('');
+  $('copy-pass').hidden = !!state.everyday; $('everyday-pass').value = '';
+  $('copy').showModal(); if (state.everyday) check(); else $('everyday-pass').focus();
+}
+$('copy-pass').onsubmit = async e => {
+  e.preventDefault(); const pass = $('everyday-pass').value.trim(); if (!pass) return;
+  $('copy-pass').querySelector('.main').disabled = true;
+  if (await check(pass)) { state.everyday = pass; await keep(); $('copy-pass').hidden = true; $('everyday-pass').value = ''; }
+  $('copy-pass').querySelector('.main').disabled = false;
+};
+async function everydayNow(pass) {
+  const r = await getEveryday(pass);
+  if (!r.book) throw Object.assign(new Error('no book'), { friendly: 'Your everyday Kriti Search has no published songbook yet. Publish that first.' });
+  return r;
+}
+async function check(pass = state.everyday) {
+  const mine = job; copySay('Looking at what Kriti Search has now…');
+  try {
+    const r = await everydayNow(pass), p = await C.plan(mine.songs, r.book.songs);
+    if (job !== mine || !$('copy').open) return true;
+    Object.assign(mine, { ...p, sees: r.sees, had: p.had, yes: new Set(p.fresh.map(x => x.song.id)) }); copySay(''); drawPlan(); return true;
+  } catch (e) {
+    console.error(e); if (job !== mine) return false;
+    if (e.code === 'wrong-code' && state.everyday) { state.everyday = ''; await keep(); $('copy-pass').hidden = false; }
+    copySay(e.friendly || 'That didn’t work. Please try again.'); return false;
+  }
+}
+function drawPlan() {
+  const { fresh, had, alike, yes } = job;
+  const row = (x, tick) => {
+    const text = el('span', {}, x.song.title, el('small', { textContent: [x.song.composer, x.song.language, x.song.page && 'p. ' + x.song.page].filter(Boolean).join(' · ') }), ...(x.there && !tick ? [el('small', { textContent: 'There as: ' + x.there.title })] : x.there && alike.includes(x) ? [el('small', { textContent: 'Looks like: ' + x.there.title })] : []));
+    return el('li', {}, tick ? el('label', { className: 'tick' }, el('input', { type: 'checkbox', checked: yes.has(x.song.id), onchange(e) { e.target.checked ? yes.add(x.song.id) : yes.delete(x.song.id); drawYes(); } }), text) : text);
+  };
+  const part = (name, list, tick, note) => list.length ? [el('details', { open: list.length === 1 }, el('summary', { textContent: `${name}: ${list.length.toLocaleString()}` }), ...(note ? [el('p', { className: 'small', textContent: note })] : []), el('ul', {}, ...list.map(x => row(x, tick))))] : [];
+  $('plan').replaceChildren(...part('New to Kriti Search', fresh, true), ...part('Look like ones you have', alike, true, 'These share many words with a song that is already there, so they may be another version. Tick any you want as well.'), ...part('Already there, so left out', had, false));
+  drawYes();
+}
+function drawYes() {
+  const n = job.yes.size, b = $('copy-yes'); delete b.dataset.sure; b.hidden = false; b.disabled = !n;
+  b.textContent = n ? `Copy ${count(n, 'song')}` : 'Nothing to copy';
+}
+$('copy-yes').onclick = async () => {
+  const b = $('copy-yes'), mine = job;
+  if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = mine.sees === 'all' ? 'Tap again: every member will see them' : 'Tap again to add them'; return; }
+  b.disabled = true; for (const i of $('plan').querySelectorAll('input')) i.disabled = true; busy = true; copySay('Copying…');
+  try {
+    const r = await everydayNow(state.everyday), now = r.book, songs = mine.songs.filter(s => mine.yes.has(s.id)), out = C.add(now.songs, songs), ids = Object.keys(out.stamps);
+    if (ids.length) {
+      const send = putEveryday(state.everyday, { edition: now.edition, scripts: now.scripts || '', name: now.name, songs: out.songs });
+      // Noted before the answer comes, so a copy can be undone even if the connection drops just then.
+      state.copies.unshift({ at: Date.now(), name: songs.length === 1 ? songs[0].title : `${count(ids.length, 'song')}, from ${songs[0].title}`, stamps: out.stamps }); state.copies.length = Math.min(state.copies.length, 30); await keep();
+      await send;
+    }
+    $('plan').replaceChildren(); b.hidden = true; choosing = false; chosen.clear(); update();
+    copySay(`${count(ids.length, 'song')} added to Kriti Search, under Custom songs. ${r.sees === 'all' ? 'Members can see them now.' : 'Members will see them once you put them in a folder there.'} To take this back, open the menu here.`);
+  } catch (e) {
+    console.error(e); copySay(e.code === 'offline' ? 'The connection dropped, so the songs may or may not have been added. Close this and try again: any that got there will show as already there.' : e.friendly || 'That didn’t work. Please try again.');
+    b.disabled = false; for (const i of $('plan').querySelectorAll('input')) i.disabled = false; drawYes();
+  }
+  busy = false;
+};
+$('copy-close').onclick = () => { if (!busy) $('copy').close(); };
+$('copy').addEventListener('cancel', e => { if (busy) e.preventDefault(); });
+function drawLog() {
+  $('copies').hidden = !state.copies.length; $('forget').hidden = !state.everyday;
+  $('log').replaceChildren(...state.copies.map(c => el('li', {}, c.name, el('small', { textContent: new Date(c.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) }),
+    el('button', { textContent: 'Undo this copy', onclick(e) { const b = e.target; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = `Tap again to take ${Object.keys(c.stamps).length === 1 ? 'it' : 'them'} out of Kriti Search`; return; } work(() => undoCopy(c)); } }))));
+}
+async function undoCopy(c) {
+  if (!state.everyday) return 'Copy a song first, so this device knows the Kriti Search password. Then undo this.';
+  say('Undoing…');
+  const r = await everydayNow(state.everyday), now = r.book, out = C.undo(now.songs, c.stamps, r.lists);
+  if (out.removed) await putEveryday(state.everyday, { edition: now.edition, scripts: now.scripts || '', name: now.name, songs: out.songs });
+  state.copies = state.copies.filter(x => x !== c); await keep();
+  return `${count(out.removed, 'song')} taken out of Kriti Search.${out.kept ? ` ${count(out.kept, 'song')} stayed, because you’ve edited ${out.kept === 1 ? 'it' : 'them'} or put ${out.kept === 1 ? 'it' : 'them'} in a folder there.` : ''}`;
+}
+
+// ---- The collection and the menu ----
+function useBook(b) {
+  let v = {}; if (!book) try { v = JSON.parse(sessionStorage.getItem('master-view')) || {}; } catch {}
+  ix = prepare(b.songs); byId = new Map(b.songs.map(s => [s.id, s])); groups = makeGroups(b.songs);
+  ix.sorted = b.songs.map(s => [s.title.toLowerCase(), s]).sort((a, b) => a[0] < b[0] ? -1 : 1).map(([, s]) => ({ s, line: '' }));
+  picks = (book ? picks : v.picks || []).filter(k => groups.byKey.has(k));
+  if (!book) { facet = v.facet in FACETS ? v.facet : null; $('q').value ||= v.q || ''; }
+  book = b; update(); show();
+}
+const say = (text, part) => { $('say').textContent = text; $('bar').hidden = part === undefined; if (part !== undefined) $('bar').value = part; };
+const nothing = text => { $('count').textContent = text; };
+function openMenu() {
+  const inside = !!state.pass, mine = book?.from === 'pdf';
+  $('join').hidden = inside || !ready; $('inside').hidden = !inside; $('book-title').textContent = inside ? 'Menu' : 'Sign in';
+  $('have').textContent = !ready ? 'This app isn’t connected to its Google script yet. See the README.' : !inside ? 'This is the private master copy, for publishers only. Members: your songs are in Kriti Search.'
+    : mine ? `This device has ${count(book.songs.length, 'song')} from ${book.edition || book.name}, not published yet.` : book ? `${count(book.songs.length, 'song')} from ${book.edition || book.name}. It works offline.` : 'No collection has been published yet. Choose the master PDF to start.';
+  $('publish').hidden = $('drop').hidden = !mine; $('check').hidden = mine; $('pick-text').textContent = book ? 'Choose a newer master PDF' : 'Choose the master PDF';
+  drawLog(); if (!busy) say('');
+  if (!$('book').open) { $('book').showModal(); $('book').scrollTop = 0; }
+}
+async function work(f) { // one job at a time
+  if (busy) return;
+  busy = true; const all = $('book').querySelectorAll('button:not(#close),input'); for (const b of all) b.disabled = true;
+  let done; try { done = await f(); } catch (e) { console.error(e); done = e.friendly || 'That didn’t work. Please try again.'; }
+  for (const b of all) b.disabled = false; busy = false;
+  if ($('book').open) openMenu(); say(done || '');
+}
+async function refresh(pass, quietly) {
+  const r = await getCollection(pass, book?.from === 'google' ? state.version : -1, p => quietly || say('Getting the collection…', p));
+  state.pass = pass;
+  if (r.book) { const b = { ...r.book, from: 'google' }; useBook(b); await save('book', b); }
+  else if (!r.version && !book) nothing('No collection has been published yet.');
+  state.version = r.version; await keep(); return !!r.book;
+}
+async function leave() {
+  await clearAll(); state = { pass: '', version: 0, everyday: '', copies: [] };
+  book = ix = null; byId = new Map(); picks = []; facet = null; choosing = false; chosen.clear(); found = { hits: [], sounds: [] }; $('q').value = '';
+  try { sessionStorage.removeItem('master-view'); } catch {}
+  for (const id of ['list', 'read', 'picks', 'also', 'foot']) $(id).replaceChildren(); for (const id of ['picks', 'also', 'chosen', 'tabs']) $(id).hidden = true;
+  scroller.open(null); document.body.classList.remove('reading'); nothing('Signed out.'); history.replaceState(null, '', location.pathname);
+}
+$('join').onsubmit = e => { e.preventDefault(); const pass = $('pass').value.trim(); if (!pass) return; work(async () => { say('Opening…'); await refresh(pass); $('pass').value = ''; tabs?.postMessage('in'); if (book) $('book').close(); return ''; }); };
+$('show-pass').onchange = e => { $('pass').type = e.target.checked ? 'text' : 'password'; };
+$('file').onchange = e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  work(async () => {
+    say('Reading the PDF. A big one takes a few minutes, so keep this screen open…', 0);
+    const r = await convert(await f.arrayBuffer(), f.name, p => say('Reading the PDF. Keep this screen open…', typeof p === 'number' ? p : 0));
+    const b = { ...r, from: 'pdf' }, blank = b.songs.filter(s => !/[a-z]/i.test(s.lyrics)).length; useBook(b);
+    const kept = await save('book', b);
+    return `Read ${count(b.songs.length, 'song')}${blank ? `. No English words could be read in ${count(blank, 'song')}` : ''}. Close this and look at a few, then come back and publish.${kept ? '' : ' This device has no room to keep them, so publish before you leave.'}`;
+  });
+};
+$('publish').onclick = () => work(async () => {
+  say('Publishing. Keep this screen open…', 0);
+  const { from, ...b } = book; state.version = await putCollection(state.pass, b, p => say('Publishing. Keep this screen open…', p));
+  book.from = 'google'; await save('book', book); await keep();
+  return `Published. Anyone with the master password can now open these ${count(book.songs.length, 'song')}.`;
+});
+$('drop').onclick = () => work(async () => {
+  say('Getting the published one…'); const r = await getCollection(state.pass, -1, p => say('Getting the published one…', p));
+  if (!r.book) { const keepIt = state; await leave(); state = keepIt; await keep(); nothing('No collection has been published yet.'); return 'Thrown away. Nothing has been published yet.'; }
+  const b = { ...r.book, from: 'google' }; useBook(b); await save('book', b); state.version = r.version; await keep(); return 'This device has the published collection again.';
+});
+$('check').onclick = () => work(async () => { say('Checking…'); return await refresh(state.pass) ? 'Updated.' : 'You have the newest collection.'; });
+$('forget').onclick = () => work(async () => { state.everyday = ''; await keep(); return 'Forgotten. You’ll be asked for it the next time you copy.'; });
+$('leave').onclick = () => work(async () => { await leave(); tabs?.postMessage('out'); return 'Signed out. The collection is no longer on this device.'; });
+$('update').onclick = openMenu; $('close').onclick = () => $('book').close();
+
+// ---- Controls ----
+for (const [k, name] of Object.entries(FACETS)) { const b = el('button', { textContent: name, onclick() { facet = facet === k ? null : k; $('q').value = ''; go(''); update(); } }); b.dataset.facet = k; $('tabs').append(b); }
+let typing; // it is a big collection, so it is searched once the typing pauses
+$('q').addEventListener('input', () => { clearTimeout(typing); exact = false; $('clear').hidden = !$('q').value; typing = setTimeout(update, 180); });
+$('q').addEventListener('keydown', e => { if (e.key !== 'Enter') return; clearTimeout(typing); update(); if (facet) { $('list').querySelector('button')?.click(); return; } if (found.hits[0] && !choosing) go(found.hits[0].s.id); e.target.blur(); });
+$('clear').onclick = () => { $('q').value = ''; exact = false; clearTimeout(typing); update(); $('q').focus(); };
+$('more').onclick = () => { advanced = !advanced; facet = null; update(); };
+$('list').onclick = e => { const d = e.target.closest('button')?.dataset; if (d?.group) pick(groups.byKey.get(d.group)); else if (d?.id) go(d.id); };
+$('left').addEventListener('scroll', e => { const t = e.target; if (!facet && shown < found.hits.length && t.scrollTop + t.clientHeight > t.scrollHeight - 600) more(); });
+$('left').after(makeSplit(el, store, { key: 'side', name: 'Width of the song list', now: () => $('left').offsetWidth, limits: () => [300, innerWidth - 420], set: v => v ? root.style.setProperty('--side', v + 'px') : root.style.removeProperty('--side') }));
+if (+store.get('size')) root.style.setProperty('--size', +store.get('size') + 'px');
+addEventListener('hashchange', show);
+// Signing out in one tab signs out the others.
+const tabs = 'BroadcastChannel' in window ? new BroadcastChannel('kriti-master') : null;
+if (tabs) tabs.onmessage = e => { if (e.data === 'out' ? state.pass : !state.pass) location.reload(); };
+// The iPhone keyboard: put the page back after it, and fit open windows into the space it leaves.
+const view = window.visualViewport, fit = () => { root.style.setProperty('--vt', Math.max(0, view.offsetTop) + 'px'); root.style.setProperty('--vh', view.height + 'px'); };
+if (view) { view.addEventListener('resize', fit); view.addEventListener('scroll', fit); fit(); }
+document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement?.matches('input,textarea,select')) scrollTo(0, 0); }, 60));
+
+// ---- Starting ----
+state = { ...state, ...await load('state') };
+const saved = state.pass && await load('book');
+if (saved) useBook(saved); else if (!state.pass) { nothing('Sign in to open the master copy.'); openMenu(); }
+// Quietly looks for a newer collection. A changed password shuts this device out and clears it; being offline doesn't.
+let looked = 0;
+async function look() {
+  if (!ready || !state.pass || busy || book?.from === 'pdf' || choosing || scroller.playing || document.querySelector('dialog[open]') || Date.now() - looked < 60000) return;
+  looked = Date.now();
+  try { await refresh(state.pass, true); }
+  catch (e) { if (e.code === 'wrong-code') { await leave(); openMenu(); say('The master password has changed. Type the new one.'); } else if (!book) nothing('Couldn’t get the collection. Check your connection, then tap ☰ and check again.'); }
+}
+if (state.pass && !saved) nothing('Opening the collection…');
+look(); document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); });
+// New versions of the app.
+const reload = () => location.reload(); $('newer').onclick = reload;
+$('fresh').onclick = () => work(async () => { say('Getting the latest version…'); await (await navigator.serviceWorker?.getRegistration())?.update().catch(() => {}); reload(); return 'Reloading…'; });
+if ('serviceWorker' in navigator) {
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) $('newer').hidden = false; });
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
+}

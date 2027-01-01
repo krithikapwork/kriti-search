@@ -71,7 +71,7 @@ export function english(items) {
 }
 const HEAD = /^\s*(Composer|Deity|IndexedLinks|Language|Tags|Ragam):/;
 export async function parseScripts(doc, OPS, onProgress = () => {}) {
-  const songs = new Map(), titles = [], fonts = new Set(); // titles: every song printed, { id, title, page, language, composer, deity, ragam, words }, with or without a number; words: its lines in English letters
+  const songs = new Map(), titles = [], fonts = new Set(); // titles: every song printed, { id, title, page, language, composer, deity, ragam, tags, indexedlinks, words }, with or without a number; words: its lines in English letters
   let cur = null, mode = '', title = '', edition = '', at = 0, col = {}, about = {};
   const start = () => { const name = title.replace(/\s+/g, ' ').replace(/^\s*Title:\s*/, '').trim(), id = name.match(/\((\d+)\)\s*$/)?.[1] || ''; titles.push({ id, title: name.replace(/\s*\(\d+\)\s*$/, ''), page: at, words: '' }); cur = { t: [], d: [] }; if (id && !songs.has(id)) songs.set(id, cur); };
   for (let p = 1; p <= doc.numPages; p++) {
@@ -94,7 +94,7 @@ export async function parseScripts(doc, OPS, onProgress = () => {}) {
       // Kept in the order they were written: vowel signs can sit to the left of the letter they follow.
       const plain = r.items.map(i => i.s).join('');
       if (!plain.trim() || (r.y < 60 && /^\s*(MasterIndex\s*$|Page\s*\|)/.test(plain))) continue;
-      if (r.h >= 14 && /^\s*Title:/.test(plain)) { title = plain; at = p; col = {}; about = { language: '', composer: '', deity: '', ragam: '' }; mode = 'title'; cur = null; continue; }
+      if (r.h >= 14 && /^\s*Title:/.test(plain)) { title = plain; at = p; col = {}; about = { language: '', composer: '', deity: '', ragam: '', tags: '', indexedlinks: '' }; mode = 'title'; cur = null; continue; }
       if (mode === 'title' && !HEAD.test(plain)) { title += ' ' + plain; continue; }
       if (mode === 'title') mode = 'meta';
       if (mode === 'meta') {

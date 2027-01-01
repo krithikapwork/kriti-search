@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fakeGoogle as google } from './fake-google.mjs';
+import { cut } from '../docs/master/google.js';
+import { collection } from '../docs/master/book.js';
+import { plan, add, undo, toCustom } from '../docs/master/copy.js';
+const fakeGoogle = pass => google(pass, new URL('../google/master/Code.gs', import.meta.url));
+const P = 'master-secret-1', up = 'a'.repeat(16), up2 = 'b'.repeat(16);
+const send = g => o => JSON.parse(g.post(typeof o === 'string' ? o : JSON.stringify(o)));
+const words = (seed, n = 60) => Array.from({ length: n }, (_, i) => ['rama', 'krishna', 'govinda', 'madhava', 'keshava', 'narayana', 'mukunda', 'damodara', 'vittala', 'panduranga', 'gopala', 'achyuta', 'sridhara'][(i * seed + i * i * (seed % 7) + seed) % 13] + (i % 6 === 5 ? '\n' : ' ')).join('');
+const song = (id, seed = +id, more = {}) => ({ id, title: 'song ' + id, page: 3, composer: 'Purandara Dasa', deity: '', ragam: '', language: 'Kannada', tags: ['x'], index: [], lyrics: words(seed), ...more });
+
+test('only the master password opens anything', () => {
+  const g = fakeGoogle(P), ask = send(g);
+  for (const action of ['open', 'piece', 'put', 'finish', 'get', 'book', 'who']) for (const pass of ['', undefined, 'publisher-secret', 'kirtan1234', 'master-secret'])
+    assert.deepEqual(ask({ action, pass, upload: up, n: 0, text: 'x', pieces: 1, version: 0 }), { ok: false, error: 'wrong-code' });
+  assert.equal(Object.keys(g.files).length, 0);
+  assert.equal(ask({ action: 'open', pass: ' Master-Secret-1 ' }).ok, true);
+  assert.equal(ask('junk').error, 'bad-request');
+  assert.equal(send(fakeGoogle('change-me'))({ action: 'open', pass: 'change-me' }).error, 'not-set-up');
+});
+test('a collection arrives whole, and replaces the last one only when complete', () => {
+  const g = fakeGoogle(P), ask = send(g), a = o => ask({ pass: P, ...o });
+  assert.deepEqual(a({ action: 'open' }), { ok: true, version: 0, pieces: 0 });
+  const one = ['{"songs":', '["ௐ😀"]}']; one.forEach((text, n) => a({ action: 'put', upload: up, n, text }));
+  assert.equal(a({ action: 'open' }).version, 0);
+  assert.equal(a({ action: 'finish', upload: up, pieces: 3 }).error, 'missing-piece');
+  assert.equal(a({ action: 'finish', upload: up, pieces: 2 }).version, 1);
+  const read = v => one.map((_, n) => a({ action: 'piece', version: v, n }).text).join('');
+  assert.equal(read(1), one.join(''));
+  a({ action: 'put', upload: up, n: 0, text: 'half' }); assert.equal(read(1), one.join('')); // one that was stopped
+  a({ action: 'put', upload: up2, n: 0, text: '{}' }); assert.equal(a({ action: 'finish', upload: up2, pieces: 1 }).version, 2);
+  assert.equal(a({ action: 'piece', version: 1, n: 0 }).error, 'changed');
+  assert.equal(a({ action: 'piece', version: 2, n: 0 }).text, '{}');
+  assert.equal(Object.values(g.files).filter(f => !f.trashed).length, 1);
+  assert.deepEqual(Object.keys(g.props).filter(k => k.startsWith('new:')), []);
+});
+test('pieces never split a letter', () => { const t = 'ab😀cd😀'; for (const n of [1, 2, 3, 4]) { const c = cut(t, n); assert.equal(c.join(''), t); for (const x of c) assert.equal(Buffer.from(x).toString(), x); } });
+test('songs without a number keep the same one', () => {
+  const t = { id: '', title: 'A b', words: 'one  two\n\n\n\nthree', tags: 'Krishna, 12', page: 9 };
+  const [a, b] = collection([t, { ...t, title: 'C' }, t, { title: '' }]), [c] = collection([{ ...t, page: 20 }]);
+  assert.equal(a.id, c.id); assert.notEqual(a.id, b.id); assert.equal(a.lyrics, 'one two\n\nthree'); assert.deepEqual(a.tags, ['Krishna']);
+});
+test('a copy adds only what is missing, as custom songs', async () => {
+  const everyday = [song('1'), song('900', 2, { title: 'another name' }), { ...toCustom(song('5')), title: 'edited since' }];
+  const p = await plan([song('1'), song('2'), song('3'), song('5')], everyday);
+  assert.deepEqual(p.fresh.map(x => x.song.id), ['3']); assert.deepEqual(p.had.map(x => x.song.id).sort(), ['1', '2', '5']);
+  const out = add(everyday, [song('3'), song('5')]);
+  assert.equal(out.songs.length, 4); assert.deepEqual(out.songs.slice(0, 3), everyday);
+  assert.equal(out.songs[3].id, 'm3'); assert.equal(out.songs[3].mine, true); assert.equal(out.songs[3].composer, 'Purandara Dasa');
+});
+test('undoing leaves edited songs, songs in folders and everything else', () => {
+  const before = [song('1')], { songs, stamps } = add(before, ['3', '4', '6'].map(x => song(x)));
+  const now = songs.map(s => s.id === 'm4' ? { ...s, note: 'hello' } : s), out = undo(now, stamps, [{ songs: [{ id: 'm6' }] }]);
+  assert.deepEqual(out.songs.map(s => s.id), ['1', 'm4', 'm6']); assert.equal(out.removed, 1); assert.equal(out.kept, 2);
+  assert.deepEqual(undo(songs, stamps, []).songs, before);
+});
