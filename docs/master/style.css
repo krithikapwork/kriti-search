@@ -134,7 +134,7 @@ header{padding-top:12px}@media(max-width:760px){.reading main{padding-top:0}}
 #chosen span{flex:1 1 100%;font-size:15px}#chosen button{border:1px solid var(--soft);border-radius:8px;background:var(--bg);padding:0 12px}#chosen .main{background:var(--band);border-color:var(--band);color:#fff;font-weight:700;flex:1}#chosen button:disabled{opacity:.5}
 @media(min-width:761px){#chosen span{flex:1}#chosen .main{flex:none}}@media(max-width:760px){.reading #chosen{display:none}}
 #plan details{border-top:1px solid var(--line)}#plan summary{cursor:pointer;min-height:48px;padding:12px 0;font-weight:700}
-#plan ul,#log{list-style:none;margin:0;padding:0}#plan li{padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}#plan small,#log small{display:block;color:var(--soft)}
+#plan ul,#log{list-style:none;margin:0;padding:0}#plan li{padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}#plan small,#log small{display:block;color:var(--soft)}#take-back{display:block;width:100%;min-height:48px;margin-top:10px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--ink)}
 #plan .tick{margin:0!important;align-items:flex-start!important}#log li{border-top:1px solid var(--line);padding:10px 0}.small{font-size:14px;color:var(--soft)}#copy-say:empty{display:none}#copy-say{margin:12px 0 0}
 #join button,#copy-pass button{margin-top:14px}
 #list .val small{display:block;font-weight:400;font-size:14px;color:var(--soft)}#also [aria-pressed=true]{background:#ffd84d;color:#12252d;border-color:#ffd84d;font-weight:700}

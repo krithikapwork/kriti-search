@@ -53,3 +53,5 @@ export async function getEveryday(pass, have = {}) {
 }
 // Sent once only: a second try after a lost answer could undo something published in between.
 export const putEveryday = (pass, data) => post(EVERYDAY_URL, { action: 'book', pass, data }, 1);
+// The folders, all together. `base` is the version they were changed from: if someone published meanwhile, the code is 'changed'.
+export const putLists = (pass, base, data) => post(EVERYDAY_URL, { action: 'lists', pass, base, data }, 1);

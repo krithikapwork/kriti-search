@@ -35,3 +35,16 @@ export function undo(everyday, stamps, lists) {
   const songs = everyday.filter(s => !(s.id in stamps) || inFolder.has(s.id) || stamps[s.id] !== stamp(s));
   return { songs, removed: everyday.length - songs.length, kept: songs.filter(s => s.id in stamps).length };
 }
+// A folder sent to the everyday app starts out hidden from members. `brought` in it has the stamps of the songs that came with it, so that any device can take them back out.
+export const folderThere = (lists, folder) => (lists || []).find(l => l.id === 'm' + folder.id);
+// `songs` are [{ id, title }] as the everyday app has them. One that is there already only gains what it lacks: publishers may have renamed it, shown it to members or added to it.
+export function putFolder(lists, folder, songs, stamps, rev) {
+  const old = folderThere(lists, folder), had = new Set(old?.songs.map(s => s.id)), more = songs.filter(s => !had.has(s.id) && had.add(s.id));
+  const l = { ...(old || { id: 'm' + folder.id, name: folder.name.slice(0, 80), date: '', note: '', hidden: true }), songs: [...(old?.songs || []), ...more], brought: { ...old?.brought, ...stamps }, rev };
+  return { lists: old ? lists.map(x => x === old ? l : x) : [...(lists || []), l], added: more.length };
+}
+// Songs edited since, or used in another folder, stay.
+export function takeFolder(everyday, lists, folder) {
+  const old = folderThere(lists, folder), left = (lists || []).filter(l => l !== old);
+  return { ...undo(everyday, old?.brought || {}, left), lists: left };
+}

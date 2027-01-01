@@ -4,7 +4,7 @@ import { makeScroller } from '../scroll.js';
 import { makePlayer, tunesOf } from '../player.js';
 import { makeSplit } from '../split.js';
 import { load, save, clearAll, convert } from './book.js';
-import { ready, syncShelf, getCollection, putCollection, getEveryday, putEveryday } from './google.js';
+import { ready, syncShelf, getCollection, putCollection, getEveryday, putEveryday, putLists } from './google.js';
 import { EVERYDAY_APP } from './config.js';
 import * as C from './copy.js';
 import * as F from './shelf.js';
@@ -152,6 +152,7 @@ function showFolder() {
   const tool = (id, textContent, onclick) => el('button', { id, textContent, onclick });
   $('count').replaceChildren(el('div', { className: 'listhead' }, el('h2', { textContent: f.name }), el('p', { textContent: f.songs.length ? count(f.songs.length, 'song') : marks ? 'Tap ☆ beside any song to bookmark it.' : 'Nothing here yet. Open a song and tap Add to folder, or use Choose songs to add many at once.' }),
     ...(choosing ? [] : [el('div', { className: 'acts' }, tool('to-all', '‹ All folders', () => openFolder('all')), ...(here.length ? [Object.assign(tool('choose', 'Choose songs', () => { choosing = true; update(); }), { className: 'main' })] : []),
+      ...(marks || !here.length ? [] : [tool('send', 'Send to Kriti Search', () => openCopy(here.map(s => byId.get(s.id)), null, f))]),
       ...(marks ? [] : [tool('rename', 'Rename', () => openPut(null, f)), tool('delete', 'Delete folder', e => { const b = e.target; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete'; return; } change(F.drop(state.shelf, f.id)); openFolder('all'); })]))])));
   shown = 0; more();
   // A newer master PDF may not have them any more.
@@ -267,9 +268,9 @@ function show() {
 // ---- Copying into the everyday app ----
 let job = null; // the songs being copied, and what the everyday app said
 const copySay = t => { $('copy-say').textContent = t; };
-// With `then`, only the password is asked for, and `then` follows.
-function openCopy(songs, then) {
-  job = { songs, then }; $('copy-title').textContent = then ? 'Compare with Kriti Search' : 'Copy to Kriti Search'; $('plan').replaceChildren(); $('copy-yes').hidden = true; copySay('');
+// With `then`, only the password is asked for, and `then` follows. With `folder`, the songs go as a folder that only publishers see.
+function openCopy(songs, then, folder) {
+  job = { songs, then, folder }; $('copy-title').textContent = then ? 'Compare with Kriti Search' : folder ? `Send “${folder.name}” to Kriti Search` : 'Copy to Kriti Search'; $('take-back').hidden = true; $('plan').replaceChildren(); $('copy-yes').hidden = true; copySay('');
   $('copy-pass').hidden = !!state.everyday; $('everyday-pass').value = '';
   $('copy').showModal(); if (state.everyday) check(); else $('everyday-pass').focus();
 }
@@ -288,9 +289,15 @@ async function check(pass = state.everyday) {
   const mine = job; copySay('Looking at what Kriti Search has now…');
   try {
     const r = await everydayNow(pass); if (mine.then) { copySay(''); return job === mine && $('copy').open; }
-    const p = await C.plan(mine.songs, r.book.songs);
+    // Without these two, members could see the songs.
+    const no = !mine.folder ? '' : !r.hides ? 'Kriti Search needs its new Google script first, so that folders can be hidden from members. Nothing was sent.'
+      : r.sees === 'all' ? 'In Kriti Search, members can see the whole book, so they would find these songs by searching. Choose “Only the songs in my folders” in its Members page first. Nothing was sent.' : '';
+    const p = no ? { fresh: [], had: [], alike: [] } : await C.plan(mine.songs, r.book.songs);
     if (job !== mine || !$('copy').open) return true;
-    Object.assign(mine, { ...p, sees: r.sees, had: p.had, yes: new Set(p.fresh.map(x => x.song.id)) }); copySay(''); drawPlan(); return true;
+    Object.assign(mine, { ...p, sees: r.sees, had: p.had, known: new Set(r.book.songs.map(s => s.id)), yes: new Set([...p.fresh, ...(mine.folder ? p.alike : [])].map(x => x.song.id)), there: mine.folder && C.folderThere(r.lists, mine.folder) }); copySay(no);
+    if (no) $('copy-yes').hidden = true; else drawPlan();
+    if (mine.there) { $('take-back').hidden = false; $('take-back').disabled = false; delete $('take-back').dataset.sure; $('take-back').textContent = 'Remove it from Kriti Search'; }
+    return true;
   } catch (e) {
     console.error(e); if (job !== mine) return false;
     if (e.code === 'wrong-code' && state.everyday) { state.everyday = ''; await keep(); $('copy-pass').hidden = false; }
@@ -298,21 +305,29 @@ async function check(pass = state.everyday) {
   }
 }
 function drawPlan() {
-  const { fresh, had, alike, yes } = job;
+  const { fresh, had, alike, yes, folder, there } = job;
   const row = (x, tick) => {
     const text = el('span', {}, x.song.title, el('small', { textContent: [x.song.composer, x.song.language, x.song.page && 'p. ' + x.song.page].filter(Boolean).join(' · ') }), ...(x.there && !tick ? [el('small', { textContent: 'There as: ' + x.there.title })] : x.there && alike.includes(x) ? [el('small', { textContent: 'Looks like: ' + x.there.title })] : []));
     return el('li', {}, tick ? el('label', { className: 'tick' }, el('input', { type: 'checkbox', checked: yes.has(x.song.id), onchange(e) { e.target.checked ? yes.add(x.song.id) : yes.delete(x.song.id); drawYes(); } }), text) : text);
   };
   const part = (name, list, tick, note) => list.length ? [el('details', { open: list.length === 1 }, el('summary', { textContent: `${name}: ${list.length.toLocaleString()}` }), ...(note ? [el('p', { className: 'small', textContent: note })] : []), el('ul', {}, ...list.map(x => row(x, tick))))] : [];
-  $('plan').replaceChildren(...part('New to Kriti Search', fresh, true), ...part('Look like ones you have', alike, true, 'These share many words with a song that is already there, so they may be another version. Tick any you want as well.'), ...part('Already there, so left out', had, false));
+  $('plan').replaceChildren(...(folder ? [el('p', { textContent: !there ? 'Only publishers will see this folder. They can show it to members from Kriti Search.' : there.hidden ? 'This folder is in Kriti Search, where only publishers see it.' : 'This folder is in Kriti Search, and members can see it.' })] : []), ...part('New to Kriti Search', fresh, true), ...part('Look like ones you have', alike, true, 'These share many words with a song that is already there, so they may be another version. ' + (folder ? 'Untick any you don’t want to send.' : 'Tick any you want as well.')), ...part(folder ? 'Already there, so the folder uses those' : 'Already there, so left out', had, false));
   drawYes();
 }
+// What the folder is to hold, by the numbers the everyday app knows the songs by.
+function folderSongs(j) {
+  const there = new Map(j.had.map(x => [x.song.id, x.there]));
+  return j.songs.map(s => there.get(s.id) || j.yes.has(s.id) && C.toCustom(s)).filter(Boolean).map(s => ({ id: s.id, title: s.title }));
+}
 function drawYes() {
-  const n = job.yes.size, b = $('copy-yes'); delete b.dataset.sure; b.hidden = false; b.disabled = !n;
-  b.textContent = n ? `Copy ${count(n, 'song')}` : 'Nothing to copy';
+  // A folder can be there without its songs, if the connection dropped while it was being sent.
+  const has = new Set(job.there?.songs?.map(s => s.id).filter(id => job.known.has(id))), n = job.n = job.folder ? new Set(folderSongs(job).map(s => s.id).filter(id => !has.has(id))).size : job.yes.size, b = $('copy-yes'); delete b.dataset.sure; b.hidden = false; b.disabled = !n;
+  if (job.folder) b.textContent = job.there ? n ? `Add ${count(n, 'new song')} to it` : 'Nothing new to send' : `Send ${count(n, 'song')}`;
+  else b.textContent = n ? `Copy ${count(n, 'song')}` : 'Nothing to copy';
 }
 $('copy-yes').onclick = async () => {
   const b = $('copy-yes'), mine = job;
+  if (mine.folder) return sendFolder(b, mine);
   if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = mine.sees === 'all' ? 'Tap again: every member will see them' : 'Tap again to add them'; return; }
   b.disabled = true; for (const i of $('plan').querySelectorAll('input')) i.disabled = true; busy = true; copySay('Copying…');
   try {
@@ -330,6 +345,44 @@ $('copy-yes').onclick = async () => {
     b.disabled = false; for (const i of $('plan').querySelectorAll('input')) i.disabled = false; drawYes();
   }
   busy = false;
+};
+// Folders are published whole, so a change made by someone else meanwhile is read again and added to.
+async function publishFolders(make) {
+  for (let tries = 0; ; tries++) {
+    const r = await everydayNow(state.everyday); if (!r.hides || r.sees === 'all') throw Object.assign(new Error('visible'), { friendly: 'Kriti Search was changed a moment ago. Close this and try again.' });
+    try { const out = make(r); await putLists(state.everyday, r.listsVersion || 0, out.lists); return { r, out }; } catch (e) { if (e.code !== 'changed' || tries > 2) throw e; }
+  }
+}
+const send = book => putEveryday(state.everyday, { edition: book.edition, scripts: book.scripts || '', name: book.name, songs: book.songs });
+const dropped = 'The connection dropped, so it may not be finished. Close this and try again: nothing is added twice.';
+async function folderJob(buttons, doing, f) {
+  for (const b of buttons) b.disabled = true; for (const i of $('plan').querySelectorAll('input')) i.disabled = true; busy = true; copySay(doing);
+  try { const done = await f(); $('plan').replaceChildren(); for (const b of buttons) b.hidden = true; extras = null; update(); copySay(done); }
+  catch (e) { console.error(e); copySay(e.code === 'offline' ? dropped : e.friendly || 'That didn’t work. Please try again.'); for (const b of buttons) b.hidden = true; }
+  busy = false;
+}
+function sendFolder(b, mine) {
+  const shown = mine.there && !mine.there.hidden;
+  if (shown && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again: members will see them'; return; }
+  return folderJob([b, $('take-back')], 'Sending…', async () => {
+    const songs = mine.songs.filter(s => mine.yes.has(s.id)), stamps = now => C.add(now, songs).stamps;
+    // The folder goes first. It says which songs came with it, so they can be taken back even if the connection drops just then.
+    await publishFolders(r => C.putFolder(r.lists, mine.folder, folderSongs(mine), stamps(r.book.songs), F.newId()));
+    const now = (await everydayNow(state.everyday)).book, all = C.add(now.songs, songs).songs;
+    if (all.length > now.songs.length) await send({ ...now, songs: all });
+    return `${count(mine.n, 'song')} sent. ${shown ? 'Members can see them now.' : 'Publishers will find the folder in Kriti Search, marked 🔒.'} To take it back, open this folder here and tap Send to Kriti Search.`;
+  });
+}
+$('take-back').onclick = e => {
+  const b = e.target, mine = job;
+  if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = mine.there.hidden ? 'Tap again to remove it for all publishers' : 'Tap again to remove it for everyone'; return; }
+  return folderJob([b, $('copy-yes')], 'Removing…', async () => {
+    // The songs go first, while the folder still says which ones came with it.
+    const r = await everydayNow(state.everyday), out = C.takeFolder(r.book.songs, r.lists, mine.folder);
+    if (out.removed) await send({ ...r.book, songs: out.songs });
+    await publishFolders(r => ({ lists: (r.lists || []).filter(l => l !== C.folderThere(r.lists, mine.folder)) }));
+    return `The folder is out of Kriti Search, with ${count(out.removed, 'song')}.${out.kept ? ` ${count(out.kept, 'song')} stayed, because ${out.kept === 1 ? 'it was' : 'they were'} edited or used in another folder there.` : ''}`;
+  });
 };
 $('copy-close').onclick = () => { if (!busy) $('copy').close(); };
 $('copy').addEventListener('cancel', e => { if (busy) e.preventDefault(); });

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { fakeGoogle as google } from './fake-google.mjs';
 import { cut } from '../docs/master/google.js';
 import { collection } from '../docs/master/book.js';
-import { plan, add, undo, toCustom, extra } from '../docs/master/copy.js';
+import { plan, add, undo, putFolder, takeFolder, folderThere, toCustom, extra } from '../docs/master/copy.js';
 const fakeGoogle = pass => google(pass, new URL('../google/master/Code.gs', import.meta.url));
 import { makeGroups } from '../docs/groups.js';
 import * as F from '../docs/master/shelf.js';
@@ -74,4 +74,15 @@ test('folders from two devices come together, and the newest change wins', () =>
   assert.equal(send(g)({ action: 'shelf', pass: 'nope', changes: {} }).error, 'wrong-code');
   const n = Object.keys(a).length; assert.equal(Object.keys(sync({ 'bad key': [1, 'x'], 'f:z': 'x', 'f:y': [9e15, 5] })).length, n);
   assert.equal(Object.values(g.files).length, 1);
+});
+test('a folder is sent hidden, sent again without losing what publishers did, and taken back out', () => {
+  const f = { id: 'd1', name: 'Dasar' }, book = [song('1')], { songs, stamps } = add(book, [song('3'), song('4')]), mine = { id: 'x', name: 'Mine', songs: [{ id: '1' }], rev: 'r' };
+  let { lists, added } = putFolder([mine], f, [{ id: '1', title: 'a' }, { id: 'm3', title: 'b' }, { id: 'm4', title: 'c' }, { id: '1', title: 'a' }], stamps, 'r1');
+  const there = folderThere(lists, f); assert.equal(added, 3); assert.equal(there.hidden, true); assert.deepEqual(there.songs.map(s => s.id), ['1', 'm3', 'm4']); assert.equal(lists[0], mine);
+  lists = [mine, { ...there, name: 'Renamed', hidden: '', songs: [...there.songs.slice(1), { id: '9' }] }];
+  const again = putFolder(lists, f, [{ id: 'm3' }, { id: 'm5' }], { m5: 1 }, 'r2'), l = folderThere(again.lists, f);
+  assert.equal(again.added, 1); assert.equal(l.name, 'Renamed'); assert.equal(l.hidden, ''); assert.equal(l.rev, 'r2'); assert.deepEqual(Object.keys(l.brought), ['m3', 'm4', 'm5']); assert.deepEqual(l.songs.map(s => s.id), ['m3', 'm4', '9', 'm5']);
+  const out = takeFolder(songs, [{ ...mine, songs: [{ id: 'm4' }] }, l], f);
+  assert.deepEqual(out.songs.map(s => s.id), ['1', 'm4']); assert.equal(out.kept, 1); assert.deepEqual(out.lists.map(l => l.id), ['x']);
+  assert.deepEqual(takeFolder(songs, [mine], f).songs, songs);
 });
