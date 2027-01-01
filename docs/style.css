@@ -232,3 +232,9 @@ padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-rig
 #where b{letter-spacing:.04em}#where a{color:inherit;display:flex;align-items:center;min-height:40px;text-align:right}
 #unsaved{padding:12px 16px;background:light-dark(#fff3c4,#4a3a08);border-bottom:1px solid var(--line)}#unsaved p{margin:0;font-size:15px}#unsaved div{display:flex;gap:8px;margin-top:10px}#unsaved button{padding:0 16px;border:1px solid var(--soft);border-radius:8px;background:none}#unsaved .main{background:var(--band);color:#fff;border-color:var(--band);font-weight:700}
 a.row{text-decoration:none;color:inherit}
+/* Songs in a folder are moved by the handle. Its arrows show after a tap. */
+#list .grip{touch-action:none;cursor:grab;font-size:26px!important;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.dragging .grip{cursor:grabbing}
+#list .row:not(.nudge) .step1{display:none}#list .tools{padding-right:4px}
+.row.sliding{transition:transform .15s}.row.lifted{position:relative;z-index:2;background:var(--pick);box-shadow:0 4px 16px #0005}.lifted button{background:none}
+@media(prefers-reduced-motion:reduce){.row.sliding{transition:none}}
+@media(max-width:419px){.name:has(#code:not([hidden])) img{display:none}} /* room for the passcode beside the buttons */

@@ -1,5 +1,6 @@
 import { prepare, search, mark, words, sound } from './search.js';
 import { makeSplit } from './split.js';
+import { draggable } from './drag.js';
 import { makePlayer, tunesOf, tuneAt } from './player.js';
 import { makeGroups, findGroups, inOrder, FACETS, hasVideo, hasAudio, withAudio } from './groups.js';
 import { makeSeries, beside } from './series.js';
@@ -164,6 +165,7 @@ function showLists() {
   if (publisher() && state.group.sees === 'lists') $('list').prepend(el('li', { className: 'hint', textContent: state.lists.some(l => l.hidden) ? 'Members can see only the songs in your published folders, and nothing in those marked 🔒.' : 'Members can see only the songs in your published folders.' }));
   if (past.length) $('list').append(el('li', { className: 'head', textContent: 'Past dates' }), ...past.map(row));
 }
+let nudged = null; // the song in a folder whose arrows are showing
 function showList(l) {
   const edit = mayAdd(), have = l.songs.map(s => byId.get(s.id)).filter(Boolean);
   found = { hits: have.map(s => ({ s, line: '' })), sounds: [] };
@@ -187,8 +189,15 @@ function showList(l) {
     if (s) b.dataset.id = s.id;
     const li = el('li', { className: 'row' }, b);
     if (edit) {
-      const move = d => () => { const top = $('left').scrollTop; change(l, l => { l.songs.splice(i + d, 0, ...l.songs.splice(i, 1)); }); $('left').scrollTop = top; };
-      li.append(el('div', { className: 'tools' }, el('button', { textContent: '↑', ariaLabel: 'Move up', disabled: !i, onclick: move(-1) }), el('button', { textContent: '↓', ariaLabel: 'Move down', disabled: i === l.songs.length - 1, onclick: move(1) }), el('button', { textContent: '×', ariaLabel: 'Remove from folder', onclick() { const top = $('left').scrollTop; change(l, l => { l.songs.splice(i, 1); }); $('left').scrollTop = top; } })));
+      // By id, because the folder may have been changed from elsewhere since it was drawn.
+      const put = to => { const top = $('left').scrollTop; change(l, l => { const at = l.songs.findIndex(y => y.id === x.id); if (at >= 0) l.songs.splice(to, 0, ...l.songs.splice(at, 1)); }); $('left').scrollTop = top; };
+      const nudge = d => { if (i + d < 0 || i + d >= l.songs.length) return; nudged = x.id; put(i + d); $('list').querySelector('.nudge .grip')?.focus({ preventScroll: true }); $('list').querySelector('.nudge')?.scrollIntoView({ block: 'nearest' }); };
+      const grip = el('button', { className: 'grip', textContent: '≡', title: 'Drag to move. Tap for arrows.', ariaLabel: `Move ${s ? s.title : x.title}`, onkeydown(e) { const d = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (d) { e.preventDefault(); nudge(d); } } });
+      const arrows = () => { const on = !li.classList.contains('nudge'); for (const r of $('list').querySelectorAll('.nudge')) r.classList.remove('nudge'); li.classList.toggle('nudge', on); nudged = on ? x.id : null; };
+      draggable(grip, { row: li, rows: () => [...$('list').querySelectorAll('li.row')], pane: $('left'), drop(to) { nudged = null; put(to); }, tap: arrows });
+      grip.onclick = e => { if (!e.detail) arrows(); }; // from the keyboard or a screen reader
+      li.append(el('div', { className: 'tools' }, el('button', { className: 'step1', textContent: '↑', ariaLabel: 'Move up', disabled: !i, onclick: () => nudge(-1) }), el('button', { className: 'step1', textContent: '↓', ariaLabel: 'Move down', disabled: i === l.songs.length - 1, onclick: () => nudge(1) }), ...(l.songs.length > 1 ? [grip] : []), el('button', { textContent: '×', ariaLabel: 'Remove from folder', onclick() { const top = $('left').scrollTop; change(l, l => { l.songs = l.songs.filter(y => y.id !== x.id); }); $('left').scrollTop = top; } })));
+      if (nudged === x.id) li.classList.add('nudge');
     }
     $('list').append(li);
   });
@@ -877,7 +886,7 @@ $('newsong').onclick = () => editSong();
 let qrFile = null;
 function drawShare(note) {
   const p = state.group.passcode;
-  $('qr-pass').replaceChildren(...(p ? ['Current passcode', el('b', { textContent: p })] : ['No passcode to show yet']));
+  $('qr-pass').replaceChildren(...(p ? ['Member passcode', el('b', { textContent: p })] : ['No passcode to show yet']));
   $('qr-say').textContent = note || (p ? 'The link and QR code have it in them, so people get straight in. After you make a new passcode, share them again: the old ones still open the app, but ask for the passcode.' : (state.group.shared ? '' : 'If another publisher made one, ask them for it. ') + 'Tap New passcode to make one. Any passcode, link or QR code you shared before will stop letting people in.');
   $('qr-copy').textContent = 'Copy link';
   drawQr(p);
@@ -915,12 +924,12 @@ async function checkPasscode() {
 // The publisher sees the passcode beside the app's name. Members never do.
 function drawCode() {
   const p = publisher() && state.group.passcode;
-  $('code').hidden = !p; $('code').classList.toggle('long', !!p && p.length > 4); $('code').replaceChildren(...(p ? ['Passcode ', el('b', { textContent: p })] : []));
+  $('code').hidden = !p; $('code').classList.toggle('long', !!p && p.length > 4); $('code').replaceChildren(...(p ? ['Member passcode: ', el('b', { textContent: p })] : []));
 }
 $('code').onclick = () => openShare();
 function drawRow() {
   const p = state.group?.passcode;
-  $('row-share').replaceChildren(...(p ? ['Current passcode', el('strong', { textContent: p })] : ['Link, QR code and passcode']));
+  $('row-share').replaceChildren(...(p ? ['Member passcode', el('strong', { textContent: p })] : ['Link, QR code and passcode']));
 }
 $('qr').onclick = openShare;
 $('qr-new').onclick = async e => {

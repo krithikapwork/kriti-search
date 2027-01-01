@@ -158,3 +158,8 @@ test('the publishers’ link is the same app, with its own page and storage', as
   assert.equal(read('publisher/index.html'), page(), 'Run: node tools/publisher-page.mjs'); assert.equal(read('publisher/sw.js'), worker(), 'Run: node tools/publisher-page.mjs');
   assert.equal(appLink(new URL('https://x.io/k/publisher/')), 'https://x.io/k/'); // members are never sent the publishers' link
 });
+
+test('a dragged song lands where its middle is', async () => {
+  const { landing } = await import('../docs/drag.js'), tops = [0, 60, 120, 200], heights = [60, 60, 80, 60];
+  assert.deepEqual([[0, 0], [0, 40], [0, 70], [0, 999], [3, -80], [3, -999], [1, 0]].map(([from, dy]) => landing(tops, heights, from, dy)), [0, 0, 1, 3, 2, 0, 1]);
+});
