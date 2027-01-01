@@ -47,9 +47,9 @@ export const NAMES = `1.1|Questions of the sages|Naimisharanya
 7.5|Prahlada Charithram|Prahalada
 7.6|Prahlada teaches his friends
 7.8|Narasimha Avatharam|Nrusimha|Hiranyakashipu Vadham
-7.9|Prahlada Stuti|Prayers of Prahlada|Narasimha Stuti
+7.9.8|Prahlada Stuti|Prayers of Prahlada|Narasimha Stuti
 8.2|Gajendra Moksham|Gajendra
-8.3|Gajendra Stuti|Prayers of Gajendra
+8.3.2|Gajendra Stuti|Prayers of Gajendra
 8.5|Churning of the ocean|Samudra Manthanam|Amrita Mathanam
 8.7|Halahala|Shiva drinks the poison|Kurma Avatharam
 8.8|Lakshmi, Dhanvantari and Mohini|Lakshmi Kalyanam|Mohini Avatharam
@@ -128,7 +128,7 @@ export const NAMES = `1.1|Questions of the sages|Naimisharanya
 10.81|Kuchela is blessed
 10.82|Meeting at Kurukshetra|Samantha Panchakam
 10.86|Shrutadeva and Bahulashva|Subhadra Haranam
-10.87|Shruti Gita|Veda Stuti|Shruti Geetham
+10.87.14|Shruti Gita|Veda Stuti|Shruti Geetham
 10.88|Vrikasura
 10.89|Bhrigu tests the three
 10.90.15|Mahishi Gitam|Mahishi Geetham|Queens' song
