@@ -527,7 +527,7 @@ look(); document.addEventListener('visibilitychange', () => { if (!document.hidd
 const reload = () => location.reload(); $('newer').onclick = reload;
 $('fresh').onclick = () => work(async () => { say('Getting the latest version…'); await (await navigator.serviceWorker?.getRegistration())?.update().catch(() => {}); reload(); return 'Reloading…'; });
 if ('serviceWorker' in navigator) {
-  const had = !!navigator.serviceWorker.controller;
+  const had = navigator.serviceWorker.controller?.scriptURL === new URL('./sw.js', location).href; // not another link's
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) $('newer').hidden = false; });
   navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
 }

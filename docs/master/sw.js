@@ -1,5 +1,5 @@
 // Keeps the app itself available offline: newest version when online, saved copy when not.
-const MINE = 'kriti-master-app-', CACHE = MINE + '11';
+const MINE = 'kriti-master-app-', CACHE = MINE + '12';
 const FILES = ['./', 'app.js', 'style.css', 'config.js', 'book.js', 'google.js', 'copy.js', 'shelf.js', 'scripts.js', 'manifest.webmanifest', 'icons/icon-48.png', 'icons/icon-192.png',
   ...['search.js', 'groups.js', 'edits.js', 'own.js', 'similar.js', 'scroll.js', 'series.js', 'player.js', 'split.js', 'parse.js', 'glyphs.js', 'vendor/pdf.min.mjs', 'vendor/pdf.worker.min.mjs'].map(f => '../' + f)]; // the last ones are shared with the everyday app
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => skipWaiting())));
@@ -9,5 +9,5 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   // Always asks whether there is a newer copy, so old and new files are never mixed.
   e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => { if (r.ok) { const copy = r.clone(); e.waitUntil(caches.open(CACHE).then(c => c.put(e.request, copy))); } return r; })
-    .catch(async () => (await caches.match(e.request)) || Response.error()));
+    .catch(async () => (await (await caches.open(CACHE)).match(e.request)) || Response.error()));
 });

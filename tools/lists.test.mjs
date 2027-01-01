@@ -151,3 +151,10 @@ test('hiding a folder keeps what another publisher changed in it, also when it w
   assert.equal(lists.length, 1); assert.equal(lists[0].note, 'Bring water'); assert.equal(lists[0].hidden, true);
   assert.equal(combine([l('a', { name: 'b', dirty: true, was })], [], [{ ...theirs, hidden: true }]).lists[0].hidden, true);
 });
+
+test('the publishers’ link is the same app, with its own page and storage', async () => {
+  const read = f => fs.readFileSync(new URL('../docs/' + f, import.meta.url), 'utf8');
+  const { page, worker } = await import('./publisher-page.mjs'), { appLink } = await import('../docs/group.js');
+  assert.equal(read('publisher/index.html'), page(), 'Run: node tools/publisher-page.mjs'); assert.equal(read('publisher/sw.js'), worker(), 'Run: node tools/publisher-page.mjs');
+  assert.equal(appLink(new URL('https://x.io/k/publisher/')), 'https://x.io/k/'); // members are never sent the publishers' link
+});

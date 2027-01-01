@@ -10,6 +10,7 @@ import { closest, SAME, CLOSE } from './similar.js';
 import { place as country, stateName } from './places.js';
 import { loadBook, saveBook, dropBook, loadState, saveState, convert, addScripts, loadAudio, saveAudio, dropAudio } from './book.js';
 import * as group from './group.js';
+import { PUB, TAB } from './where.js';
 import { poster } from './qr.js';
 import * as L from './lists.js';
 import * as own from './own.js';
@@ -72,7 +73,7 @@ function update() {
   $('picks').replaceChildren(...chosen().map(g => el('button', { textContent: label(g) + ' ×', ariaLabel: 'Remove ' + label(g), onclick() { picks = picks.filter(k => k !== g.key); update(); } })));
   $('list').replaceChildren(); $('left').scrollTop = 0;
   facet === 'lists' ? showLists() : facet ? browse(q) : results(q);
-  try { sessionStorage.setItem('kirtan-view', JSON.stringify({ q, picks, facet, listId, target })); } catch {}
+  try { sessionStorage.setItem(TAB + '-view', JSON.stringify({ q, picks, facet, listId, target })); } catch {}
 }
 // ---- Song lists ----
 const getList = id => state.lists.find(l => l.id === id);
@@ -81,7 +82,7 @@ const mayAdd = () => !group.ready || publisher(); // members only read the folde
 const waiting = () => state.removed.length + state.lists.filter(l => l.dirty).length;
 const member = () => state.group?.role === 'user';
 const counted = () => state.group?.counts === 'all'; // the script can keep names
-const tabs = 'BroadcastChannel' in window ? new BroadcastChannel('kriti-sign-in') : null; // the app's other open tabs
+const tabs = 'BroadcastChannel' in window ? new BroadcastChannel(PUB ? 'kriti-publisher' : 'kriti-sign-in') : null; // the app's other open tabs
 const folders = () => JSON.stringify([state.lists, state.removed, state.drafts]);
 let told = '';
 const keep = async () => {
@@ -163,7 +164,7 @@ function showList(l) {
   if (edit) acts.append(el('button', { textContent: 'Add songs', onclick() { target = l.id; facet = null; listId = null; picks = []; update(); go(''); $('q').focus(); } }), el('button', { textContent: 'Name and date', onclick: () => editList(l) }));
   if (mayHide()) acts.append(el('button', { textContent: l.hidden ? 'Show to members' : 'Hide from members', onclick: () => change(l, l => { l.hidden = l.hidden ? '' : true; }) }));
   if (edit) acts.append(el('button', { textContent: 'Copy as message', async onclick(e) {
-    const text = L.asText({ ...l, songs: l.songs.map(s => ({ ...s, page: byId.get(s.id)?.page })) }, location.href.split('#')[0]);
+    const text = L.asText({ ...l, songs: l.songs.map(s => ({ ...s, page: byId.get(s.id)?.page })) }, group.appLink());
     try { await navigator.clipboard.writeText(text); e.target.textContent = 'Copied'; } catch { e.target.textContent = 'Couldn’t copy'; }
   } }));
   if (edit) acts.append(...(mayAdd() ? [el('button', { textContent: 'Use again', onclick() { const c = { ...structuredClone(l), id: L.newId(), rev: '', was: undefined, date: '', dirty: true }; state.lists.push(c); keep(); openList(c.id); editList(c); } })] : []),
@@ -385,7 +386,7 @@ function show() {
   scroller.open(s.id); player.move(s);
   if (first) first.scrollIntoView({ block: 'center' });
   // After an update, carry on from the same place.
-  let was = null; try { was = JSON.parse(sessionStorage.getItem('kirtan-at')); sessionStorage.removeItem('kirtan-at'); } catch {}
+  let was = null; try { was = JSON.parse(sessionStorage.getItem(TAB + '-at')); sessionStorage.removeItem(TAB + '-at'); } catch {}
   if (was?.id === s.id) read.scrollTop = was.top;
 }
 
@@ -414,7 +415,7 @@ for (const [key, name] of [['main:youtube', 'Songs with audio'], ['main:custom',
 let book = null, busy = false;
 function useBook(b) {
   const songs = b.songs;
-  let v = {}; try { v = JSON.parse(sessionStorage.getItem('kirtan-view')) || {}; } catch {}
+  let v = {}; try { v = JSON.parse(sessionStorage.getItem(TAB + '-view')) || {}; } catch {}
   ix = prepare(songs); byId = new Map(songs.map(s => [s.id, s])); groups = makeGroups(songs); series = makeSeries(songs);
   ix.sorted = [...songs].sort((a, b) => a.title.toLowerCase() < b.title.toLowerCase() ? -1 : 1).map(s => ({ s, line: '' }));
   picks = (book ? picks : v.picks || []).filter(k => groups.byKey.has(k));
@@ -440,13 +441,14 @@ function openBook(to = page) {
     songs: `${have || 'No songbook has been published yet.'}${book && !book.scripts ? ' To add Tamil and Sanskrit, choose the Tamil/Sanskrit PDF below.' : ''}`,
     members: old || 'This applies to everyone who comes in with the passcode.',
     about: 'Kriti Search helps you find songs for satsang by title, lyrics or page number.' + (publisher() ? ' You’re signed in as the publisher.' : ''),
-    join: have || 'Type your name, then the passcode from your group. You’ll be asked for the passcode again when it changes.',
+    join: have || PUB && 'This link is for publishers only. Sign in once with your publisher password, and this device stays signed in.' || 'Type your name, then the passcode from your group. You’ll be asked for the passcode again when it changes.',
     local: have || 'Choose the English songbook PDF once. After that it stays on this device.',
   }[page];
   $('have').hidden = !$('have').textContent;
   $('row-songs').textContent = !book ? 'Start here: publish the songbook PDFs' : book && book.from !== 'group' ? 'A book is waiting to be published' : 'Your own song, or a new book PDF';
   drawRow();
   $('row-members').textContent = `They see ${g?.sees === 'lists' ? 'only the songs in your folders' : 'the whole book'}`;
+  $('to-publisher').hidden = PUB; $('row-publisher').textContent = unsent().length ? 'Publish your changes here first, then move to the publishers’ own link' : 'The publishers’ own link, so this one can stay signed in as a member';
   $('row-about').textContent = `${$('ver').textContent.replace('App version', 'Version')}, updates and sign out`;
   $('sees').value = g?.sees || 'all';
   $('me').hidden = !(page === 'about' && counted()); fillMe('my'); if (page === 'join') $('join-name').value ||= state.name || '';
@@ -659,6 +661,7 @@ async function refresh(pass, all) {
   const g = state.group, asked = g?.listsVersion, had = g?.passcode;
   state.who ||= W.newId(); // for the count of devices
   const r = await (book ? (...x) => group.ask('get', ...x) : firstTime)(pass, { ...aboutMe(), book: book?.from === 'group' ? g?.bookVersion : 0, lists: all || state.lists.some(l => l.dirty) && member() ? 0 : g?.listsVersion });
+  if (PUB && r.role !== 'publisher') throw Object.assign(new Error('member'), { code: 'wrong-code', friendly: 'That’s the members’ passcode. This link needs the publisher password.' });
   // A newer script tells every publisher device the passcode, unless this one has just changed it.
   const code = r.passcode !== undefined && g?.passcode === had ? group.shown(r.passcode) || undefined : g?.pass === pass ? g.passcode : undefined;
   state.group = { pass, role: r.role, guest: !!r.guest, sees: r.sees, counts: r.counts || false, details: !!r.details, hides: !!r.hides, passcode: code, shared: r.passcode !== undefined, bookVersion: r.bookVersion, listsVersion: r.listsVersion };
@@ -934,7 +937,7 @@ $('show-pass').onchange = e => { $('pass').type = e.target.checked ? 'text' : 'p
 // Someone scanned a QR code, which carries the passcode. A publisher stays one, and an old code never takes away access a member already has.
 async function scanned(code) {
   history.replaceState(null, '', location.pathname + location.search);
-  if (!group.ready || publisher()) return false;
+  if (!group.ready || PUB || publisher()) return false; // the publishers' link never opens with a passcode
   if (!book) $('count').textContent = 'Opening the songbook…';
   try { await refresh(code); tabs?.postMessage('in'); $('book').close(); }
   catch (e) {
@@ -967,7 +970,7 @@ async function look() {
   catch (e) {
     if (e.code !== 'wrong-code') return;
     await leave(); openBook();
-    say('There’s a new passcode. Type the newest one from your group.');
+    say(PUB ? 'The publisher password was changed. Type the new one.' : 'There’s a new passcode. Type the newest one from your group.');
   }
 }
 if (!scannedIn) look();
@@ -996,7 +999,7 @@ $('fresh').onclick = () => job(async () => {
 let newer = false, back = 0, touched = Date.now();
 const writing = () => busy || document.querySelector('#edit[open],#song[open],#star[open]') || $('hello-name').value && $('hello').open || (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && document.activeElement.value && Date.now() - touched < (document.activeElement === $('q') ? 4000 : 60000));
 const reload = () => {
-  if (open) try { sessionStorage.setItem('kirtan-at', JSON.stringify({ id: open, top: $('read').scrollTop })); } catch {}
+  if (open) try { sessionStorage.setItem(TAB + '-at', JSON.stringify({ id: open, top: $('read').scrollTop })); } catch {}
   location.reload();
 };
 function swap() {
@@ -1009,7 +1012,7 @@ function swap() {
 $('newer').onclick = reload;
 for (const e of ['pointerdown', 'keydown', 'wheel']) addEventListener(e, () => { touched = Date.now(); back = 0; }, { capture: true, passive: true });
 if ('serviceWorker' in navigator) {
-  const had = !!navigator.serviceWorker.controller;
+  const had = navigator.serviceWorker.controller?.scriptURL === new URL('./sw.js', location).href; // not another link's
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { newer = true; swap(); } });
   navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
     let asked = Date.now();

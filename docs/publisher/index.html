@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en" data-app="publisher">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Kriti Search - Publisher</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta+Malar:wght@400;500;700&family=Mukta:wght@400;700&display=swap">
+<link rel="icon" href="./icons/icon-48.png" type="image/png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Kriti Publisher">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div id="where"><span><b>PUBLISHER</b></span><a href="../">Open the members’ app ›</a></div>
+<header>
+<div class="top"><div class="name"><img src="./icons/icon-192.png" alt="" width="40" height="40"><div><h1>Kriti Search</h1><button id="code" hidden></button></div></div><button id="lists">Folders</button><button id="update">☰</button></div>
+<div class="box"><input id="q" type="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Title, lyrics or page number" aria-label="Search songs"><button id="clear" aria-label="Clear search" hidden>×</button></div>
+<button id="more" aria-controls="tabs" aria-expanded="false">Advanced search</button>
+<nav id="tabs" aria-label="Browse by" hidden></nav>
+</header>
+<main>
+<section id="left" aria-label="Songs"><div id="next" role="group" aria-label="Folders" hidden></div><div id="adding" hidden></div><div id="picks" hidden></div><p id="count" aria-live="polite">Opening the songbook…</p><div id="also" hidden></div><ul id="list"></ul></section>
+<article id="read" tabindex="-1"></article>
+</main>
+<button id="newer" hidden>A new version is ready. <b>Update</b></button>
+<dialog id="hello" aria-labelledby="hello-title">
+<div class="head"><h2 id="hello-title">About you</h2></div>
+<form id="hello-form"><label for="hello-name">Your first name</label><input id="hello-name" maxlength="30" autocomplete="given-name" enterkeyhint="done"><div class="more" hidden><label for="hello-email">Email (optional)</label><input id="hello-email" type="email" maxlength="80" autocomplete="email" autocapitalize="off"><label for="hello-phone">Phone (optional)</label><input id="hello-phone" type="tel" maxlength="24" autocomplete="tel"><label for="hello-state">US state (optional)</label><input id="hello-state" maxlength="30" autocomplete="address-level1"></div><p id="hello-say" role="status"></p><button class="main">Continue</button><p class="small">You’re asked once on this device. Your publishers can see what you give here, your country or time zone, and when this device used the app, not what you search for or read.</p></form>
+</dialog>
+<dialog id="book" aria-labelledby="book-title">
+<div class="head"><h2 id="book-title">Menu</h2><button id="close">Close</button></div>
+<p id="ver" data-page="about join local">App version 73</p>
+<p id="have"></p>
+<nav data-page="menu" aria-label="Menu">
+<button class="row" id="qr"><b>Share the songs</b><span id="row-share"></span></button>
+<button class="row" data-to="songs"><b>Add songs</b><span id="row-songs"></span></button>
+<button class="row" data-to="members"><b>Members</b><span id="row-members"></span></button>
+<a class="row" id="to-publisher" href="./publisher/"><b>Publisher app</b><span id="row-publisher"></span></a>
+<button class="row" data-to="about"><b>About</b><span id="row-about"></span></button>
+</nav>
+<form id="join" data-page="join"><label for="join-name">Your first name</label><input id="join-name" maxlength="30" autocomplete="given-name" enterkeyhint="next"><label for="pass">Publisher password</label><input id="pass" type="password" autocomplete="current-password" autocapitalize="off"><label class="tick"><input id="show-pass" type="checkbox"> Show what I type</label><button class="main">Open the songbook</button><p class="small">Your publishers can see your name, your country or time zone, and when this device used the app, not what you search for or read.</p></form>
+<div data-page="songs local">
+<button id="pubbook" class="main">Publish this device’s book</button>
+<h3 class="pub">One song</h3>
+<button id="newsong">Add a custom song</button>
+<h3 class="pub">The whole book</h3>
+<label class="pick" id="pick"><span id="pick-text"></span><input id="file" type="file" accept="application/pdf,.pdf" multiple></label>
+</div>
+<button id="discard" data-page="songs about" hidden>Discard unpublished changes</button>
+<div data-page="members">
+<div id="sees-box"><label for="sees">Members can see</label><select id="sees"><option value="lists">Only the songs in my folders</option><option value="all">The whole book</option></select></div>
+<h3>Who uses the app</h3><p id="who-total" role="status"></p><ul id="who-list"></ul>
+</div>
+<form id="me" hidden><label for="my-name">Your first name</label><input id="my-name" maxlength="30" autocomplete="given-name"><div class="more" hidden><label for="my-email">Email (optional)</label><input id="my-email" type="email" maxlength="80" autocomplete="email" autocapitalize="off"><label for="my-phone">Phone (optional)</label><input id="my-phone" type="tel" maxlength="24" autocomplete="tel"><label for="my-state">US state (optional)</label><input id="my-state" maxlength="30" autocomplete="address-level1"></div><button>Save</button><p class="small">Your publishers can see what you give here, your country or time zone, and when this device used the app, not what you search for or read.</p></form>
+<div data-page="about">
+<button id="check">Check for new songs</button>
+<button id="fresh">Reload the app</button>
+<button id="leave">Sign out on this device</button>
+</div>
+<p id="say" role="status"></p><progress id="bar" max="1" hidden></progress>
+<div id="about" data-page="about join local"><p>App © 2026 Krithika Prakash</p><p>Songs and lyrics © their owners, including Global Organization for Divinity.</p></div>
+<button id="to-menu" hidden>‹ Menu</button>
+</dialog>
+<dialog id="star" aria-labelledby="star-title">
+<div class="head"><h2 id="star-title"></h2><button id="star-close">Close</button></div>
+<p id="star-say" role="status"></p>
+<ul id="star-lists"></ul>
+<button id="star-new">+ New folder with this song</button>
+<button id="star-publish" class="main" hidden></button>
+</dialog>
+<dialog id="edit" aria-labelledby="edit-title">
+<form id="edit-form"><h2 id="edit-title">New folder</h2>
+<label for="l-name">Name</label><input id="l-name" required maxlength="80" placeholder="Wednesday satsang">
+<label for="l-date">Date (optional)</label><input id="l-date" type="date">
+<label for="l-note">Note for everyone (optional)</label><input id="l-note" maxlength="300">
+<label class="tick"><input id="l-shown" type="checkbox"> Members can see this folder</label>
+<button class="main">Save</button><button type="button" id="edit-close">Cancel</button></form>
+</dialog>
+<dialog id="song" aria-labelledby="song-title">
+<form id="song-form"><h2 id="song-title">New custom song</h2>
+<div class="words"><label for="s-title">Title</label><input id="s-title" required maxlength="150" autocomplete="off">
+<label for="s-lyrics" id="s-lyrics-label">Lyrics</label><textarea id="s-lyrics" rows="9" placeholder="Type or paste, in English, Tamil or Sanskrit letters. You can paste one after another."></textarea>
+<div id="s-tamil-box"><label for="s-tamil">Tamil letters</label><textarea id="s-tamil" rows="7"></textarea></div>
+<div id="s-sanskrit-box"><label for="s-sanskrit">Sanskrit letters</label><textarea id="s-sanskrit" rows="7"></textarea></div>
+<div id="s-photos"></div>
+<label class="pick" id="s-pick"><span>Add photos</span><input id="s-file" type="file" accept="image/*" multiple></label>
+<details id="s-more"><summary>Ragam, deity and more (optional)</summary>
+<label for="s-ragam">Ragam</label><input id="s-ragam" maxlength="80" autocomplete="off">
+<label for="s-deity">Deity</label><input id="s-deity" maxlength="80" autocomplete="off">
+<label for="s-composer">Composer</label><input id="s-composer" maxlength="80" autocomplete="off">
+<label for="s-language">Language</label><select id="s-language"><option value="">Not set</option><option>Tamil</option><option>Sanskrit</option><option>English</option></select></details></div>
+<label for="s-video">YouTube or Google Drive audio link</label><input id="s-video" type="text" inputmode="url" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste it here">
+<label for="s-note">Note</label><textarea id="s-note" rows="5" maxlength="2000" placeholder="We will be singing this in two tunes. You can paste links here too, as many as you like."></textarea>
+<p id="s-who">Everyone who can see this song will see the link and note. A Drive recording (m4a or mp3) must be shared as “Anyone with the link” while you save.</p>
+<p id="s-say" role="status"></p>
+<button class="main" id="s-save">Save song</button><button type="button" id="s-delete">Delete this song</button><button type="button" id="s-close">Cancel</button></form>
+</dialog>
+<dialog id="clash" aria-labelledby="c-title">
+<p id="c-count"></p><h2 id="c-title"></h2>
+<p id="c-why"></p>
+<div id="c-parts"></div>
+<button class="main" id="c-mine"></button><button id="c-book"></button><button id="c-both">Combine them myself</button><button id="c-back" hidden>Back to the choices</button><button id="c-stop">Stop, and publish nothing</button>
+</dialog>
+<dialog id="compare" aria-labelledby="d-title">
+<h2 id="d-title">Check the new book</h2>
+<p id="d-why"></p>
+<div id="d-parts"></div>
+<p id="d-sum" role="status"></p>
+<button class="main" id="d-yes">Publish to everyone</button><button id="d-no">Don’t publish</button>
+</dialog>
+<dialog id="qrbox" aria-labelledby="qr-title">
+<div class="head"><h2 id="qr-title">Share the songs</h2><button id="qr-close">Close</button></div>
+<p id="qr-pass"></p>
+<p id="qr-say" role="status"></p>
+<button id="qr-copy" class="main"></button>
+<button id="qr-new">New passcode</button>
+<h3>QR code</h3>
+<p id="qr-about"></p>
+<img id="qr-img" alt="QR code that opens the app" hidden>
+<button id="qr-share">Share or save the QR code</button>
+<button id="qr-menu">‹ Menu</button>
+</dialog>
+<script type="module" src="../app.js"></script>
+</body>
+</html>

@@ -1,8 +1,9 @@
 // Converts a book PDF and keeps the result on this device.
 import { parseBook } from './parse.js';
 import { parseScripts } from './scripts.js';
+import { STORE } from './where.js';
 const db = () => new Promise((ok, no) => {
-  const r = indexedDB.open('kirtan-search', 1);
+  const r = indexedDB.open(STORE, 1);
   r.onupgradeneeded = () => r.result.createObjectStore('book');
   r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
 });

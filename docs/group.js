@@ -14,7 +14,7 @@ const SAY = {
 };
 // The app's own address never changes. The passcode lets people in, and changes whenever the publisher likes.
 // The link and QR code that are shared carry the passcode, so nothing is typed after tapping or scanning. They change with the passcode.
-export const appLink = (at = location) => at.origin + at.pathname.replace(/index\.html$/, '');
+export const appLink = (at = location) => at.origin + at.pathname.replace(/index\.html$/, '').replace(/publisher\/$/, ''); // always the members' link
 // Four digits, so it is quick to say and type. Never the one in use now, nor one people would guess first.
 export function newPasscode(now) {
   for (;;) {
