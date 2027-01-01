@@ -250,7 +250,9 @@ const stick = el('div', { id: 'stick' }); // the letters to read in, and the arr
 const steps = makeSteps(el, $('read'), () => scroller.playing, stick); // from verse to verse in a long song
 const SCRIPTS = [['lyrics', 'English'], ['tamil', 'தமிழ்'], ['sanskrit', 'संस्कृत']];
 // The first line that can be read in full now, and how far down the page it is.
+let landed = null; // the line the last change of letters went to. Until the page is moved it's still the one being read, so changing back and forth doesn't drift.
 function reading(ps) {
+  if (landed && ps[landed.line] === landed.p && Math.abs($('read').scrollTop - landed.top) < 2) return landed;
   const from = stick.getBoundingClientRect().bottom, line = ps.findIndex(p => p && p.getBoundingClientRect().top >= from);
   return line < 0 ? null : { line, y: ps[line].getBoundingClientRect().top };
 }
@@ -301,6 +303,7 @@ function show(stay) {
   steps.put();
   if (stay && ps[stay.line]) {
     const p = ps[stay.line]; read.scrollTop += p.getBoundingClientRect().top - stay.y; p.classList.add('same');
+    landed = { p, line: stay.line, y: stay.y, top: read.scrollTop };
     $('script').querySelector('[aria-pressed=true]').focus({ preventScroll: true });
   } else if (first) { if (spot && steps.on) steps.jump(verse.n); else { if (spot) first.style.scrollMarginTop = (dock.offsetHeight + (stick.isConnected ? stick.offsetHeight : 0) + 12) + 'px'; first.scrollIntoView({ block: spot ? 'start' : 'center' }); } }
 }

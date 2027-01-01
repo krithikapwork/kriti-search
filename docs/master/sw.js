@@ -1,5 +1,5 @@
 // Keeps the app itself available offline: newest version when online, saved copy when not.
-const MINE = 'kriti-master-app-', CACHE = MINE + '18';
+const MINE = 'kriti-master-app-', CACHE = MINE + '19';
 const FILES = ['./', 'app.js', 'style.css', 'config.js', 'book.js', 'google.js', 'copy.js', 'shelf.js', 'scripts.js', 'letters.js', 'verses.js', 'steps.js', 'manifest.webmanifest', 'icons/icon-48.png', 'icons/icon-192.png',
   ...['search.js', 'groups.js', 'edits.js', 'own.js', 'similar.js', 'scroll.js', 'series.js', 'lines.js', 'player.js', 'split.js', 'verses.js', 'parse.js', 'glyphs.js', 'vendor/pdf.min.mjs', 'vendor/pdf.worker.min.mjs'].map(f => '../' + f)]; // the last ones are shared with the everyday app
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => skipWaiting())));
