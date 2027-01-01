@@ -1,4 +1,4 @@
-// Song lists. A list is { id, name, date, note, songs: [{ id, title }], rev, dirty }.
+// Song lists. A list is { id, name, date, note, hidden, songs: [{ id, title }], rev, dirty }.
 // `rev` is the last published version of it; `dirty` means this device has changes that aren't published, and `was` is how it looked before them.
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 export const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -10,13 +10,14 @@ export function sorted(lists, now = today()) {
   return { coming, past };
 }
 
+// `hidden` means only publishers see it; the script never sends it to members.
 const strip = ({ dirty, was, ...l }) => l;
-const FIELDS = ['name', 'date', 'note'];
-export const before = l => structuredClone({ name: l.name || '', date: l.date || '', note: l.note || '', songs: l.songs });
+const FIELDS = ['name', 'date', 'note', 'hidden'];
+export const before = l => structuredClone({ name: l.name || '', date: l.date || '', note: l.note || '', hidden: l.hidden || '', songs: l.songs });
 // This device's changes put onto a newer published copy: what wasn't changed here comes from there. Null if both changed the same words.
 export function merge(l, other) {
   const was = l.was, out = { ...other, dirty: true, was: before(other) }, ids = x => x.map(s => s.id).join();
-  for (const k of FIELDS) if (was && (l[k] || '') !== was[k]) { if ((other[k] || '') !== was[k] && (other[k] || '') !== l[k]) return null; out[k] = l[k]; }
+  for (const k of FIELDS) if (was && (l[k] || '') !== (was[k] || '')) { if ((other[k] || '') !== (was[k] || '') && (other[k] || '') !== (l[k] || '')) return null; out[k] = l[k]; }
   const old = was ? was.songs : other.songs, mine = new Set(l.songs.map(s => s.id)), had = new Set(old.map(s => s.id)), theirs = new Set(other.songs.map(s => s.id));
   if (was && ids(old) === ids(other.songs)) out.songs = l.songs; // only this device changed the songs or their order
   else out.songs = [...other.songs.filter(s => !was || mine.has(s.id) || !had.has(s.id)), ...l.songs.filter(s => !had.has(s.id) && !theirs.has(s.id))];

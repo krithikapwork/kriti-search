@@ -131,3 +131,23 @@ test('an unpublished change here does not hold back a new name from someone else
   assert.equal(merge({ ...mine, name: 'Mine' }, now), null); // both renamed it: both are kept when published
   assert.deepEqual(merge({ ...old, songs: s('3', '1', '2'), dirty: true, was: before(old) }, { ...old, name: 'New', rev: 'r2' }).songs.map(x => x.id), ['3', '1', '2']);
 });
+test('members are never sent a hidden folder, or the songs that are only in it', () => {
+  const g = fakeGoogle('publisher-secret'), ask = b => JSON.parse(g.post(JSON.stringify(b))), P = 'publisher-secret', M = 'radhekrishna';
+  ask({ action: 'passcode', pass: P, passcode: M });
+  ask({ action: 'book', pass: P, data: { edition: 'x', songs: [{ id: '1', title: 'one' }, { id: '2', title: 'two' }, { id: '3', title: 'three' }] } });
+  const open = l('open', { songs: [{ id: '1' }, { id: '2' }] }), secret = l('secret', { songs: [{ id: '2' }, { id: '3' }], hidden: true });
+  const v = ask({ action: 'lists', pass: P, base: 0, data: [open, secret] }).version, all = JSON.stringify(ask({ action: 'get', pass: M }));
+  let r = ask({ action: 'get', pass: M });
+  assert.deepEqual(r.lists.map(x => x.id), ['open']); assert.deepEqual(r.book.songs.map(s => s.id), ['1', '2']); assert.ok(!all.includes('secret'));
+  assert.deepEqual(ask({ action: 'get', pass: P }).lists.map(x => x.id), ['open', 'secret']);
+  ask({ action: 'sees', pass: P, sees: 'all' }); r = ask({ action: 'get', pass: M });
+  assert.deepEqual(r.lists.map(x => x.id), ['open']); assert.equal(r.book.songs.length, 3);
+  ask({ action: 'sees', pass: P, sees: 'lists' }); ask({ action: 'lists', pass: P, base: v, data: [open, { ...secret, hidden: '' }] });
+  assert.deepEqual(ask({ action: 'get', pass: M, book: r.bookVersion, lists: r.listsVersion }).book.songs.length, 3);
+});
+test('hiding a folder keeps what another publisher changed in it, also when it was begun in an older version of the app', () => {
+  const was = { name: 'a', date: '', note: '', songs: [{ id: '800', title: 'enna solli' }] }, theirs = l('a', { rev: 'r2', note: 'Bring water' });
+  const { lists } = combine([l('a', { hidden: true, dirty: true, was })], [], [theirs]);
+  assert.equal(lists.length, 1); assert.equal(lists[0].note, 'Bring water'); assert.equal(lists[0].hidden, true);
+  assert.equal(combine([l('a', { name: 'b', dirty: true, was })], [], [{ ...theirs, hidden: true }]).lists[0].hidden, true);
+});

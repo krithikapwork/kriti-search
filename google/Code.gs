@@ -83,8 +83,8 @@ function get(ask, role, props, guest) {
   const all = props.getProperty('sees') === 'all', some = role !== 'publisher' && !all;
   if (some && v.book) v.book = v.book + '/' + v.lists;
   const raw = {};
-  for (const k of ['book', 'lists']) if (v[k] && v[k] !== ask[k]) raw[k] = some && k === 'book' ? listedSongs(props) : read(k, props);
-  return reply({ ok: true, role: role, guest: guest, sees: all ? 'all' : 'lists', counts: 'all', details: true, hasPasscode: !!props.getProperty('passcode'),
+  for (const k of ['book', 'lists']) if (v[k] && v[k] !== ask[k]) raw[k] = role === 'publisher' ? read(k, props) : k === 'lists' ? JSON.stringify(shownLists(props)) : some ? listedSongs(props) : read(k, props);
+  return reply({ ok: true, role: role, guest: guest, sees: all ? 'all' : 'lists', counts: 'all', details: true, hides: true, hasPasscode: !!props.getProperty('passcode'),
     // Every device signed in as the publisher shows the same passcode. Members are never sent it.
     passcode: role === 'publisher' ? props.getProperty('passcode') || '' : undefined,
     bookVersion: v.book, listsVersion: v.lists }, raw);
@@ -213,9 +213,11 @@ function fill(s, rows, wide) {
 // A name is typed by whoever signs in, so it must never work as a formula in the sheet.
 function plain(name) { return String(name || '').replace(/^[^\p{L}\p{N}]+/u, ''); }
 
+// A folder marked `hidden` is for publishers. Members are never sent it, or told that it exists.
+function shownLists(props) { return JSON.parse(read('lists', props) || '[]').filter(l => !l.hidden); }
 function listedSongs(props) {
   const ids = {}, book = JSON.parse(read('book', props));
-  JSON.parse(read('lists', props) || '[]').forEach(l => l.songs.forEach(s => { ids[s.id] = true; }));
+  shownLists(props).forEach(l => l.songs.forEach(s => { ids[s.id] = true; }));
   book.songs = book.songs.filter(s => ids[s.id]);
   return JSON.stringify(book);
 }

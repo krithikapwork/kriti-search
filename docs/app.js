@@ -88,7 +88,7 @@ const keep = async () => {
 // Members only have About, so their button says so. The publisher gets a menu.
 const nameMenu = () => { const t = member() ? 'About' : group.ready && !state.group ? 'Sign in' : '☰', b = $('update'); b.textContent = t; b.classList.toggle('burger', t === '☰'); t === '☰' ? b.setAttribute('aria-label', 'Menu') : b.removeAttribute('aria-label'); };
 // A list of songs is shown as a folder. It may be for a day, or have no date.
-const folder = (l, onclick = null) => el('button', { className: 'folder', onclick }, el('i', { textContent: '📁', ariaHidden: 'true' }), el('span', {}, el('b', { textContent: l.name }), el('small', { textContent: [l.date && L.day(l.date), count(l.songs.length, 'song'), status(l)].filter(Boolean).join(' · ') })));
+const folder = (l, onclick = null) => el('button', { className: 'folder', onclick }, el('i', { textContent: l.hidden ? '🔒' : '📁', ariaHidden: 'true' }), el('span', {}, el('b', { textContent: l.name }), el('small', { textContent: [l.date && L.day(l.date), count(l.songs.length, 'song'), status(l)].filter(Boolean).join(' · ') })));
 function openList(id) { facet = 'lists'; listId = id; target = null; $('q').value = ''; update(); go(''); }
 // Syncing replaces the folders with fresh copies, so always change the current one, not the copy a button or form was opened with.
 function change(l, f) {
@@ -128,16 +128,17 @@ function drawStar(trouble) {
     return el('li', {}, b);
   }));
   const n = waiting(), p = $('star-publish');
-  p.hidden = !(publisher() && n); p.disabled = publishing; p.textContent = publishing ? 'Publishing…' : 'Publish all folders to everyone';
+  p.hidden = !(publisher() && n); p.disabled = publishing; p.textContent = publishing ? 'Publishing…' : state.lists.some(l => l.hidden) ? 'Publish changes' : 'Publish all folders to everyone';
 }
 $('star-publish').onclick = async () => { const done = publishLists(); drawStar(); const trouble = await done; if ($('star').open) { drawStar(trouble || 'Published.'); show(); } };
 $('star-new').onclick = () => editList();
 $('star-close').onclick = () => $('star').close();
-function status(l) { return !l.dirty ? '' : publisher() ? 'not published yet' : 'only on this device'; }
+const mayHide = () => publisher() && !!state.group.hides; // once the group's script knows about hidden folders
+function status(l) { return [l.hidden && 'publishers only', l.dirty && (publisher() ? 'not published yet' : 'only on this device')].filter(Boolean).join(' · '); }
 function publishBar() {
   const n = waiting();
   if (publishing) return [el('button', { className: 'main', textContent: 'Publishing…', disabled: true })];
-  return publisher() && n ? [el('button', { className: 'main', textContent: 'Publish to everyone', onclick: publishLists }), el('button', { className: 'plain', textContent: 'Discard', ariaLabel: 'Discard unpublished changes', onclick: discardHere })] : [];
+  return publisher() && n ? [el('button', { className: 'main', textContent: state.lists.some(l => l.hidden) ? 'Publish changes' : 'Publish to everyone', onclick: publishLists }), el('button', { className: 'plain', textContent: 'Discard', ariaLabel: 'Discard unpublished changes', onclick: discardHere })] : [];
 }
 function showLists() {
   $('also').hidden = true; found = { hits: [], sounds: [] };
@@ -149,7 +150,7 @@ function showLists() {
   const row = l => { const b = folder(l); b.dataset.list = l.id; return el('li', {}, b); };
   if (mayAdd()) $('list').append(el('li', {}, el('button', { className: 'new', textContent: '+ New folder', onclick: () => editList() })), ...(book ? [el('li', {}, el('button', { className: 'new', textContent: '+ New custom song', onclick: () => editSong() }))] : []));
   $('list').append(...coming.map(row));
-  if (publisher() && state.group.sees === 'lists') $('list').prepend(el('li', { className: 'hint', textContent: 'Members can see only the songs in your published folders.' }));
+  if (publisher() && state.group.sees === 'lists') $('list').prepend(el('li', { className: 'hint', textContent: state.lists.some(l => l.hidden) ? 'Members can see only the songs in your published folders, and nothing in those marked 🔒.' : 'Members can see only the songs in your published folders.' }));
   if (past.length) $('list').append(el('li', { className: 'head', textContent: 'Past dates' }), ...past.map(row));
 }
 function showList(l) {
@@ -157,6 +158,7 @@ function showList(l) {
   found = { hits: have.map(s => ({ s, line: '' })), sounds: [] };
   const acts = el('div', { className: 'acts' }, ...publishBar());
   if (edit) acts.append(el('button', { textContent: 'Add songs', onclick() { target = l.id; facet = null; listId = null; picks = []; update(); go(''); $('q').focus(); } }), el('button', { textContent: 'Name and date', onclick: () => editList(l) }));
+  if (mayHide()) acts.append(el('button', { textContent: l.hidden ? 'Show to members' : 'Hide from members', onclick: () => change(l, l => { l.hidden = l.hidden ? '' : true; }) }));
   if (edit) acts.append(el('button', { textContent: 'Copy as message', async onclick(e) {
     const text = L.asText({ ...l, songs: l.songs.map(s => ({ ...s, page: byId.get(s.id)?.page })) }, location.href.split('#')[0]);
     try { await navigator.clipboard.writeText(text); e.target.textContent = 'Copied'; } catch { e.target.textContent = 'Couldn’t copy'; }
@@ -185,12 +187,13 @@ function editList(l) {
   editing = l || null;
   $('edit-title').textContent = l ? 'Name and date' : 'New folder';
   $('l-name').value = l?.name || ''; $('l-date').value = l?.date || ''; $('l-note').value = l?.note || '';
+  $('l-shown').checked = !l?.hidden; $('l-shown').parentElement.hidden = !mayHide();
   $('edit').showModal();
 }
 $('edit-close').onclick = () => $('edit').close();
 $('edit-form').onsubmit = e => {
   e.preventDefault();
-  const v = { name: $('l-name').value.trim(), date: $('l-date').value, note: $('l-note').value.trim() };
+  const v = { name: $('l-name').value.trim(), date: $('l-date').value, note: $('l-note').value.trim(), ...(mayHide() ? { hidden: $('l-shown').checked ? '' : true } : {}) };
   if (!v.name) return;
   $('edit').close();
   if (editing) change(editing, l => Object.assign(l, v));
@@ -363,7 +366,7 @@ function show() {
   read.append(el('i', { id: 'lead', hidden: true }));
   if (mayAdd()) read.append(el('div', { className: 'own' }, el('button', { textContent: eventsOf(s).length ? `★ In ${count(eventsOf(s).length, 'folder')}` : '☆ Add to folder', onclick: () => openStar(s) }), el('button', { textContent: 'Edit song', onclick: () => editSong(s) }), el('button', { textContent: s.note || hasAudio(s) ? 'Edit note or audio' : 'Add note or audio', onclick: () => editSong(s, true) }),
     ...(s.was ? [el('p', { textContent: 'You’ve edited this song.' })] : []),
-    ...((s.mine || s.was || s.note) && state.group?.sees === 'lists' && !state.lists.some(l => !l.dirty && l.songs.some(x => x.id === s.id)) ? [el('p', { textContent: 'Members can’t see this song yet. Add it to a folder and publish it.' })] : [])));
+    ...((s.mine || s.was || s.note) && state.group?.sees === 'lists' && !state.lists.some(l => !l.dirty && !l.hidden && l.songs.some(x => x.id === s.id)) ? [el('p', { textContent: 'Members can’t see this song yet. Add it to a folder and publish it.' })] : [])));
   note = s.note ? el('div', { className: 'note' }, el('b', { textContent: 'Note' }), ...E.noteParts(s.note).map(p => { const v = (p.tube || p.audio) && tuneAt(p.href), i = v ? tunes.findIndex(t => t.id === v.id && t.start === v.start) : -1; return i >= 0 ? el('button', { textContent: tunes.length > 1 ? `🎧 Listen to tune ${i + 1}` : '🎧 Listen', onclick: () => player.open(s, i) }) : p.href ? el('a', { href: p.href, target: '_blank', rel: 'noopener', textContent: p.text }) : p; })) : null;
   // A phone doesn't need a second way to listen when the note already has every tune.
   $('listen')?.classList.toggle('twice', !!note && note.querySelectorAll('button').length >= tunes.length);
@@ -653,13 +656,14 @@ async function refresh(pass, all) {
   const r = await (book ? (...x) => group.ask('get', ...x) : firstTime)(pass, { ...aboutMe(), book: book?.from === 'group' ? g?.bookVersion : 0, lists: all || state.lists.some(l => l.dirty) && member() ? 0 : g?.listsVersion });
   // A newer script tells every publisher device the passcode, unless this one has just changed it.
   const code = r.passcode !== undefined && g?.passcode === had ? group.shown(r.passcode) || undefined : g?.pass === pass ? g.passcode : undefined;
-  state.group = { pass, role: r.role, guest: !!r.guest, sees: r.sees, counts: r.counts || false, details: !!r.details, passcode: code, shared: r.passcode !== undefined, bookVersion: r.bookVersion, listsVersion: r.listsVersion };
+  state.group = { pass, role: r.role, guest: !!r.guest, sees: r.sees, counts: r.counts || false, details: !!r.details, hides: !!r.hides, passcode: code, shared: r.passcode !== undefined, bookVersion: r.bookVersion, listsVersion: r.listsVersion };
   // An answer that was overtaken by a publish from this device is out of date.
   if (g && g.pass === pass && (g.listsVersion !== asked || publishing)) { r.lists = undefined; state.group.listsVersion = g.listsVersion; }
   const seen = JSON.stringify(state.lists);
   // A publisher's unpublished folders wait out of sight while the device is signed in as a member.
   if (r.role === 'publisher') { if (state.drafts) { const has = new Set(state.lists.filter(l => l.dirty).map(l => l.id)), back = state.drafts.filter(l => !has.has(l.id)), ids = new Set(back.map(l => l.id)); state.lists = [...state.lists.filter(l => !ids.has(l.id)), ...back]; delete state.drafts; } } else putAway();
   if (r.lists) state.lists = L.receive(state.lists, state.removed, r.lists);
+  if (r.role !== 'publisher') state.lists = state.lists.filter(l => !l.hidden);
   // The publisher may be trying out a book that isn't published yet; don't replace it.
   const take = r.book && !(r.role === 'publisher' && book && book.from !== 'group');
   if (take) { const b = { ...r.book, from: 'group' }; useBook(b); await saveBook(b); }
