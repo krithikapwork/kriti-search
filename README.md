@@ -79,7 +79,7 @@ For a Google Sheet of this, open the script, choose **makeUsageSheet** beside **
 Run it with `python3 -m http.server -d docs`, then open http://localhost:8000. Without an address in `docs/config.js`, people choose the PDF themselves and folders stay on their device.
 Test it with `npm install`, `npm run build -- path/to/book.pdf` and `npm test`. The converted songs go in `private/`, which git ignores.
 
-## The master copy
+## Kriti Search - Master Copy
 
 `docs/master/` is a separate app for publishers only, at the same address followed by `master/`. It searches a much larger private collection, and copies chosen songs into the everyday app as custom songs. It has its own Google script, password, Drive folder ("Kriti Master App") and storage on each device. Nothing in the everyday app links to it.
 

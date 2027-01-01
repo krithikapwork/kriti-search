@@ -137,3 +137,5 @@ header{padding-top:12px}@media(max-width:760px){.reading main{padding-top:0}}
 #plan ul,#log{list-style:none;margin:0;padding:0}#plan li{padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}#plan small,#log small{display:block;color:var(--soft)}
 #plan .tick{margin:0!important;align-items:flex-start!important}#log li{border-top:1px solid var(--line);padding:10px 0}.small{font-size:14px;color:var(--soft)}#copy-say:empty{display:none}#copy-say{margin:12px 0 0}
 #join button,#copy-pass button{margin-top:14px}
+#list .val small{display:block;font-weight:400;font-size:14px;color:var(--soft)}#also [aria-pressed=true]{background:#ffd84d;color:#12252d;border-color:#ffd84d;font-weight:700}
+h1 span{white-space:nowrap}

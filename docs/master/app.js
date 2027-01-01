@@ -14,6 +14,7 @@ const count = (n, one, many = one + 's') => `${n.toLocaleString()} ${n === 1 ? o
 let state = { pass: '', version: 0, everyday: '', copies: [] }; // kept on this device
 let book = null, groups, ix, byId = new Map(), found = { hits: [], sounds: [] }, shown = 0, open = null, busy = false;
 let picks = [], facet = null, advanced = false, titlesOnly = '', exact = false;
+let extras = null; // with "not in Kriti Search" on: the groups it doesn't have
 let choosing = false; const chosen = new Set(); // songs ticked for copying; they stay ticked from one search to the next
 const keep = () => save('state', state);
 const marked = (text, sounds) => mark(text, sounds).map(p => p.on ? el('mark', { textContent: p.t }) : p.t);
@@ -55,12 +56,13 @@ function update() {
 }
 function browse(q) {
   const others = picked().filter(g => g.facet !== facet), keys = words(q).map(sound);
-  const rows = groups.all.filter(g => g.facet === facet && keys.every(w => words(g.name).some(x => sound(x).includes(w))))
+  const rows = groups.all.filter(g => g.facet === facet && (!extras || extras.has(g.key)) && keys.every(w => words(g.name).some(x => sound(x).includes(w))))
     .map(g => ({ g, n: others.length ? [...g.songs].filter(id => others.every(o => o.songs.has(id))).length : g.songs.size })).filter(r => r.n);
   if (!['category', 'ragam', 'album'].includes(facet)) rows.sort((a, b) => b.n - a.n);
-  found = { hits: [], sounds: [] }; $('also').hidden = true;
-  $('count').replaceChildren(el('span', { textContent: rows.length ? count(rows.length, FACETS[facet].toLowerCase(), { category: 'categories', deity: 'deities' }[facet]) : 'Nothing by that name here.' }), el('button', { id: 'reset', textContent: 'Close list', onclick() { facet = null; $('q').value = ''; update(); } }));
-  $('list').append(...rows.map(({ g, n }) => { const b = el('button', { className: 'val' }, el('b', { textContent: g.name }), el('span', { textContent: n.toLocaleString() })); b.dataset.group = g.key; return el('li', {}, b); }));
+  found = { hits: [], sounds: [] }; $('also').hidden = false;
+  $('also').replaceChildren(el('button', { id: 'extras', ariaPressed: String(!!extras), textContent: extras ? 'Show all ×' : 'Only those not in Kriti Search', onclick() { if (extras) { extras = null; update(); } else findExtras(); } }));
+  $('count').replaceChildren(el('span', { textContent: rows.length ? count(rows.length, FACETS[facet].toLowerCase(), { category: 'categories', deity: 'deities' }[facet]) + (extras ? ' not in Kriti Search' : '') : extras && !q.trim() ? 'Kriti Search already has all of these.' : 'Nothing by that name here.' }), el('button', { id: 'reset', textContent: 'Close list', onclick() { facet = null; $('q').value = ''; update(); } }));
+  $('list').append(...rows.map(({ g, n }) => { const b = el('button', { className: 'val' }, el('b', {}, g.name, ...(extras?.get(g.key) ? [el('small', { textContent: `There it may be “${extras.get(g.key)}”` })] : [])), el('span', { textContent: n.toLocaleString() })); b.dataset.group = g.key; return el('li', {}, b); }));
 }
 function results(q) {
   const inside = picked(), has = h => inside.every(g => g.songs.has(h.s.id)), typed = !!q.trim();
@@ -87,6 +89,16 @@ function results(q) {
   else if (named.length && named.length < wide) chips.unshift(el('button', { id: 'exact', textContent: `Only “${q.trim()}” in the title (${named.length.toLocaleString()})`, onclick() { exact = true; update(); } }));
   $('also').hidden = !chips.length; $('also').replaceChildren(...chips);
   shown = 0; more();
+}
+async function findExtras() {
+  if (!state.everyday) { openCopy([], findExtras); return; }
+  const b = $('extras'); if (b) { b.disabled = true; b.textContent = 'Comparing with Kriti Search…'; }
+  try { extras = C.extra(groups.all, makeGroups((await everydayNow(state.everyday)).book.songs).all); update(); }
+  catch (e) {
+    console.error(e);
+    if (e.code === 'wrong-code') { state.everyday = ''; await keep(); update(); openCopy([], findExtras); copySay(e.friendly); return; }
+    update(); $('count').prepend(el('span', { textContent: (e.friendly || 'That didn’t work. Please try again.') + ' ' }));
+  }
 }
 // ---- Choosing ----
 const listed = () => facet ? [] : found.hits.slice(0, found.first).map(h => h.s.id);
@@ -145,15 +157,16 @@ function show() {
 // ---- Copying into the everyday app ----
 let job = null; // the songs being copied, and what the everyday app said
 const copySay = t => { $('copy-say').textContent = t; };
-function openCopy(songs) {
-  job = { songs }; $('plan').replaceChildren(); $('copy-yes').hidden = true; copySay('');
+// With `then`, only the password is asked for, and `then` follows.
+function openCopy(songs, then) {
+  job = { songs, then }; $('copy-title').textContent = then ? 'Compare with Kriti Search' : 'Copy to Kriti Search'; $('plan').replaceChildren(); $('copy-yes').hidden = true; copySay('');
   $('copy-pass').hidden = !!state.everyday; $('everyday-pass').value = '';
   $('copy').showModal(); if (state.everyday) check(); else $('everyday-pass').focus();
 }
 $('copy-pass').onsubmit = async e => {
   e.preventDefault(); const pass = $('everyday-pass').value.trim(); if (!pass) return;
   $('copy-pass').querySelector('.main').disabled = true;
-  if (await check(pass)) { state.everyday = pass; await keep(); $('copy-pass').hidden = true; $('everyday-pass').value = ''; }
+  if (await check(pass)) { state.everyday = pass; await keep(); $('copy-pass').hidden = true; $('everyday-pass').value = ''; if (job.then) { $('copy').close(); job.then(); } }
   $('copy-pass').querySelector('.main').disabled = false;
 };
 async function everydayNow(pass) {
@@ -164,7 +177,8 @@ async function everydayNow(pass) {
 async function check(pass = state.everyday) {
   const mine = job; copySay('Looking at what Kriti Search has now…');
   try {
-    const r = await everydayNow(pass), p = await C.plan(mine.songs, r.book.songs);
+    const r = await everydayNow(pass); if (mine.then) { copySay(''); return job === mine && $('copy').open; }
+    const p = await C.plan(mine.songs, r.book.songs);
     if (job !== mine || !$('copy').open) return true;
     Object.assign(mine, { ...p, sees: r.sees, had: p.had, yes: new Set(p.fresh.map(x => x.song.id)) }); copySay(''); drawPlan(); return true;
   } catch (e) {
@@ -199,7 +213,7 @@ $('copy-yes').onclick = async () => {
       state.copies.unshift({ at: Date.now(), name: songs.length === 1 ? songs[0].title : `${count(ids.length, 'song')}, from ${songs[0].title}`, stamps: out.stamps }); state.copies.length = Math.min(state.copies.length, 30); await keep();
       await send;
     }
-    $('plan').replaceChildren(); b.hidden = true; choosing = false; chosen.clear(); update();
+    $('plan').replaceChildren(); b.hidden = true; choosing = false; chosen.clear(); extras = null; update();
     copySay(`${count(ids.length, 'song')} added to Kriti Search, under Custom songs. ${r.sees === 'all' ? 'Members can see them now.' : 'Members will see them once you put them in a folder there.'} To take this back, open the menu here.`);
   } catch (e) {
     console.error(e); copySay(e.code === 'offline' ? 'The connection dropped, so the songs may or may not have been added. Close this and try again: any that got there will show as already there.' : e.friendly || 'That didn’t work. Please try again.');
@@ -228,7 +242,7 @@ function useBook(b) {
   let v = {}; if (!book) try { v = JSON.parse(sessionStorage.getItem('master-view')) || {}; } catch {}
   ix = prepare(b.songs); byId = new Map(b.songs.map(s => [s.id, s])); groups = makeGroups(b.songs);
   ix.sorted = b.songs.map(s => [s.title.toLowerCase(), s]).sort((a, b) => a[0] < b[0] ? -1 : 1).map(([, s]) => ({ s, line: '' }));
-  picks = (book ? picks : v.picks || []).filter(k => groups.byKey.has(k));
+  extras = null; picks = (book ? picks : v.picks || []).filter(k => groups.byKey.has(k));
   if (!book) { facet = v.facet in FACETS ? v.facet : null; $('q').value ||= v.q || ''; }
   book = b; update(); show();
 }
@@ -259,7 +273,7 @@ async function refresh(pass, quietly) {
 }
 async function leave() {
   await clearAll(); state = { pass: '', version: 0, everyday: '', copies: [] };
-  book = ix = null; byId = new Map(); picks = []; facet = null; choosing = false; chosen.clear(); found = { hits: [], sounds: [] }; $('q').value = '';
+  book = ix = extras = null; byId = new Map(); picks = []; facet = null; choosing = false; chosen.clear(); found = { hits: [], sounds: [] }; $('q').value = '';
   try { sessionStorage.removeItem('master-view'); } catch {}
   for (const id of ['list', 'read', 'picks', 'also', 'foot']) $(id).replaceChildren(); for (const id of ['picks', 'also', 'chosen', 'tabs']) $(id).hidden = true;
   scroller.open(null); document.body.classList.remove('reading'); nothing('Signed out.'); history.replaceState(null, '', location.pathname);

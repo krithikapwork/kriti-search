@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { fakeGoogle as google } from './fake-google.mjs';
 import { cut } from '../docs/master/google.js';
 import { collection } from '../docs/master/book.js';
-import { plan, add, undo, toCustom } from '../docs/master/copy.js';
+import { plan, add, undo, toCustom, extra } from '../docs/master/copy.js';
 const fakeGoogle = pass => google(pass, new URL('../google/master/Code.gs', import.meta.url));
+import { makeGroups } from '../docs/groups.js';
 const P = 'master-secret-1', up = 'a'.repeat(16), up2 = 'b'.repeat(16);
 const send = g => o => JSON.parse(g.post(typeof o === 'string' ? o : JSON.stringify(o)));
 const words = (seed, n = 60) => Array.from({ length: n }, (_, i) => ['rama', 'krishna', 'govinda', 'madhava', 'keshava', 'narayana', 'mukunda', 'damodara', 'vittala', 'panduranga', 'gopala', 'achyuta', 'sridhara'][(i * seed + i * i * (seed % 7) + seed) % 13] + (i % 6 === 5 ? '\n' : ' ')).join('');
@@ -54,4 +55,9 @@ test('undoing leaves edited songs, songs in folders and everything else', () => 
   const now = songs.map(s => s.id === 'm4' ? { ...s, note: 'hello' } : s), out = undo(now, stamps, [{ songs: [{ id: 'm6' }] }]);
   assert.deepEqual(out.songs.map(s => s.id), ['1', 'm4', 'm6']); assert.equal(out.removed, 1); assert.equal(out.kept, 2);
   assert.deepEqual(undo(songs, stamps, []).songs, before);
+});
+test('finds the categories and composers the everyday app lacks', () => {
+  const g = l => makeGroups(l).all, m = [song('1', 1, { tags: ['Dasavatara', 'Krishna Leela'], composer: 'Sri Purandara Dasar' }), song('2', 2, { tags: ['krishnaleela'], composer: 'Kanaka Dasa' })];
+  const out = extra(g(m), g([song('9', 9, { tags: ['Krishna Leela'] })])), by = Object.fromEntries(g(m).filter(x => out.has(x.key)).map(x => [x.name, out.get(x.key)]));
+  assert.deepEqual(by, { Dasavatara: '', 'Kanaka Dasa': '', 'Sri Purandara Dasar': 'Purandara Dasa' });
 });

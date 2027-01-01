@@ -1,5 +1,6 @@
 // Works out what copying songs into the everyday app would do, and what undoing it would.
 import { closest, SAME, CLOSE } from '../similar.js';
+import { near } from '../search.js';
 const idThere = s => 'm' + s.id; // says which master song it came from, and stays when the song is edited there
 // As the everyday app keeps its own custom songs: they can be edited and deleted there, and stay when a new book is published.
 export const toCustom = s => ({ id: idThere(s), mine: true, title: s.title, lyrics: s.lyrics, photos: [], ragam: s.ragam, deity: s.deity, composer: s.composer, language: s.language, tags: [], index: '', video: '', page: 0 });
@@ -9,6 +10,17 @@ export async function plan(songs, everyday, onProgress) {
   for (const song of songs) { const there = ids.get(song.id) || ids.get(idThere(song)); there ? out.had.push({ song, there }) : rest.push(song); }
   const near = await closest(rest.map(s => ({ title: s.title, words: s.lyrics })), everyday, onProgress);
   rest.forEach((song, i) => { const m = near[i]; (m?.part >= SAME ? out.had : m?.part >= CLOSE ? out.alike : out.fresh).push({ song, there: m?.song }); });
+  return out;
+}
+// The groups (categories, composers and so on) that the everyday app doesn't have. One that is only spelled a little differently there comes with that name in `like`.
+export function extra(groups, theirs) {
+  const names = new Map(); for (const g of theirs) if (!g.main) { if (!names.has(g.facet)) names.set(g.facet, []); names.get(g.facet).push(g); }
+  const out = new Map();
+  for (const g of groups) {
+    const there = names.get(g.facet) || []; if (g.main || there.some(t => t.key === g.key)) continue;
+    const like = there.find(t => t.says.some(a => g.says.some(b => a && (a === b || a.length > 6 && b.length > 6 && near(a, b, Math.min(a.length, b.length) > 8 ? 2 : 1)))));
+    out.set(g.key, like ? like.name : '');
+  }
   return out;
 }
 // Never twice, even if another device copied some of them meanwhile.
