@@ -2,6 +2,7 @@ import { prepare, search, mark, words, sound } from './search.js';
 import { makeSplit } from './split.js';
 import { makePlayer, tunesOf, tuneAt } from './player.js';
 import { makeGroups, findGroups, FACETS, hasVideo, hasAudio, withAudio } from './groups.js';
+import { makeSeries, beside } from './series.js';
 import { makeScroller } from './scroll.js';
 import * as W from './who.js';
 import { compare, choose, asNew, fill, missing, take } from './compare.js';
@@ -16,6 +17,7 @@ import * as E from './edits.js';
 const $ = id => document.getElementById(id), root = document.documentElement;
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+let series = new Map(); // from a song's id to the numbered songs it belongs with
 let groups, ix, byId, titlesOnly = '', found = { hits: [], sounds: [] }, shown = 0, open = null;
 let picks = [], facet = null; // chosen group keys, and the browse list that is open ('lists' for song lists)
 let advanced = false; // whether the browse buttons are showing
@@ -329,7 +331,9 @@ function show() {
     return;
   }
   const at = found.hits.findIndex(h => h.s.id === s.id);
-  const step = (label, d) => el('button', { className: d < 0 ? 'step back' : 'step', textContent: d < 0 ? '‹' : 'Next ›', ariaLabel: label + ' song', title: label + ' song', disabled: at < 0 || !found.hits[at + d], onclick: () => go(found.hits[at + d].s.id) });
+  // A numbered song goes on by its number. In a folder the folder's own order counts, and so does the list while songs are being added to one.
+  const run = facet === 'lists' || target ? null : series.get(s.id);
+  const step = (label, d) => el('button', { className: d < 0 ? 'step back' : 'step', textContent: d < 0 ? '‹' : 'Next ›', ariaLabel: label + ' song', title: label + ' song', disabled: !beside(run, s, found.hits, d), onclick: () => go(beside(run, s, found.hits, d).id) });
   const size = d => () => { const v = Math.min(36, Math.max(14, (+store.get('kirtan-size') || 20) + d)); store.set('kirtan-size', v); root.style.setProperty('--size', v + 'px'); };
   const facts = el('p', { className: 'facts' });
   const mine = groups.all.filter(g => !g.main && g.songs.has(s.id));
@@ -356,10 +360,10 @@ function show() {
   letters = kinds.length > 1 ? el('div', { id: 'script', role: 'group', ariaLabel: 'Letters' }, ...kinds.map(([k, name]) => { const b = el('button', { textContent: name, onclick() { store.set('kirtan-script', k); show(); } }); b.setAttribute('aria-pressed', k === kind); return b; })) : null;
   sizes.replaceChildren(el('button', { textContent: 'A−', ariaLabel: 'Smaller text', onclick: size(-2) }), el('button', { textContent: 'A+', ariaLabel: 'Larger text', onclick: size(2) }));
   foot.replaceChildren(el('div', { id: 'nav' }, el('button', { id: 'back', textContent: 'Back', onclick: () => go('') }), scroller.start, scroller.bar, el('i'), ...add, step('Previous', -1), step('Next', 1)));
-  dock.hidden = false;
+  dock.hidden = false; bar.remove(); // it holds the last song's title
   if (dock.parentNode === read) { for (const x of [...read.children]) if (x !== dock) x.remove(); }
   else { dock.replaceChildren(aside); read.replaceChildren(dock); }
-  read.append(el('h2', { id: 'title', textContent: s.title }), facts);
+  read.append(el('h2', { id: 'title', textContent: s.title }), facts, ...(run ? [el('p', { id: 'in-series', textContent: `Part of ${run.name}, ${count(run.songs.length, 'song')}` })] : []));
   const tunes = tunesOf(s);
   if (tunes.length) read.append(el('button', { id: 'listen', className: 'listen', textContent: '🎧 Listen to this song', hidden: player.busy, onclick: () => player.open(s) }));
   else if (hasVideo(s)) read.append(el('a', { className: 'watch', href: s.video, target: '_blank', rel: 'noopener', textContent: 'Listen on YouTube' }));
@@ -410,7 +414,7 @@ let book = null, busy = false;
 function useBook(b) {
   const songs = b.songs;
   let v = {}; try { v = JSON.parse(sessionStorage.getItem('kirtan-view')) || {}; } catch {}
-  ix = prepare(songs); byId = new Map(songs.map(s => [s.id, s])); groups = makeGroups(songs);
+  ix = prepare(songs); byId = new Map(songs.map(s => [s.id, s])); groups = makeGroups(songs); series = makeSeries(songs);
   ix.sorted = [...songs].sort((a, b) => a.title.toLowerCase() < b.title.toLowerCase() ? -1 : 1).map(s => ({ s, line: '' }));
   picks = (book ? picks : v.picks || []).filter(k => groups.byKey.has(k));
   if (!book) { facet = v.facet in FACETS || v.facet === 'lists' ? v.facet : null; listId = v.listId || null; target = v.target || null; $('q').value ||= v.q || ''; }

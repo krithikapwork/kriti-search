@@ -16,3 +16,10 @@ export function makeSeries(songs) {
   }
   return out;
 }
+// The song to go to from `s`, forwards (d = 1) or back (-1). `hits` is the list on the screen, used when there is no series (`run`) and past either end of it.
+export function beside(run, s, hits, d) {
+  const next = run?.songs[run.songs.indexOf(s) + d]; if (next) return next;
+  let n = hits.findIndex(h => h.s.id === s.id); if (n < 0) return null;
+  do n += d; while (run && hits[n] && run.songs.includes(hits[n].s));
+  return hits[n]?.s || null;
+}

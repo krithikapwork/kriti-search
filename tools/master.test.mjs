@@ -4,7 +4,7 @@ import { fakeGoogle as google } from './fake-google.mjs';
 import { cut } from '../docs/master/google.js';
 import { collection } from '../docs/master/book.js';
 import { plan, add, undo, putFolder, takeFolder, folderThere, toCustom, extra } from '../docs/master/copy.js';
-import { makeSeries } from '../docs/master/series.js';
+import { makeSeries } from '../docs/series.js';
 const fakeGoogle = pass => google(pass, new URL('../google/master/Code.gs', import.meta.url));
 import { makeGroups } from '../docs/groups.js';
 import * as F from '../docs/master/shelf.js';

@@ -223,3 +223,4 @@ padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-rig
 #d-parts .words{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 12px;font-size:15px}#d-parts .warn{color:var(--red);font-weight:700}#d-sum{font-weight:700;margin:16px 0 4px}#compare .small{margin:6px 0 0}
 .pick1{display:flex;gap:10px;align-items:flex-start}#d-parts .pick1 input{width:22px;height:22px;margin:11px 0 0;padding:0;flex:none}#d-parts .pick1 details{flex:1;min-width:0;margin-left:0}
 #count button.plain,.acts button.plain{background:none;border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:0 12px}#count{flex-wrap:wrap}
+#in-series{margin:4px 0;font-size:14px;color:var(--soft)}

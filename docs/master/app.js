@@ -2,7 +2,7 @@ import { prepare, search, mark, sound, words } from '../search.js';
 import { makeGroups, findGroups, hasVideo, FACETS } from '../groups.js';
 import { makeScroller } from '../scroll.js';
 import { makePlayer, tunesOf } from '../player.js';
-import { makeSeries } from './series.js';
+import { makeSeries, beside } from '../series.js';
 import { makeSplit } from '../split.js';
 import { load, save, clearAll, convert } from './book.js';
 import { ready, syncShelf, getCollection, putCollection, getEveryday, putEveryday, putLists } from './google.js';
@@ -242,12 +242,9 @@ function show() {
     return;
   }
   const pos = found.hits.findIndex(h => h.s.id === s.id);
-  // A numbered song goes on by its number. In a folder the folder's own order counts, and past either end it is the list again.
-  const run = at && at !== 'all' ? null : series.get(s.id), beside = d => {
-    const next = run?.songs[run.songs.indexOf(s) + d]; if (next) return next; if (pos < 0) return null;
-    let n = pos + d; while (run && found.hits[n] && run.songs.includes(found.hits[n].s)) n += d; return found.hits[n]?.s;
-  };
-  const step = (name, d) => el('button', { className: d < 0 ? 'step back' : 'step', textContent: d < 0 ? '‹' : 'Next ›', ariaLabel: name + ' song', disabled: !beside(d), onclick: () => go(beside(d).id) });
+  // A numbered song goes on by its number. In a folder the folder's own order counts.
+  const run = at && at !== 'all' ? null : series.get(s.id);
+  const step = (name, d) => el('button', { className: d < 0 ? 'step back' : 'step', textContent: d < 0 ? '‹' : 'Next ›', ariaLabel: name + ' song', disabled: !beside(run, s, found.hits, d), onclick: () => go(beside(run, s, found.hits, d).id) });
   const size = d => () => { const v = Math.min(36, Math.max(14, (+store.get('size') || 20) + d)); store.set('size', v); root.style.setProperty('--size', v + 'px'); };
   const facts = el('p', { className: 'facts' }), mine = groups.all.filter(g => !g.main && g.songs.has(s.id));
   for (const k of ['deity', 'ragam', 'composer', 'language']) for (const g of mine.filter(g => g.facet === k)) facts.append(el('button', { textContent: g.name, title: 'Show all songs: ' + label(g), onclick: () => pick(g, true) }), ' · ');
