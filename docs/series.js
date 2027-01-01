@@ -5,13 +5,13 @@ export function numbered(title) {
   const name = m[1].replace(/[\s|:.\-]+$/, '').replace(/\s*\|\s*/g, ' | ').trim(), key = name.toLowerCase().replace(/[^\p{L}]/gu, '');
   return key.length > 2 ? { key, name, n: +m[2] } : null;
 }
-// From each song's id to its series: { name, songs } in the order of their numbers. Two songs with different numbers make one.
+// From each song's id to its series: { key, name, songs } in the order of their numbers. Two songs with different numbers make one.
 export function makeSeries(songs) {
   const by = new Map(), out = new Map();
   for (const s of songs) { const x = numbered(s.title); if (!x) continue; if (!by.has(x.key)) by.set(x.key, { name: x.name, list: [] }); by.get(x.key).list.push({ s, n: x.n }); }
-  for (const { name, list } of by.values()) {
+  for (const [key, { name, list }] of by) {
     if (new Set(list.map(x => x.n)).size < 2) continue;
-    list.sort((a, b) => a.n - b.n || a.s.page - b.s.page); const all = { name, songs: list.map(x => x.s) };
+    list.sort((a, b) => a.n - b.n || a.s.page - b.s.page); const all = { key: 'series:' + key, name, songs: list.map(x => x.s) };
     for (const s of all.songs) out.set(s.id, all);
   }
   return out;

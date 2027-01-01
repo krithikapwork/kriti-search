@@ -1,5 +1,5 @@
 import { prepare, search, mark, sound, words } from '../search.js';
-import { makeGroups, findGroups, hasVideo, FACETS } from '../groups.js';
+import { makeGroups, findGroups, inOrder, hasVideo, FACETS } from '../groups.js';
 import { makeScroller } from '../scroll.js';
 import { makePlayer, tunesOf } from '../player.js';
 import { makeSeries, beside } from '../series.js';
@@ -24,7 +24,7 @@ const AUDIO = 'main:youtube';
 let series = new Map(); // from a song's id to the numbered songs it belongs with
 const keep = () => save('state', state);
 const marked = (text, sounds) => mark(text, sounds).map(p => p.on ? el('mark', { textContent: p.t }) : p.t);
-const label = g => g.main ? g.name : `${FACETS[g.facet]}: ${g.name}`;
+const label = g => g.main || g.facet === 'series' ? g.name : `${FACETS[g.facet]}: ${g.name}`;
 const picked = () => picks.map(k => groups.byKey.get(k));
 const go = id => { location.hash = id ? 'song-' + id : 'songs'; };
 $('everyday').href = EVERYDAY_APP;
@@ -55,7 +55,7 @@ function update() {
   $('clear').hidden = !q; if (facet) advanced = true;
   $('tabs').hidden = !advanced; $('more').setAttribute('aria-expanded', advanced); $('more').textContent = advanced ? 'Close advanced search' : 'Advanced search';
   for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.facet === facet);
-  $('with-audio').setAttribute('aria-pressed', picks.includes(AUDIO));
+  $('with-audio').setAttribute('aria-pressed', picks.includes(AUDIO)); $('tabs').querySelector('[data-facet=series]').hidden = !groups.all.some(g => g.facet === 'series');
   $('q').placeholder = facet ? `Find a ${FACETS[facet].toLowerCase()}` : 'Title, lyrics or page number';
   $('picks').hidden = !picks.length;
   $('picks').replaceChildren(...picked().map(g => el('button', { textContent: label(g) + ' ×', ariaLabel: 'Remove ' + label(g), onclick() { picks = picks.filter(k => k !== g.key); update(); } })));
@@ -69,10 +69,10 @@ function browse(q) {
   const others = picked().filter(g => g.facet !== facet), keys = words(q).map(sound);
   const rows = groups.all.filter(g => g.facet === facet && (!extras || extras.has(g.key)) && keys.every(w => words(g.name).some(x => sound(x).includes(w))))
     .map(g => ({ g, n: others.length ? [...g.songs].filter(id => others.every(o => o.songs.has(id))).length : g.songs.size })).filter(r => r.n);
-  if (!['category', 'ragam', 'album'].includes(facet)) rows.sort((a, b) => b.n - a.n);
+  if (!['category', 'ragam', 'album', 'series'].includes(facet)) rows.sort((a, b) => b.n - a.n);
   found = { hits: [], sounds: [] }; $('also').hidden = false;
   $('also').replaceChildren(el('button', { id: 'extras', ariaPressed: String(!!extras), textContent: extras ? 'Show all ×' : 'Only those not in Kriti Search', onclick() { if (extras) { extras = null; update(); } else findExtras(); } }));
-  $('count').replaceChildren(el('span', { textContent: rows.length ? count(rows.length, FACETS[facet].toLowerCase(), { category: 'categories', deity: 'deities' }[facet]) + (extras ? ' not in Kriti Search' : '') : extras && !q.trim() ? 'Kriti Search already has all of these.' : 'Nothing by that name here.' }), el('button', { id: 'reset', textContent: 'Close list', onclick() { facet = null; $('q').value = ''; update(); } }));
+  $('count').replaceChildren(el('span', { textContent: rows.length ? count(rows.length, FACETS[facet].toLowerCase(), { category: 'categories', deity: 'deities', series: 'numbered series' }[facet]) + (extras ? ' not in Kriti Search' : '') : extras && !q.trim() ? 'Kriti Search already has all of these.' : 'Nothing by that name here.' }), el('button', { id: 'reset', textContent: 'Close list', onclick() { facet = null; $('q').value = ''; update(); } }));
   $('list').append(...rows.map(({ g, n }) => { const b = el('button', { className: 'val' }, el('b', {}, g.name, ...(extras?.get(g.key) ? [el('small', { textContent: `There it may be “${extras.get(g.key)}”` })] : [])), el('span', { textContent: n.toLocaleString() })); b.dataset.group = g.key; return el('li', {}, b); }));
 }
 function results(q) {
@@ -88,7 +88,7 @@ function results(q) {
   let first = null;
   if (inside.length) {
     const yes = found.hits.filter(has), no = typed ? found.hits.filter(h => !has(h)) : [];
-    found = { ...found, hits: [...yes, ...no], heads: no.length ? { [yes.length]: `In all other songs, ${no.length.toLocaleString()}` } : {} }; first = yes.length;
+    found = { ...found, hits: [...(typed ? yes : inOrder(yes, inside)), ...no], heads: no.length ? { [yes.length]: `In all other songs, ${no.length.toLocaleString()}` } : {} }; first = yes.length;
   }
   const n = found.hits.length; found.first = first ?? n;
   const c = $('count');
@@ -260,7 +260,7 @@ function show() {
   sizes.replaceChildren(el('button', { textContent: 'A−', ariaLabel: 'Smaller text', onclick: size(-2) }), el('button', { textContent: 'A+', ariaLabel: 'Larger text', onclick: size(2) }));
   foot.replaceChildren(el('div', { id: 'nav' }, el('button', { id: 'back', textContent: 'Back', onclick: () => go('') }), scroller.start, scroller.bar, el('i'), step('Previous', -1), step('Next', 1)));
   const tunes = tunesOf(s); dock.hidden = false; bar.remove();
-  fill(el('h2', { id: 'title', textContent: s.title }), facts, ...(run ? [el('p', { id: 'in-series', className: 'small', textContent: `Part of ${run.name}, ${count(run.songs.length, 'song')}` })] : []), ...(tunes.length ? [el('button', { id: 'listen', className: 'listen', textContent: '🎧 Listen to this song', hidden: player.busy, onclick: () => player.open(s) })] : []), ...(hasVideo(s) ? [el('a', { className: 'watch', href: s.video, target: '_blank', rel: 'noopener', textContent: (tunes.length ? 'Open in' : '🎧 Listen on') + ' YouTube' })] : []), el('div', { className: 'own' }, el('span', { id: 'marks' }), el('button', { id: 'copy-one', textContent: 'Copy to Kriti Search', onclick: () => openCopy([s]) })), lyrics);
+  fill(el('h2', { id: 'title', textContent: s.title }), facts, ...(run ? [el('p', { id: 'in-series', className: 'facts' }, 'Part of ', el('button', { textContent: run.name, title: 'Show all of them', onclick: () => pick(groups.byKey.get(run.key), true) }), `, ${count(run.songs.length, 'song')}`)] : []), ...(tunes.length ? [el('button', { id: 'listen', className: 'listen', textContent: '🎧 Listen to this song', hidden: player.busy, onclick: () => player.open(s) })] : []), ...(hasVideo(s) ? [el('a', { className: 'watch', href: s.video, target: '_blank', rel: 'noopener', textContent: (tunes.length ? 'Open in' : '🎧 Listen on') + ' YouTube' })] : []), el('div', { className: 'own' }, el('span', { id: 'marks' }), el('button', { id: 'copy-one', textContent: 'Copy to Kriti Search', onclick: () => openCopy([s]) })), lyrics);
   arrange(); drawMarks();
   const cats = mine.filter(g => g.facet === 'category' || g.facet === 'album');
   if (cats.length) read.append(el('div', { className: 'gap' }), el('p', { className: 'facts', textContent: 'Found in' }), el('div', { className: 'cats' }, ...cats.map(g => el('button', { textContent: g.name, onclick: () => pick(g, true) }))));

@@ -1,7 +1,7 @@
 import { prepare, search, mark, words, sound } from './search.js';
 import { makeSplit } from './split.js';
 import { makePlayer, tunesOf, tuneAt } from './player.js';
-import { makeGroups, findGroups, FACETS, hasVideo, hasAudio, withAudio } from './groups.js';
+import { makeGroups, findGroups, inOrder, FACETS, hasVideo, hasAudio, withAudio } from './groups.js';
 import { makeSeries, beside } from './series.js';
 import { makeScroller } from './scroll.js';
 import * as W from './who.js';
@@ -44,7 +44,7 @@ function more() {
 const place = s => s.page ? 'p. ' + s.page : s.mine ? 'custom song' : 'song ' + s.id;
 const chosen = () => picks.map(k => groups.byKey.get(k));
 const count = (n, one, many = one + 's') => `${n.toLocaleString()} ${n === 1 ? one : many}`;
-const label = g => /^main:(youtube|custom|edited)$/.test(g.key) ? g.name : `${FACETS[g.facet]}: ${g.name}`;
+const label = g => g.facet === 'series' || /^main:(youtube|custom|edited)$/.test(g.key) ? g.name : `${FACETS[g.facet]}: ${g.name}`;
 function pick(g, alone) {
   picks = [...(alone ? [] : picks.filter(k => groups.byKey.get(k).facet !== g.facet)), g.key];
   facet = listId = null; advanced = false; $('q').value = ''; update(); go('');
@@ -66,6 +66,7 @@ function update() {
   $('next').replaceChildren(...few.map(l => folder(l, () => openList(l.id))), ...(few.length < all.length ? [el('button', { className: 'all', textContent: `Show all ${all.length} folders`, onclick: () => $('lists').click() })] : []));
   for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.group ? picks.includes(b.dataset.group) : b.dataset.facet === facet);
   for (const b of $('tabs').querySelectorAll('[data-group]')) b.hidden = !groups.byKey.has(b.dataset.group);
+  $('tabs').querySelector('[data-facet=series]').hidden = !groups.all.some(g => g.facet === 'series');
   $('q').placeholder = facet && facet !== 'lists' ? `Find a ${FACETS[facet].toLowerCase()}` : 'Title, lyrics or page number';
   $('picks').hidden = !picks.length;
   $('picks').replaceChildren(...chosen().map(g => el('button', { textContent: label(g) + ' ×', ariaLabel: 'Remove ' + label(g), onclick() { picks = picks.filter(k => k !== g.key); update(); } })));
@@ -253,11 +254,11 @@ function browse(q) {
   const others = chosen().filter(g => g.facet !== facet), keys = words(q).map(sound);
   const rows = groups.all.filter(g => g.facet === facet && keys.every(w => words(g.name).some(x => sound(x).includes(w))))
     .map(g => ({ g, n: others.length ? [...g.songs].filter(id => others.every(o => o.songs.has(id))).length : g.songs.size })).filter(r => r.n);
-  if (facet !== 'category' && facet !== 'ragam' && facet !== 'album') rows.sort((a, b) => b.n - a.n);
+  if (facet !== 'category' && facet !== 'ragam' && facet !== 'album' && facet !== 'series') rows.sort((a, b) => b.n - a.n);
   $('also').hidden = true;
   if (q.trim()) { found = pickedFirst(search(ix, q), chosen()); if (found.first) found.heads = { ...found.heads, 0: chosen().length ? `Songs in ${chosen().map(g => g.name).join(' + ')}, ${found.first.toLocaleString()}` : `Songs, ${found.first.toLocaleString()}` }; }
   const songs = q.trim() && found.hits.length;
-  $('count').replaceChildren(el('span', { textContent: rows.length ? count(rows.length, FACETS[facet].toLowerCase(), { category: 'categories', deity: 'deities' }[facet]) : songs ? `No ${FACETS[facet].toLowerCase()} by that name` : 'Nothing by that name here.' }), el('button', { id: 'reset', textContent: 'Close list', onclick() { facet = null; $('q').value = ''; update(); } }));
+  $('count').replaceChildren(el('span', { textContent: rows.length ? count(rows.length, FACETS[facet].toLowerCase(), { category: 'categories', deity: 'deities', series: 'numbered series' }[facet]) : songs ? `No ${FACETS[facet].toLowerCase()} by that name` : 'Nothing by that name here.' }), el('button', { id: 'reset', textContent: 'Close list', onclick() { facet = null; $('q').value = ''; update(); } }));
   $('list').append(...rows.map(({ g, n }) => { const b = el('button', { className: 'val' }, el('b', { textContent: g.name }), el('span', { textContent: n.toLocaleString() })); b.dataset.group = g.key; return el('li', {}, b); }));
   if (songs) { shown = 0; more(); }
 }
@@ -274,7 +275,7 @@ function results(q) {
   const asGroup = opened && titlesOnly !== q ? opened : null;
   found = q.trim() && !asGroup ? search(ix, q) : { hits: ix.sorted, sounds: [] };
   if (asGroup) found = { ...found, hits: found.hits.filter(h => asGroup.songs.has(h.s.id)) };
-  if (inside.length) found = q.trim() ? pickedFirst(found, inside) : { ...found, hits: found.hits.filter(h => inside.every(g => g.songs.has(h.s.id))) };
+  if (inside.length) found = q.trim() ? pickedFirst(found, inside) : { ...found, hits: inOrder(found.hits.filter(h => inside.every(g => g.songs.has(h.s.id))), inside) };
   const n = found.hits.length, first = found.first ?? n;
   $('count').replaceChildren(el('span', { textContent: !ix.sorted.length ? 'No songs have been shared yet. Check again soon.' : !n ? 'No songs match. Try fewer words, or just the part you remember.' : !first ? `None in ${inside.map(g => g.name).join(' + ')}` : (asGroup ? label(asGroup) + ', ' : '') + count(first, 'song') + (found.fuzzy ? ', closest spellings' : '') }));
   if (!n && q.trim() && mayAdd()) $('count').append(el('button', { id: 'reset', textContent: 'Add a custom song', onclick: () => editSong() }));
@@ -363,7 +364,7 @@ function show() {
   dock.hidden = false; bar.remove(); // it holds the last song's title
   if (dock.parentNode === read) { for (const x of [...read.children]) if (x !== dock) x.remove(); }
   else { dock.replaceChildren(aside); read.replaceChildren(dock); }
-  read.append(el('h2', { id: 'title', textContent: s.title }), facts, ...(run ? [el('p', { id: 'in-series', textContent: `Part of ${run.name}, ${count(run.songs.length, 'song')}` })] : []));
+  read.append(el('h2', { id: 'title', textContent: s.title }), facts, ...(run ? [el('p', { id: 'in-series', className: 'facts' }, 'Part of ', el('button', { textContent: run.name, title: 'Show all of them', onclick: () => pick(groups.byKey.get(run.key), true) }), `, ${count(run.songs.length, 'song')}`)] : []));
   const tunes = tunesOf(s);
   if (tunes.length) read.append(el('button', { id: 'listen', className: 'listen', textContent: '🎧 Listen to this song', hidden: player.busy, onclick: () => player.open(s) }));
   else if (hasVideo(s)) read.append(el('a', { className: 'watch', href: s.video, target: '_blank', rel: 'noopener', textContent: 'Listen on YouTube' }));

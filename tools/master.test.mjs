@@ -6,7 +6,7 @@ import { collection } from '../docs/master/book.js';
 import { plan, add, undo, putFolder, takeFolder, folderThere, toCustom, extra } from '../docs/master/copy.js';
 import { makeSeries } from '../docs/series.js';
 const fakeGoogle = pass => google(pass, new URL('../google/master/Code.gs', import.meta.url));
-import { makeGroups } from '../docs/groups.js';
+import { makeGroups, findGroups, inOrder } from '../docs/groups.js';
 import * as F from '../docs/master/shelf.js';
 const P = 'master-secret-1', up = 'a'.repeat(16), up2 = 'b'.repeat(16);
 const send = g => o => JSON.parse(g.post(typeof o === 'string' ? o : JSON.stringify(o)));
@@ -60,7 +60,7 @@ test('undoing leaves edited songs, songs in folders and everything else', () => 
 });
 test('finds the categories and composers the everyday app lacks', () => {
   const g = l => makeGroups(l).all, m = [song('1', 1, { tags: ['Dasavatara', 'Krishna Leela'], composer: 'Sri Purandara Dasar' }), song('2', 2, { tags: ['krishnaleela'], composer: 'Kanaka Dasa' })];
-  const out = extra(g(m), g([song('9', 9, { tags: ['Krishna Leela'] })])), by = Object.fromEntries(g(m).filter(x => out.has(x.key)).map(x => [x.name, out.get(x.key)]));
+  const out = extra(g(m), g([song('9', 9, { tags: ['Krishna Leela'] })])), by = Object.fromEntries(g(m).filter(x => out.has(x.key) && x.facet !== 'series').map(x => [x.name, out.get(x.key)]));
   assert.deepEqual(by, { Dasavatara: '', 'Kanaka Dasa': '', 'Sri Purandara Dasar': 'Purandara Dasa' });
 });
 test('folders from two devices come together, and the newest change wins', () => {
@@ -91,4 +91,9 @@ test('numbered titles make a series, in the order of their numbers', () => {
   const s = (id, title) => ({ id, title, page: 1 }), m = makeSeries([s('a', 'aShTapadi 10 ten'), s('b', 'Ashtapadi 02 two'), s('c', 'ashtapadi 1'), s('d', 'guru jay (3 guru)'), s('e', 'guru jay (4 guru)'), s('f', 'kELikA 001 | pAhi'), s('g', '01 alone'), s('h', '02 alone'), s('i', 'thODaya| Sri Swamiji| 01 x'), s('j', 'thODaya| 01 x'), s('k', 'thODaya| 02 y')]);
   assert.deepEqual(m.get('a').songs.map(x => x.id), ['c', 'b', 'a']); assert.deepEqual(m.get('j').songs.map(x => x.id), ['j', 'k']);
   for (const id of 'defghi') assert.equal(m.get(id), undefined, id);
+});
+test('a numbered series can be browsed in order, and leaves searches alone', () => {
+  const s = (id, title, tags = []) => ({ ...song(id, 1, { tags }), id, title, composer: '', deity: '', ragam: '', language: '' }), g = makeGroups([s('a', 'aShTapadi 10 x', ['Ashtapadi']), s('b', 'aShTapadi 02 y', ['Ashtapadi'])]), run = g.all.filter(x => x.facet === 'series');
+  assert.deepEqual(run.map(x => x.name), ['aShTapadi']); assert.deepEqual(inOrder([{ s: { id: 'a' } }, { s: { id: 'b' } }], run).map(h => h.s.id), ['b', 'a']);
+  const r = findGroups(g, 'ashtapadi songs'); assert.equal(r.open.facet, 'category'); assert.ok(!r.also.some(x => x.facet === 'series'));
 });
