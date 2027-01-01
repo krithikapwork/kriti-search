@@ -3,8 +3,8 @@ import { makeGroups, findGroups, inOrder, hasVideo, FACETS } from '../groups.js'
 import { makeScroller } from '../scroll.js';
 import { makePlayer, tunesOf } from '../player.js';
 import { makeSeries, beside } from '../series.js';
-import * as V from '../verses.js';
-import { makeSteps } from '../steps.js';
+import * as V from './verses.js';
+import { makeSteps } from './steps.js';
 import { makeSplit } from '../split.js';
 import { load, save, clearAll, convert } from './book.js';
 import { ready, syncShelf, getCollection, putCollection, getEveryday, putEveryday, putLists } from './google.js';
