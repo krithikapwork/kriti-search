@@ -196,3 +196,5 @@ padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-rig
 @media(max-width:760px){#dock:not(:has(#player:not([hidden]))){display:contents}}.watch{margin-left:0}#read .watch{font-size:15px}
 @media(max-width:350px){.name h1{font-size:17px}}
 @media(max-width:760px){#with-audio{grid-column:1/-1}}
+/* Tapping Next quickly shouldn't zoom the page. Two fingers still do. */
+*{touch-action:manipulation}
