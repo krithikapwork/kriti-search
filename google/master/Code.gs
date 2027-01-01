@@ -44,11 +44,32 @@ function doPost(e) {
         return reply({ ok: true, version: was.version + 1 });
       } finally { lock.releaseLock(); }
     }
+    if (ask.action === 'shelf') return shelf(ask, props);
     return reply({ ok: false, error: 'bad-request' });
   } catch (err) {
     console.error(err);
     return reply({ ok: false, error: 'script-failed' });
   }
+}
+
+// Bookmarks and folders, shared by everyone with the master password. Each part has the time it was changed, and the newest wins.
+function shelf(ask, props) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const id = props.getProperty('shelfFile'); let file = null;
+    if (id) try { const f = DriveApp.getFileById(id); if (!f.isTrashed()) file = f; } catch (err) { console.error(err); }
+    const all = file ? JSON.parse(file.getBlob().getDataAsString('UTF-8') || '{}') : {}, changes = ask.changes || {}; let changed = false;
+    Object.keys(changes).forEach(k => {
+      const v = changes[k];
+      if (!/^(f:[\w-]+|s:[\w-]+\/[\w-]+)$/.test(k) || !Array.isArray(v) || typeof v[0] !== 'number' || (v[1] !== null && typeof v[1] !== 'string')) return;
+      if (!all[k] || v[0] > all[k][0]) { all[k] = [v[0], v[1] && v[1].slice(0, 300)]; changed = true; }
+    });
+    if (changed) {
+      if (file) file.setContent(JSON.stringify(all));
+      else props.setProperty('shelfFile', appFolder(props).createFile('master-folders.json', JSON.stringify(all), 'application/json').getId());
+    }
+    return reply({ ok: true, shelf: all });
+  } finally { lock.releaseLock(); }
 }
 
 // Capitals and spaces don't matter, because phones like to add them.

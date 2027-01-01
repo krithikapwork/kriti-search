@@ -16,13 +16,13 @@
 <body>
 <div id="where"><span><b>MASTER COPY</b> · Publishers only</span><a id="everyday">Open Kriti Search ›</a></div>
 <header>
-<div class="top"><div class="name"><img src="./icons/icon-192.png" alt="" width="40" height="40"><h1>Kriti Search - <span>Master Copy</span></h1></div><button id="update" class="burger" aria-label="Menu">☰</button></div>
+<div class="top"><div class="name"><img src="./icons/icon-192.png" alt="" width="40" height="40"><h1>Kriti Search - <span>Master Copy</span></h1></div><button id="folders" aria-pressed="false">Folders</button><button id="update" class="burger" aria-label="Menu">☰</button></div>
 <div class="box"><input id="q" type="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Title, lyrics or page number" aria-label="Search songs"><button id="clear" aria-label="Clear search" hidden>×</button></div>
 <button id="more" aria-controls="tabs" aria-expanded="false">Advanced search</button>
 <nav id="tabs" aria-label="Browse by" hidden></nav>
 </header>
 <main>
-<section id="left" aria-label="Songs"><div id="picks" hidden></div><p id="count" aria-live="polite">Opening…</p><div id="also" hidden></div><ul id="list"></ul></section>
+<section id="left" aria-label="Songs"><div id="next" role="group" aria-label="Bookmarks and folders" hidden></div><div id="picks" hidden></div><p id="count" aria-live="polite">Opening…</p><div id="also" hidden></div><ul id="list"></ul></section>
 <article id="read" tabindex="-1"></article>
 <div id="foot"></div>
 </main>
@@ -30,8 +30,9 @@
 <button id="newer" hidden>A new version is ready. <b>Update</b></button>
 <dialog id="book" aria-labelledby="book-title">
 <div class="head"><h2 id="book-title">Menu</h2><button id="close">Close</button></div>
-<p id="ver">App version 3</p>
+<p id="ver">App version 4</p>
 <p id="have"></p>
+<p id="only-here" class="small" hidden></p>
 <form id="join"><label for="pass">Master password</label><input id="pass" type="password" autocomplete="current-password" autocapitalize="off"><label class="tick"><input id="show-pass" type="checkbox">Show what I type</label><button class="main">Open the master copy</button></form>
 <div id="inside">
 <button id="publish" class="main">Publish this collection to the other publishers</button>
@@ -45,6 +46,12 @@
 </div>
 <p id="say" role="status"></p><progress id="bar" max="1" hidden></progress>
 <div id="about"><p>App © 2026 Krithika Prakash</p><p>Songs and lyrics © their owners, including Global Organization for Divinity.</p></div>
+</dialog>
+<dialog id="put" aria-labelledby="put-title">
+<div class="head"><h2 id="put-title">Folders</h2><button id="put-close">Close</button></div>
+<p id="put-what"></p>
+<ul id="put-list"></ul>
+<form id="put-new"><label for="put-name" id="put-label">New folder</label><input id="put-name" maxlength="80" autocomplete="off" enterkeyhint="done"><button class="main" id="put-go">Make this folder</button></form>
 </dialog>
 <dialog id="copy" aria-labelledby="copy-title">
 <div class="head"><h2 id="copy-title">Copy to Kriti Search</h2><button id="copy-close">Close</button></div>

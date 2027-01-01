@@ -43,6 +43,8 @@ export async function putCollection(pass, book, onProgress = () => {}) {
   for (const [n, text] of parts.entries()) { onProgress(n / parts.length); await post(MASTER_URL, { action: 'put', pass, upload, n, text }); }
   return (await post(MASTER_URL, { action: 'finish', pass, upload, pieces: parts.length }, 1)).version;
 }
+// Sends the changes to the bookmarks and folders, and gets everyone's.
+export const syncShelf = async (pass, changes) => (await post(MASTER_URL, { action: 'shelf', pass, changes }, 1)).shelf;
 // The everyday app. Only its publisher password is any use here.
 export async function getEveryday(pass, have = {}) {
   const r = await post(EVERYDAY_URL, { action: 'get', pass, ...have });

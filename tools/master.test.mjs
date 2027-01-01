@@ -6,6 +6,7 @@ import { collection } from '../docs/master/book.js';
 import { plan, add, undo, toCustom, extra } from '../docs/master/copy.js';
 const fakeGoogle = pass => google(pass, new URL('../google/master/Code.gs', import.meta.url));
 import { makeGroups } from '../docs/groups.js';
+import * as F from '../docs/master/shelf.js';
 const P = 'master-secret-1', up = 'a'.repeat(16), up2 = 'b'.repeat(16);
 const send = g => o => JSON.parse(g.post(typeof o === 'string' ? o : JSON.stringify(o)));
 const words = (seed, n = 60) => Array.from({ length: n }, (_, i) => ['rama', 'krishna', 'govinda', 'madhava', 'keshava', 'narayana', 'mukunda', 'damodara', 'vittala', 'panduranga', 'gopala', 'achyuta', 'sridhara'][(i * seed + i * i * (seed % 7) + seed) % 13] + (i % 6 === 5 ? '\n' : ' ')).join('');
@@ -60,4 +61,17 @@ test('finds the categories and composers the everyday app lacks', () => {
   const g = l => makeGroups(l).all, m = [song('1', 1, { tags: ['Dasavatara', 'Krishna Leela'], composer: 'Sri Purandara Dasar' }), song('2', 2, { tags: ['krishnaleela'], composer: 'Kanaka Dasa' })];
   const out = extra(g(m), g([song('9', 9, { tags: ['Krishna Leela'] })])), by = Object.fromEntries(g(m).filter(x => out.has(x.key)).map(x => [x.name, out.get(x.key)]));
   assert.deepEqual(by, { Dasavatara: '', 'Kanaka Dasa': '', 'Sri Purandara Dasar': 'Purandara Dasa' });
+});
+test('folders from two devices come together, and the newest change wins', () => {
+  const g = fakeGoogle(P), sync = changes => send(g)({ action: 'shelf', pass: P, changes }).shelf, s = [{ id: '1', title: 'One' }, { id: 'x2', title: 'Two' }];
+  let a = {}, b = {}; const on = (x, c) => F.merge(x, c);
+  a = on(a, F.name(a, 'd1', 'Abhangs')); a = on(a, F.set(a, 'd1', s, true)); a = on(a, F.set(a, F.MARKS, [s[0]], true));
+  b = on(b, F.name(b, 'd2', 'Dasar')); b = on(b, F.set(b, F.MARKS, [s[1]], true));
+  sync(a); b = on(b, sync(b)); a = on(a, sync({}));
+  assert.deepEqual(a, b); assert.deepEqual(F.folders(a).map(f => [f.name, f.songs.map(x => x.id).sort()]), [['Bookmarks', ['1', 'x2']], ['Abhangs', ['1', 'x2']], ['Dasar', []]]);
+  const old = a; b = on(b, F.set(b, 'd1', [s[0]], false)); b = on(b, F.drop(b, 'd2')); sync(b); a = on(a, sync(old)); // old news doesn't bring anything back
+  assert.deepEqual(F.folders(a).map(f => [f.name, f.songs.length]), [['Bookmarks', 2], ['Abhangs', 1]]);
+  assert.equal(send(g)({ action: 'shelf', pass: 'nope', changes: {} }).error, 'wrong-code');
+  const n = Object.keys(a).length; assert.equal(Object.keys(sync({ 'bad key': [1, 'x'], 'f:z': 'x', 'f:y': [9e15, 5] })).length, n);
+  assert.equal(Object.values(g.files).length, 1);
 });

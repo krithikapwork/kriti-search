@@ -3,15 +3,17 @@ import { makeGroups, findGroups, FACETS } from '../groups.js';
 import { makeScroller } from '../scroll.js';
 import { makeSplit } from '../split.js';
 import { load, save, clearAll, convert } from './book.js';
-import { ready, getCollection, putCollection, getEveryday, putEveryday } from './google.js';
+import { ready, syncShelf, getCollection, putCollection, getEveryday, putEveryday } from './google.js';
 import { EVERYDAY_APP } from './config.js';
 import * as C from './copy.js';
+import * as F from './shelf.js';
 const $ = id => document.getElementById(id), root = document.documentElement;
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 // The everyday app shares this browser's storage, so every name here starts with "master".
 const store = { get(k) { try { return localStorage.getItem('master:' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('master:' + k, v); } catch {} } };
 const count = (n, one, many = one + 's') => `${n.toLocaleString()} ${n === 1 ? one : many}`;
-let state = { pass: '', version: 0, everyday: '', copies: [] }; // kept on this device
+let state = { pass: '', version: 0, everyday: '', copies: [], shelf: {}, unsent: {} }; // kept on this device
+let at = null; // the folder on the screen, or 'all' for the list of them
 let book = null, groups, ix, byId = new Map(), found = { hits: [], sounds: [] }, shown = 0, open = null, busy = false;
 let picks = [], facet = null, advanced = false, titlesOnly = '', exact = false;
 let extras = null; // with "not in Kriti Search" on: the groups it doesn't have
@@ -32,13 +34,14 @@ function more() {
     b.dataset.id = h.s.id; if (h.s.id === open) b.setAttribute('aria-current', 'true');
     if (h.line) b.append(el('span', { className: 'ln' }, ...marked(h.line, found.sounds)));
     b.append(el('span', { textContent: [h.s.deity, h.s.ragam, h.s.composer, h.s.page && 'p. ' + h.s.page].filter(Boolean).join(' · ') }));
-    frag.append(choosing ? el('li', { className: 'row' }, el('label', { className: 'box1' }, el('input', { type: 'checkbox', value: h.s.id, checked: chosen.has(h.s.id), ariaLabel: 'Choose ' + h.s.title })), b) : el('li', {}, b));
+    const star = () => el('button', { className: 'star' }); // filled in by `stars`
+    frag.append(choosing ? el('li', { className: 'row' }, el('label', { className: 'box1' }, el('input', { type: 'checkbox', value: h.s.id, checked: chosen.has(h.s.id), ariaLabel: 'Choose ' + h.s.title })), b) : el('li', { className: 'row' }, b, star()));
   }
-  shown += 60; $('list').append(frag);
+  shown += 60; $('list').append(frag); stars();
 }
 function pick(g, alone) {
   picks = [...(alone ? [] : picks.filter(k => groups.byKey.get(k).facet !== g.facet)), g.key];
-  facet = null; advanced = false; exact = false; $('q').value = ''; update(); go('');
+  at = facet = null; advanced = false; exact = false; $('q').value = ''; update(); go('');
 }
 function update() {
   if (!ix) return;
@@ -50,9 +53,10 @@ function update() {
   $('picks').hidden = !picks.length;
   $('picks').replaceChildren(...picked().map(g => el('button', { textContent: label(g) + ' ×', ariaLabel: 'Remove ' + label(g), onclick() { picks = picks.filter(k => k !== g.key); update(); } })));
   $('list').replaceChildren(); $('left').scrollTop = 0;
-  facet ? browse(q) : results(q);
+  $('folders').setAttribute('aria-pressed', !!at); drawNext(q);
+  at === 'all' ? showFolders() : at ? showFolder() : facet ? browse(q) : results(q);
   drawChosen();
-  try { sessionStorage.setItem('master-view', JSON.stringify({ q, picks, facet })); } catch {}
+  try { sessionStorage.setItem('master-view', JSON.stringify({ q, picks, facet, at })); } catch {}
 }
 function browse(q) {
   const others = picked().filter(g => g.facet !== facet), keys = words(q).map(sound);
@@ -90,6 +94,95 @@ function results(q) {
   $('also').hidden = !chips.length; $('also').replaceChildren(...chips);
   shown = 0; more();
 }
+// ---- Bookmarks and folders ----
+const shelves = () => F.folders(state.shelf), folderOf = id => shelves().find(f => f.id === id), marked1 = id => !!state.shelf[`s:${F.MARKS}/${id}`]?.[1];
+const inFolders = s => shelves().filter(f => f.id !== F.MARKS && f.songs.some(x => x.id === s.id));
+function stars() {
+  for (const b of $('list').querySelectorAll('.star')) { const id = b.previousElementSibling.dataset.id, on = marked1(id); b.textContent = on ? '★' : '☆'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.ariaLabel = 'Bookmark ' + byId.get(id)?.title; }
+}
+let sending = 0;
+function change(changes) {
+  if (!Object.keys(changes).length) return;
+  state.shelf = F.merge(state.shelf, changes); state.unsent = F.merge(state.unsent, changes); keep();
+  clearTimeout(sending); sending = setTimeout(sync, 1200);
+}
+// Sends what changed here and takes in what changed elsewhere. Without a connection, it goes the next time.
+let syncing = false;
+async function sync() {
+  if (!ready || !state.pass) return;
+  if (syncing) { clearTimeout(sending); sending = setTimeout(sync, 1500); return; }
+  syncing = true; const sent = state.unsent, pass = state.pass, was = JSON.stringify(shelves());
+  try {
+    const all = await syncShelf(pass, sent); if (state.pass !== pass) return;
+    for (const k of Object.keys(sent)) if (state.unsent[k]?.[0] === sent[k][0]) delete state.unsent[k];
+    state.shelf = F.merge(all, state.unsent); state.alone = false; await keep();
+    if (JSON.stringify(shelves()) !== was) redraw();
+  } catch (e) { if (e.code === 'bad-request') { state.alone = true; await keep(); } else console.error(e); } // an older script can't keep them
+  finally { syncing = false; }
+}
+// Shows a change without losing the place in the list or the song.
+function redraw() {
+  if (!ix || choosing) return;
+  const top = $('left').scrollTop, n = shown;
+  if (at || !$('q').value) { update(); while (!facet && at !== 'all' && shown < Math.min(n, found.hits.length)) more(); $('left').scrollTop = top; } else stars();
+  drawMarks();
+}
+const folderRow = f => { const b = el('button', { className: 'folder' }, el('i', { textContent: f.id === F.MARKS ? '★' : '📁', ariaHidden: 'true' }), el('span', {}, el('b', { textContent: f.name }), el('small', { textContent: count(f.songs.length, 'song') }))); b.onclick = () => openFolder(f.id); return b; };
+function openFolder(id) { at = id; facet = null; advanced = exact = false; picks = []; $('q').value = ''; go(''); update(); }
+// The opening screen starts with them, kept short so the songs aren't pushed away.
+function drawNext(q) {
+  const all = q || picks.length || facet || at || choosing ? [] : shelves().filter(f => f.songs.length || f.id !== F.MARKS), few = all.length > 5 ? all.slice(0, 4) : all;
+  $('next').hidden = !all.length;
+  $('next').replaceChildren(...few.map(folderRow), ...(few.length < all.length ? [el('button', { className: 'all', textContent: `Show all ${all.length} folders`, onclick: () => openFolder('all') })] : []));
+}
+function showFolders() {
+  found = { hits: [], sounds: [], first: 0 }; $('also').hidden = true; const all = shelves();
+  $('count').replaceChildren(el('span', { textContent: all.length > 1 ? count(all.length - 1, 'folder') : 'No folders yet' }), el('button', { id: 'new-folder', className: 'main', textContent: '+ New folder', onclick: () => openPut(null) }));
+  $('list').append(...all.map(f => el('li', {}, folderRow(f))));
+}
+function showFolder() {
+  const f = folderOf(at); if (!f) { at = 'all'; return showFolders(); }
+  const here = f.songs.filter(s => byId.has(s.id)), gone = f.songs.filter(s => !byId.has(s.id)), marks = f.id === F.MARKS;
+  found = { hits: here.map(s => ({ s: byId.get(s.id), line: '' })), sounds: [], first: here.length }; $('also').hidden = true;
+  const tool = (id, textContent, onclick) => el('button', { id, textContent, onclick });
+  $('count').replaceChildren(el('div', { className: 'listhead' }, el('h2', { textContent: f.name }), el('p', { textContent: f.songs.length ? count(f.songs.length, 'song') : marks ? 'Tap ☆ beside any song to bookmark it.' : 'Nothing here yet. Open a song and tap Add to folder, or use Choose songs to add many at once.' }),
+    ...(choosing ? [] : [el('div', { className: 'acts' }, tool('to-all', '‹ All folders', () => openFolder('all')), ...(here.length ? [Object.assign(tool('choose', 'Choose songs', () => { choosing = true; update(); }), { className: 'main' })] : []),
+      ...(marks ? [] : [tool('rename', 'Rename', () => openPut(null, f)), tool('delete', 'Delete folder', e => { const b = e.target; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete'; return; } change(F.drop(state.shelf, f.id)); openFolder('all'); })]))])));
+  shown = 0; more();
+  // A newer master PDF may not have them any more.
+  for (const s of gone) $('list').append(el('li', { className: 'lost' }, el('span', { textContent: `${s.title}: not in this collection` }), el('button', { textContent: 'Remove', onclick() { change(F.set(state.shelf, f.id, [s], false)); update(); } })));
+}
+// The box for putting songs in folders. With no songs it makes a folder, or renames `folder`.
+let putting = null;
+function openPut(songs, folder) {
+  putting = { songs, folder }; $('put-title').textContent = folder ? 'Rename folder' : songs ? 'Add to folder' : 'New folder';
+  $('put-what').textContent = !songs ? '' : songs.length === 1 ? songs[0].title : count(songs.length, 'song'); $('put-what').hidden = !songs;
+  $('put-label').textContent = folder || !songs ? 'Name' : 'New folder'; $('put-go').textContent = folder ? 'Save' : songs ? 'Make it and add' : 'Make this folder'; $('put-name').value = folder?.name || '';
+  drawPut(); $('put').showModal(); if (!songs) $('put-name').focus();
+}
+function drawPut() {
+  const { songs } = putting, all = songs ? shelves() : [];
+  $('put-list').replaceChildren(...all.map(f => {
+    const has = new Set(f.songs.map(s => s.id)), n = songs.filter(s => has.has(s.id)).length, on = n === songs.length;
+    const b = el('button', { onclick() { change(F.set(state.shelf, f.id, songs, !on)); drawPut(); stars(); } }, el('i', { textContent: on ? '✓' : '+', ariaHidden: 'true' }), el('span', {}, el('b', { textContent: f.name }), el('small', { textContent: on ? 'In here. Tap to take out.' : n ? `${n} of these in here. Tap to add the rest.` : count(f.songs.length, 'song') })));
+    b.setAttribute('aria-pressed', on); return el('li', {}, b);
+  }));
+}
+$('put-new').onsubmit = e => {
+  e.preventDefault(); const text = $('put-name').value.trim(), { songs, folder } = putting; if (!text) { $('put-name').focus(); return; }
+  const id = folder?.id || F.newId(); change(F.name(state.shelf, id, text));
+  if (songs) { change(F.set(state.shelf, id, songs, true)); $('put-name').value = ''; $('put-name').blur(); drawPut(); } else { $('put').close(); openFolder(id); }
+};
+$('put-close').onclick = () => $('put').close();
+$('put').addEventListener('close', () => { if (choosing && putting?.songs) { choosing = false; chosen.clear(); update(); } else redraw(); });
+$('folders').onclick = () => { if (at) { at = null; update(); } else openFolder('all'); };
+// On the song's page.
+function drawMarks() {
+  const s = open && byId.get(open), box = $('marks'); if (!s || !box) return;
+  const on = marked1(s.id), n = inFolders(s).length;
+  box.replaceChildren(el('button', { id: 'mark', textContent: on ? '★ Bookmarked' : '☆ Bookmark', onclick() { change(F.set(state.shelf, F.MARKS, [s], !on)); stars(); drawMarks(); if (at === F.MARKS) redraw(); } }), el('button', { id: 'file-it', textContent: n ? `In ${count(n, 'folder')}` : 'Add to folder', onclick: () => openPut([s]) }));
+  $('mark').setAttribute('aria-pressed', on);
+}
 async function findExtras() {
   if (!state.everyday) { openCopy([], findExtras); return; }
   const b = $('extras'); if (b) { b.disabled = true; b.textContent = 'Comparing with Kriti Search…'; }
@@ -101,12 +194,14 @@ async function findExtras() {
   }
 }
 // ---- Choosing ----
-const listed = () => facet ? [] : found.hits.slice(0, found.first).map(h => h.s.id);
+const listed = () => facet || at === 'all' ? [] : found.hits.slice(0, found.first).map(h => h.s.id);
 function drawChosen() {
   const here = listed(), all = here.length > 0 && here.every(id => chosen.has(id));
   $('chosen').hidden = !choosing; if (!choosing) return;
   $('chosen').replaceChildren(el('span', { textContent: chosen.size ? `${count(chosen.size, 'song')} chosen` : 'Tick the songs you want, or choose all of these.' }),
     el('button', { id: 'all', textContent: all ? 'Untick these' : `Choose all ${here.length.toLocaleString()}`, disabled: !here.length, onclick() { for (const id of here) all ? chosen.delete(id) : chosen.add(id); ticks(); } }),
+    el('button', { id: 'file-these', textContent: 'Add to folder', disabled: !chosen.size, onclick: () => openPut([...chosen].map(id => byId.get(id)).filter(Boolean)) }),
+    ...(at && at !== 'all' ? [el('button', { id: 'take-out', textContent: at === F.MARKS ? 'Remove bookmarks' : 'Take out of folder', disabled: !chosen.size, onclick() { change(F.set(state.shelf, at, [...chosen].map(id => ({ id })), false)); choosing = false; chosen.clear(); update(); } })] : []),
     el('button', { id: 'stop', textContent: 'Cancel', onclick() { choosing = false; chosen.clear(); update(); } }),
     el('button', { id: 'copy-these', className: 'main', textContent: chosen.size ? `Copy ${chosen.size.toLocaleString()} to Kriti Search` : 'Copy to Kriti Search', disabled: !chosen.size, onclick: () => openCopy([...chosen].map(id => byId.get(id)).filter(Boolean)) }));
 }
@@ -130,8 +225,8 @@ function show() {
     read.replaceChildren(el('div', { className: 'empty' }, el('h2', { textContent: 'The whole collection' }), 'Search by title, any line of the lyrics, or a page number, or browse by composer, deity, ragam and more in Advanced search. Songs you copy from here go to your everyday Kriti Search. Nothing else on this screen is seen by anyone but the publishers.'));
     return;
   }
-  const at = found.hits.findIndex(h => h.s.id === s.id);
-  const step = (name, d) => el('button', { className: d < 0 ? 'step back' : 'step', textContent: d < 0 ? '‹' : 'Next ›', ariaLabel: name + ' song', disabled: at < 0 || !found.hits[at + d], onclick: () => go(found.hits[at + d].s.id) });
+  const pos = found.hits.findIndex(h => h.s.id === s.id);
+  const step = (name, d) => el('button', { className: d < 0 ? 'step back' : 'step', textContent: d < 0 ? '‹' : 'Next ›', ariaLabel: name + ' song', disabled: pos < 0 || !found.hits[pos + d], onclick: () => go(found.hits[pos + d].s.id) });
   const size = d => () => { const v = Math.min(36, Math.max(14, (+store.get('size') || 20) + d)); store.set('size', v); root.style.setProperty('--size', v + 'px'); };
   const facts = el('p', { className: 'facts' }), mine = groups.all.filter(g => !g.main && g.songs.has(s.id));
   for (const k of ['deity', 'ragam', 'composer', 'language']) for (const g of mine.filter(g => g.facet === k)) facts.append(el('button', { textContent: g.name, title: 'Show all songs: ' + label(g), onclick: () => pick(g, true) }), ' · ');
@@ -141,13 +236,13 @@ function show() {
     if (!l.trim()) { lyrics.append(el('div', { className: 'gap' })); continue; }
     const p = el('p', {}, ...marked(l.trim(), sounds)); p.style.setProperty('--in', l.length - l.trimStart().length);
     if (/^\s*(pallavi|anupallavi|charaNam|nAmAvaLi|shlOkam|\(.*kAlam\))\s*$/i.test(l)) p.className = 'part';
-    lyrics.append(p); if (!first && at >= 0 && found.hits[at].line === l.trim()) first = p;
+    lyrics.append(p); if (!first && pos >= 0 && found.hits[pos].line === l.trim()) first = p;
   }
   if (!s.lyrics) lyrics.append(el('p', { textContent: `No English words could be read for this song. They may be on page ${s.page} of the PDF.` }));
   sizes.replaceChildren(el('button', { textContent: 'A−', ariaLabel: 'Smaller text', onclick: size(-2) }), el('button', { textContent: 'A+', ariaLabel: 'Larger text', onclick: size(2) }));
   foot.replaceChildren(el('div', { id: 'nav' }, el('button', { id: 'back', textContent: 'Back', onclick: () => go('') }), scroller.start, scroller.bar, el('i'), step('Previous', -1), step('Next', 1)));
-  read.replaceChildren(el('h2', { id: 'title', textContent: s.title }), facts, el('div', { className: 'own' }, el('button', { id: 'copy-one', textContent: 'Copy to Kriti Search', onclick: () => openCopy([s]) })), lyrics);
-  arrange();
+  read.replaceChildren(el('h2', { id: 'title', textContent: s.title }), facts, el('div', { className: 'own' }, el('span', { id: 'marks' }), el('button', { id: 'copy-one', textContent: 'Copy to Kriti Search', onclick: () => openCopy([s]) })), lyrics);
+  arrange(); drawMarks();
   const cats = mine.filter(g => g.facet === 'category' || g.facet === 'album');
   if (cats.length) read.append(el('div', { className: 'gap' }), el('p', { className: 'facts', textContent: 'Found in' }), el('div', { className: 'cats' }, ...cats.map(g => el('button', { textContent: g.name, onclick: () => pick(g, true) }))));
   scroller.open(s.id);
@@ -243,7 +338,7 @@ function useBook(b) {
   ix = prepare(b.songs); byId = new Map(b.songs.map(s => [s.id, s])); groups = makeGroups(b.songs);
   ix.sorted = b.songs.map(s => [s.title.toLowerCase(), s]).sort((a, b) => a[0] < b[0] ? -1 : 1).map(([, s]) => ({ s, line: '' }));
   extras = null; picks = (book ? picks : v.picks || []).filter(k => groups.byKey.has(k));
-  if (!book) { facet = v.facet in FACETS ? v.facet : null; $('q').value ||= v.q || ''; }
+  if (!book) { facet = v.facet in FACETS ? v.facet : null; at = v.at || null; $('q').value ||= v.q || ''; }
   book = b; update(); show();
 }
 const say = (text, part) => { $('say').textContent = text; $('bar').hidden = part === undefined; if (part !== undefined) $('bar').value = part; };
@@ -254,6 +349,8 @@ function openMenu() {
   $('have').textContent = !ready ? 'This app isn’t connected to its Google script yet. See the README.' : !inside ? 'This is the private master copy, for publishers only. Members: your songs are in Kriti Search.'
     : mine ? `This device has ${count(book.songs.length, 'song')} from ${book.edition || book.name}, not published yet.` : book ? `${count(book.songs.length, 'song')} from ${book.edition || book.name}. It works offline.` : 'No collection has been published yet. Choose the master PDF to start.';
   $('publish').hidden = $('drop').hidden = !mine; $('check').hidden = mine; $('pick-text').textContent = book ? 'Choose a newer master PDF' : 'Choose the master PDF';
+  const left = Object.keys(state.unsent).length;
+  $('only-here').hidden = !inside || !(state.alone || left); $('only-here').textContent = state.alone ? 'Bookmarks and folders are only on this device for now. To have them on your other devices too, copy the newer master script into your Google project and deploy a new version.' : 'Some changes to your bookmarks and folders haven’t been saved to Google yet. They will be when you’re next online.';
   drawLog(); if (!busy) say('');
   if (!$('book').open) { $('book').showModal(); $('book').scrollTop = 0; }
 }
@@ -269,13 +366,15 @@ async function refresh(pass, quietly) {
   state.pass = pass;
   if (r.book) { const b = { ...r.book, from: 'google' }; useBook(b); await save('book', b); }
   else if (!r.version && !book) nothing('No collection has been published yet.');
-  state.version = r.version; await keep(); return !!r.book;
+  state.version = r.version; await keep(); sync(); return !!r.book;
 }
-async function leave() {
-  await clearAll(); state = { pass: '', version: 0, everyday: '', copies: [] };
-  book = ix = extras = null; byId = new Map(); picks = []; facet = null; choosing = false; chosen.clear(); found = { hits: [], sounds: [] }; $('q').value = '';
+// After a new password, changes that haven't been sent wait here for the next sign-in.
+async function leave(wait) {
+  const unsent = wait ? state.unsent : {};
+  await clearAll(); state = { pass: '', version: 0, everyday: '', copies: [], shelf: { ...unsent }, unsent }; if (wait) await keep();
+  at = null; book = ix = extras = null; byId = new Map(); picks = []; facet = null; choosing = false; chosen.clear(); found = { hits: [], sounds: [] }; $('q').value = '';
   try { sessionStorage.removeItem('master-view'); } catch {}
-  for (const id of ['list', 'read', 'picks', 'also', 'foot']) $(id).replaceChildren(); for (const id of ['picks', 'also', 'chosen', 'tabs']) $(id).hidden = true;
+  for (const id of ['list', 'read', 'picks', 'also', 'foot', 'next']) $(id).replaceChildren(); for (const id of ['picks', 'also', 'chosen', 'tabs', 'next']) $(id).hidden = true;
   scroller.open(null); document.body.classList.remove('reading'); nothing('Signed out.'); history.replaceState(null, '', location.pathname);
 }
 $('join').onsubmit = e => { e.preventDefault(); const pass = $('pass').value.trim(); if (!pass) return; work(async () => { say('Opening…'); await refresh(pass); $('pass').value = ''; tabs?.postMessage('in'); if (book) $('book').close(); return ''; }); };
@@ -303,17 +402,17 @@ $('drop').onclick = () => work(async () => {
 });
 $('check').onclick = () => work(async () => { say('Checking…'); return await refresh(state.pass) ? 'Updated.' : 'You have the newest collection.'; });
 $('forget').onclick = () => work(async () => { state.everyday = ''; await keep(); return 'Forgotten. You’ll be asked for it the next time you copy.'; });
-$('leave').onclick = () => work(async () => { await leave(); tabs?.postMessage('out'); return 'Signed out. The collection is no longer on this device.'; });
+$('leave').onclick = e => { const b = e.target, text = 'Sign out and clear this device'; if (Object.keys(state.unsent).length && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again: changes to folders on this device will be lost'; return; } delete b.dataset.sure; b.textContent = text; work(async () => { await leave(); tabs?.postMessage('out'); return 'Signed out. The collection is no longer on this device.'; }); };
 $('update').onclick = openMenu; $('close').onclick = () => $('book').close();
 
 // ---- Controls ----
-for (const [k, name] of Object.entries(FACETS)) { const b = el('button', { textContent: name, onclick() { facet = facet === k ? null : k; $('q').value = ''; go(''); update(); } }); b.dataset.facet = k; $('tabs').append(b); }
+for (const [k, name] of Object.entries(FACETS)) { const b = el('button', { textContent: name, onclick() { facet = facet === k ? null : k; at = null; $('q').value = ''; go(''); update(); } }); b.dataset.facet = k; $('tabs').append(b); }
 let typing; // it is a big collection, so it is searched once the typing pauses
-$('q').addEventListener('input', () => { clearTimeout(typing); exact = false; $('clear').hidden = !$('q').value; typing = setTimeout(update, 180); });
+$('q').addEventListener('input', () => { clearTimeout(typing); exact = false; at = null; $('clear').hidden = !$('q').value; typing = setTimeout(update, 180); });
 $('q').addEventListener('keydown', e => { if (e.key !== 'Enter') return; clearTimeout(typing); update(); if (facet) { $('list').querySelector('button')?.click(); return; } if (found.hits[0] && !choosing) go(found.hits[0].s.id); e.target.blur(); });
-$('clear').onclick = () => { $('q').value = ''; exact = false; clearTimeout(typing); update(); $('q').focus(); };
-$('more').onclick = () => { advanced = !advanced; facet = null; update(); };
-$('list').onclick = e => { const d = e.target.closest('button')?.dataset; if (d?.group) pick(groups.byKey.get(d.group)); else if (d?.id) go(d.id); };
+$('clear').onclick = () => { $('q').value = ''; at = null; exact = false; clearTimeout(typing); update(); $('q').focus(); };
+$('more').onclick = () => { advanced = !advanced; at = facet = null; update(); };
+$('list').onclick = e => { const b = e.target.closest('button'), d = b?.dataset; if (b?.classList.contains('star')) { const s = byId.get(b.previousElementSibling.dataset.id); change(F.set(state.shelf, F.MARKS, [s], !marked1(s.id))); stars(); drawMarks(); if (!at && !$('q').value) drawNext(''); return; } if (d?.group) pick(groups.byKey.get(d.group)); else if (d?.id) go(d.id); };
 $('left').addEventListener('scroll', e => { const t = e.target; if (!facet && shown < found.hits.length && t.scrollTop + t.clientHeight > t.scrollHeight - 600) more(); });
 $('left').after(makeSplit(el, store, { key: 'side', name: 'Width of the song list', now: () => $('left').offsetWidth, limits: () => [300, innerWidth - 420], set: v => v ? root.style.setProperty('--side', v + 'px') : root.style.removeProperty('--side') }));
 if (+store.get('size')) root.style.setProperty('--size', +store.get('size') + 'px');
@@ -336,7 +435,7 @@ async function look() {
   if (!ready || !state.pass || busy || book?.from === 'pdf' || choosing || scroller.playing || document.querySelector('dialog[open]') || Date.now() - looked < 60000) return;
   looked = Date.now();
   try { await refresh(state.pass, true); }
-  catch (e) { if (e.code === 'wrong-code') { await leave(); openMenu(); say('The master password has changed. Type the new one.'); } else if (!book) nothing('Couldn’t get the collection. Check your connection, then tap ☰ and check again.'); }
+  catch (e) { if (e.code === 'wrong-code') { await leave(true); openMenu(); say('The master password has changed. Type the new one.'); } else if (!book) nothing('Couldn’t get the collection. Check your connection, then tap ☰ and check again.'); }
 }
 if (state.pass && !saved) nothing('Opening the collection…');
 look(); document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); });
