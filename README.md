@@ -42,7 +42,7 @@ The publisher can edit any song, or give it a note or a YouTube link, from the b
 
 When a newer PDF is published, each edit is compared with the old and new book (`docs/edits.js`). Edits to parts the new book left alone are kept. Where both changed the same part, or an edited song is gone, the publisher chooses before anything is published. Before that, a summary lists the new, changed and left-out songs (`docs/compare.js`), each with a box to tick, and nothing is sent until the publisher taps **Publish to everyone**. New songs start ticked. Changed songs, and songs that gain Tamil or Sanskrit words, start ticked only if the PDF is as new as the published book. Songs that aren't in the PDF stay unless ticked. From an older PDF only the ticked songs are taken; a newer one also brings its page numbers.
 
-Unpublished changes stay on the device through a reload. **Discard** in Folders, or **Discard unpublished changes** in **☰ > About**, goes back to what is published.
+Unpublished changes stay on the device through a reload. A yellow box above the songs says so, with **Publish** to save them to the server. **Discard** there, or **Discard changes on this device** in **☰ > About**, goes back to what is published.
 
 ## What members can see
 

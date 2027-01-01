@@ -423,7 +423,7 @@ function openMenu() {
   const inside = !!state.pass, mine = book?.from === 'pdf';
   $('join').hidden = inside || !ready; $('inside').hidden = !inside; $('book-title').textContent = inside ? 'Menu' : 'Sign in';
   $('have').textContent = !ready ? 'This app isn’t connected to its Google script yet. See the README.' : !inside ? 'This is the private master copy, for publishers only. Members: your songs are in Kriti Search.'
-    : mine ? `This device is showing its own copy of a PDF: ${contents()}. It isn’t published, so other devices don’t have it.` : book ? `The published collection: ${contents()}. It works offline.` : 'No collection has been published yet. Choose the master PDF to start.';
+    : mine ? `Saved only on this device: ${contents()}. Other devices don’t have it yet. Tap Publish to save it to the server.` : book ? `The published collection: ${contents()}. It works offline.` : 'No collection has been published yet. Choose the master PDF to start.';
   $('publish').hidden = $('drop').hidden = !mine; $('check').hidden = mine; $('pick-text').textContent = book ? 'Choose a newer master PDF' : 'Choose the master PDF';
   const left = Object.keys(state.unsent).length;
   $('only-here').hidden = !inside || !(state.alone || left); $('only-here').textContent = state.alone ? 'Bookmarks and folders are only on this device for now. To have them on your other devices too, copy the newer master script into your Google project and deploy a new version.' : 'Some changes to your bookmarks and folders haven’t been saved to Google yet. They will be when you’re next online.';
@@ -462,14 +462,14 @@ $('file').onchange = e => {
     const r = await convert(await f.arrayBuffer(), f.name, p => say('Reading the PDF. Keep this screen open…', typeof p === 'number' ? p : 0));
     const b = { ...r, from: 'pdf' }, blank = b.songs.filter(s => !/[a-z]/i.test(s.lyrics)).length; useBook(b);
     const kept = await save('book', b);
-    return `Read ${count(b.songs.length, 'song')}${blank ? `. No English words could be read in ${count(blank, 'song')}` : ''}. Close this and look at a few, then come back and publish.${kept ? '' : ' This device has no room to keep them, so publish before you leave.'}`;
+    return `Read ${count(b.songs.length, 'song')}${blank ? `. No English words could be read in ${count(blank, 'song')}` : ''}. Close this and look at a few, then come back. It’s only on this device until you tap Publish, which saves it to the server.${kept ? '' : ' This device has no room to keep them, so publish before you leave.'}`;
   });
 };
 $('publish').onclick = () => work(async () => {
   say('Publishing. Keep this screen open…', 0);
   const { from, ...b } = book; state.version = await putCollection(state.pass, b, p => say('Publishing. Keep this screen open…', p));
   book.from = 'google'; await save('book', book); await keep();
-  return `Published. Anyone with the master password can now open these ${count(book.songs.length, 'song')}.`;
+  return `Published and saved to the server. Anyone with the master password can now open these ${count(book.songs.length, 'song')}.`;
 });
 $('drop').onclick = () => work(async () => {
   say('Getting the published one…'); const r = await getCollection(state.pass, -1, p => say('Getting the published one…', p));

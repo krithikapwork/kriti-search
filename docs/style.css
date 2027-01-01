@@ -230,4 +230,5 @@ padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-rig
 [data-app=publisher]>body>header,[data-app=publisher]>body>main{--top:0px}
 #where{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;background:#ffd84d;color:#26143f;padding:var(--top) max(16px,3vw) 0;font-size:14px;line-height:1.2}
 #where b{letter-spacing:.04em}#where a{color:inherit;display:flex;align-items:center;min-height:40px;text-align:right}
+#unsaved{padding:12px 16px;background:light-dark(#fff3c4,#4a3a08);border-bottom:1px solid var(--line)}#unsaved p{margin:0;font-size:15px}#unsaved div{display:flex;gap:8px;margin-top:10px}#unsaved button{padding:0 16px;border:1px solid var(--soft);border-radius:8px;background:none}#unsaved .main{background:var(--band);color:#fff;border-color:var(--band);font-weight:700}
 a.row{text-decoration:none;color:inherit}

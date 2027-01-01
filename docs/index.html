@@ -20,7 +20,7 @@
 <nav id="tabs" aria-label="Browse by" hidden></nav>
 </header>
 <main>
-<section id="left" aria-label="Songs"><div id="next" role="group" aria-label="Folders" hidden></div><div id="adding" hidden></div><div id="picks" hidden></div><p id="count" aria-live="polite">Opening the songbook…</p><div id="also" hidden></div><ul id="list"></ul></section>
+<section id="left" aria-label="Songs"><div id="unsaved" role="status" hidden></div><div id="next" role="group" aria-label="Folders" hidden></div><div id="adding" hidden></div><div id="picks" hidden></div><p id="count" aria-live="polite">Opening the songbook…</p><div id="also" hidden></div><ul id="list"></ul></section>
 <article id="read" tabindex="-1"></article>
 </main>
 <button id="newer" hidden>A new version is ready. <b>Update</b></button>
@@ -47,7 +47,7 @@
 <h3 class="pub">The whole book</h3>
 <label class="pick" id="pick"><span id="pick-text"></span><input id="file" type="file" accept="application/pdf,.pdf" multiple></label>
 </div>
-<button id="discard" data-page="songs about" hidden>Discard unpublished changes</button>
+<button id="discard" data-page="songs about" hidden>Discard changes on this device</button>
 <div data-page="members">
 <div id="sees-box"><label for="sees">Members can see</label><select id="sees"><option value="lists">Only the songs in my folders</option><option value="all">The whole book</option></select></div>
 <h3>Who uses the app</h3><p id="who-total" role="status"></p><ul id="who-list"></ul>

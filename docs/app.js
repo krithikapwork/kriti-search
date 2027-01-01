@@ -59,6 +59,7 @@ function update() {
   $('adding').hidden = !goal;
   if (goal) $('adding').replaceChildren(el('span', { textContent: `Adding to ${goal.name}: ${count(goal.songs.length, 'song')}` }), el('button', { textContent: 'Done', onclick() { openList(goal.id); } }));
   if (facet) advanced = facet !== 'lists';
+  drawUnsaved();
   $('tabs').hidden = !advanced; $('more').setAttribute('aria-expanded', advanced); $('more').textContent = advanced ? 'Close advanced search' : 'Advanced search';
   $('lists').setAttribute('aria-pressed', facet === 'lists');
   // The opening screen starts with the folders. A long list of them is kept short, so the songs aren't pushed away.
@@ -123,7 +124,7 @@ function starButton(s) {
 function openStar(s) { starred = s; $('star-title').textContent = s.title; drawStar(); $('star').showModal(); $('star').scrollTop = 0; }
 function drawStar(trouble) {
   const { coming, past } = L.sorted(state.lists), all = [...coming, ...past];
-  $('star-say').textContent = trouble || (all.length ? 'Tap a folder to add this song, or to take it out.' : 'You have no folders yet. Make one below, such as “My bookmarks”.');
+  $('star-say').textContent = trouble || (publisher() && waiting() ? 'Your changes are saved only on this device. Publish when you’re done, to save them to the server.' : all.length ? 'Tap a folder to add this song, or to take it out.' : 'You have no folders yet. Make one below, such as “My bookmarks”.');
   $('star-lists').replaceChildren(...all.map(l => {
     const on = l.songs.some(x => x.id === starred.id);
     const b = el('button', { type: 'button', onclick() { inPlace(() => toggle(l, starred)); drawStar(); show(); [...$('star-lists').querySelectorAll('button')][all.indexOf(l)]?.focus(); } },
@@ -132,25 +133,31 @@ function drawStar(trouble) {
     return el('li', {}, b);
   }));
   const n = waiting(), p = $('star-publish');
-  p.hidden = !(publisher() && n); p.disabled = publishing; p.textContent = publishing ? 'Publishing…' : state.lists.some(l => l.hidden) ? 'Publish changes' : 'Publish all folders to everyone';
+  p.hidden = !(publisher() && n); p.disabled = publishing; p.textContent = publishing ? 'Saving to the server…' : 'Publish to save to the server';
 }
-$('star-publish').onclick = async () => { const done = publishLists(); drawStar(); const trouble = await done; if ($('star').open) { drawStar(trouble || 'Published.'); show(); } };
+$('star-publish').onclick = async () => { const done = publishLists(); drawStar(); const trouble = await done; if ($('star').open) { drawStar(trouble || 'Published. Saved to the server.'); show(); } };
 $('star-new').onclick = () => editList();
 $('star-close').onclick = () => $('star').close();
 const mayHide = () => publisher() && !!state.group.hides; // once the group's script knows about hidden folders
-function status(l) { return [l.hidden && 'publishers only', l.dirty && (publisher() ? 'not published yet' : 'only on this device')].filter(Boolean).join(' · '); }
-function publishBar() {
-  const n = waiting();
-  if (publishing) return [el('button', { className: 'main', textContent: 'Publishing…', disabled: true })];
-  return publisher() && n ? [el('button', { className: 'main', textContent: state.lists.some(l => l.hidden) ? 'Publish changes' : 'Publish to everyone', onclick: publishLists }), el('button', { className: 'plain', textContent: 'Discard', ariaLabel: 'Discard unpublished changes', onclick: discardHere })] : [];
+function status(l) { return [l.hidden && 'publishers only', l.dirty && 'only on this device'].filter(Boolean).join(' · '); }
+// Says, above the songs, what is only on this device, with the buttons to save it to the server or drop it.
+let notice = '';
+function drawUnsaved() {
+  const n = waiting(), what = unsent().join(' and '), box = $('unsaved');
+  box.hidden = !(what || notice || publishing); if (box.hidden) return;
+  if (publishing) return box.replaceChildren(el('p', { textContent: 'Saving to the server…' }));
+  const go = el('button', { className: 'main', textContent: n ? 'Publish' : 'See the new book', onclick: () => n ? publishLists() : openBook('songs') });
+  box.replaceChildren(...(notice ? [el('p', { textContent: notice })] : []), ...(what ? [el('p', {}, el('b', { textContent: 'Saved only on this device: ' }), `${what}. ${n ? 'Tap Publish to save to the server.' : 'Publish it to save it to the server.'}`),
+    el('div', {}, go, el('button', { textContent: 'Discard', ariaLabel: 'Discard what is only on this device', onclick: discardHere }))] : []));
 }
+function tell(text, ms) { notice = text; drawUnsaved(); if (ms) setTimeout(() => { if (notice === text) { notice = ''; drawUnsaved(); } }, ms); }
 function showLists() {
   $('also').hidden = true; found = { hits: [], sounds: [] };
   const l = listId && getList(listId);
   if (l) return showList(l);
   listId = null;
   const { coming, past } = L.sorted(state.lists);
-  $('count').replaceChildren(el('span', { textContent: state.lists.length ? count(state.lists.length, 'folder') : 'No folders yet.' }), ...publishBar());
+  $('count').replaceChildren(el('span', { textContent: state.lists.length ? count(state.lists.length, 'folder') : 'No folders yet.' }));
   const row = l => { const b = folder(l); b.dataset.list = l.id; return el('li', {}, b); };
   if (mayAdd()) $('list').append(el('li', {}, el('button', { className: 'new', textContent: '+ New folder', onclick: () => editList() })), ...(book ? [el('li', {}, el('button', { className: 'new', textContent: '+ New custom song', onclick: () => editSong() }))] : []));
   $('list').append(...coming.map(row));
@@ -160,7 +167,7 @@ function showLists() {
 function showList(l) {
   const edit = mayAdd(), have = l.songs.map(s => byId.get(s.id)).filter(Boolean);
   found = { hits: have.map(s => ({ s, line: '' })), sounds: [] };
-  const acts = el('div', { className: 'acts' }, ...publishBar());
+  const acts = el('div', { className: 'acts' });
   if (edit) acts.append(el('button', { textContent: 'Add songs', onclick() { target = l.id; facet = null; listId = null; picks = []; update(); go(''); $('q').focus(); } }), el('button', { textContent: 'Name and date', onclick: () => editList(l) }));
   if (mayHide()) acts.append(el('button', { textContent: l.hidden ? 'Show to members' : 'Hide from members', onclick: () => change(l, l => { l.hidden = l.hidden ? '' : true; }) }));
   if (edit) acts.append(el('button', { textContent: 'Copy as message', async onclick(e) {
@@ -223,12 +230,12 @@ async function discard() {
 async function discardHere(e) {
   const b = e.target; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = discardAsk(); return; }
   b.disabled = true; b.textContent = 'Discarding…';
-  try { await discard(); } catch (err) { console.error(err); update(); $('count').prepend(el('span', { textContent: (err.friendly || 'That didn’t work. Please try again.') + ' Your changes are still here. ' })); }
+  try { await discard(); } catch (err) { console.error(err); tell((err.friendly || 'That didn’t work. Please try again.') + ' Your changes are still here.'); }
 }
 let publishing = false;
 async function publishLists() {
   if (publishing) return;
-  publishing = true; let trouble = '', copied = false; update();
+  publishing = true; notice = ''; let trouble = '', copied = false; update();
   try {
     const g = state.group;
     let base = g.listsVersion || 0, published = null;
@@ -246,7 +253,7 @@ async function publishLists() {
   } catch (err) { console.error(err); trouble = err.friendly || 'That didn’t publish. Please try again.'; }
   publishing = false; update();
   if (copied) trouble = 'Someone else had changed the same folder, so both copies are here.';
-  if (trouble) $('count').prepend(el('span', { textContent: trouble + ' ' }));
+  trouble ? tell(trouble) : tell('Published. Saved to the server.', 6000);
   return trouble;
 }
 
@@ -438,14 +445,14 @@ function openBook(to = page) {
   const old = publisher() && !g.sees ? 'Your Google script is an older version, so members see the whole book. Copy the newer script into your Google project and deploy a new version.' : '';
   $('have').textContent = {
     menu: old,
-    songs: `${have || 'No songbook has been published yet.'}${book && !book.scripts ? ' To add Tamil and Sanskrit, choose the Tamil/Sanskrit PDF below.' : ''}`,
+    songs: bookWaits() && !fresh ? `Saved only on this device: the ${book.edition} book, ${book.songs.length.toLocaleString()} songs. Publish it to save it to the server for everyone.` : `${have || 'No songbook has been published yet.'}${book && !book.scripts ? ' To add Tamil and Sanskrit, choose the Tamil/Sanskrit PDF below.' : ''}`,
     members: old || 'This applies to everyone who comes in with the passcode.',
     about: 'Kriti Search helps you find songs for satsang by title, lyrics or page number.' + (publisher() ? ' You’re signed in as the publisher.' : ''),
     join: have || PUB && 'This link is for publishers only. Sign in once with your publisher password, and this device stays signed in.' || 'Type your name, then the passcode from your group. You’ll be asked for the passcode again when it changes.',
     local: have || 'Choose the English songbook PDF once. After that it stays on this device.',
   }[page];
   $('have').hidden = !$('have').textContent;
-  $('row-songs').textContent = !book ? 'Start here: publish the songbook PDFs' : book && book.from !== 'group' ? 'A book is waiting to be published' : 'Your own song, or a new book PDF';
+  $('row-songs').textContent = !book ? 'Start here: publish the songbook PDFs' : book && book.from !== 'group' ? 'A new book is only on this device' : 'Your own song, or a new book PDF';
   drawRow();
   $('row-members').textContent = `They see ${g?.sees === 'lists' ? 'only the songs in your folders' : 'the whole book'}`;
   $('to-publisher').hidden = PUB; $('row-publisher').textContent = unsent().length ? 'Publish your changes here first, then move to the publishers’ own link' : 'The publishers’ own link, so this one can stay signed in as a member';
@@ -455,8 +462,8 @@ function openBook(to = page) {
   if (page === 'members') drawWho();
   $('check').hidden = $('fresh').hidden = !publisher();
   $('pubbook').hidden = !bookWaits();
-  $('discard').hidden ||= !unsent().length; delete $('discard').dataset.sure; $('discard').textContent = 'Discard unpublished changes';
-  $('pubbook').textContent = `Publish the ${(fresh || book)?.edition || 'new'} book to everyone`;
+  $('discard').hidden ||= !unsent().length; delete $('discard').dataset.sure; $('discard').textContent = 'Discard changes on this device';
+  $('pubbook').textContent = `Publish the ${(fresh || book)?.edition || 'new'} book to the server`;
   $('newsong').hidden = !(book && mayAdd());
   $('pick-text').textContent = publisher() ? 'Publish a new book (choose the PDFs)' : book ? 'Choose a newer PDF from this device' : 'Choose the PDF from this device';
   if (!busy) say('');
