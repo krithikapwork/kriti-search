@@ -4,9 +4,9 @@
 
 Everything stays on this computer. See README.md beside this file.
 """
-import argparse, hashlib, json, os, re, subprocess, sys, time, urllib.request
+import argparse, hashlib, json, os, re, ssl, subprocess, sys, time, urllib.request
 from pathlib import Path
-import imageio_ffmpeg, numpy as np, onnxruntime as ort
+import certifi, imageio_ffmpeg, numpy as np, onnxruntime as ort
 
 HERE = Path(__file__).resolve().parent
 HOME = HERE.parents[1] / 'private' / 'line-up'  # git never picks up what is in "private"
@@ -22,8 +22,12 @@ def get_model(folder):
     path = folder / 'model.onnx'
     if not path.exists():
         part = path.with_suffix('.part')
-        def tell(n, size, total): print(f'\rGetting the speech model, once: {min(100, n * size * 100 // total)}% of {total // 10**6} MB', end='', flush=True)
-        urllib.request.urlretrieve(MODEL, part, tell); print()
+        with urllib.request.urlopen(MODEL, context=ssl.create_default_context(cafile=os.environ.get('SSL_CERT_FILE') or certifi.where())) as web, open(part, 'wb') as f:
+            total, came, shown = int(web.headers['Content-Length']), 0, -1
+            while piece := web.read(1 << 20):
+                f.write(piece); came += len(piece); now = came * 100 // total
+                if now > shown: shown = now; print(f'\rGetting the speech model, once: {now}% of {total // 10**6} MB', end='', flush=True)
+        print()
         with open(part, 'rb') as f: found = hashlib.file_digest(f, 'sha256').hexdigest()
         if found != SHA: part.unlink(); sys.exit('The speech model didn’t arrive whole. Run this again.')
         part.rename(path)
@@ -120,16 +124,16 @@ def main():
         done = times / f'{key}.json'; canto, chapter = key.split('.'); copy = small / f'SBM SK {int(canto):02} AD {int(chapter):02}.mp3'
         if done.exists() and copy.exists() and not o.again: continue
         try:
-            began = time.time(); x = sound(path); model = model or get_model(o.out); print(f'{n}/{len(todo)}  {key}  {len(x) / RATE / 60:.0f} minutes long…', end='', flush=True)
+            model = model or get_model(o.out); began = time.time(); x = sound(path); print(f'{n}/{len(todo)}  {key}  {len(x) / RATE / 60:.0f} minutes long…', end='', flush=True)
             found = line_up(letters_heard(model, x), text[key])
             if not found: print(' too short for its text, left out'); continue
             part = copy.with_suffix('.part'); subprocess.run([FFMPEG, '-v', 'error', '-y', '-i', str(path), '-vn', '-map_metadata', '-1', '-ac', '1', '-b:a', '32k', '-f', 'mp3', str(part)], check=True); os.replace(part, copy)
             done.write_text(json.dumps({'chapter': key, 'length': round(len(x) / RATE, 2), 'slokas': found}, indent=1), 'utf-8')
             odd = [str(s['n']) for s in found if s['check']]; print(f' done in {time.time() - began:.0f} s.' + (f' Worth checking: {", ".join(odd)}' if odd else ''))
-        except (subprocess.CalledProcessError, MemoryError, ValueError) as e: print(f' couldn’t be done: {e}')
+        except (subprocess.CalledProcessError, OSError, MemoryError, ValueError) as e: print(f' couldn’t be done: {e}')
     ready = [json.loads(f.read_text('utf-8')) for f in times.glob('*.json')]
     (o.out / 'times.json').write_text(json.dumps({r['chapter']: [[s['n'], s['from']] for s in r['slokas']] for r in ready}), 'utf-8')
-    print(f'{len(ready)} chapters are ready in {o.out}')
+    print(f'{len(ready)} chapter{'' if len(ready) == 1 else 's'} ready in {o.out}')
 
 
 if __name__ == '__main__':

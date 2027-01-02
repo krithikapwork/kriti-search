@@ -1,4 +1,5 @@
 numpy
+certifi
 onnxruntime
 imageio-ffmpeg
 notebook
