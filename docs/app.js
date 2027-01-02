@@ -476,7 +476,8 @@ function useBook(b) {
   book = b;
   update(); show(); if (open && open === same) $('read').scrollTop = at; // new words for the song on the screen don't lose the place
 }
-const say = (text, part) => { $('say').textContent = text; $('bar').hidden = part === undefined; if (part !== undefined) $('bar').value = part; };
+const MOVED = 'The publisher password works only on the publisher page now.';
+const say = (text, part) => { $('say').textContent = text; if (text === MOVED) $('say').append(' ', el('a', { href: './publisher/', textContent: 'Open the publisher page' })); $('bar').hidden = part === undefined; if (part !== undefined) $('bar').value = part; };
 const PAGES = { menu: 'Menu', songs: 'Add songs', members: 'Members', about: 'About', join: 'Sign in', local: 'Songbook' };
 let page = 'menu';
 function openBook(to = page) {
@@ -500,7 +501,7 @@ function openBook(to = page) {
   $('row-songs').textContent = !book ? 'Start here: publish the songbook PDFs' : book && book.from !== 'group' ? 'A new book is only on this device' : 'Your own song, or a new book PDF';
   drawRow();
   $('row-members').textContent = `They see ${g?.sees === 'lists' ? 'only the songs in your folders' : 'the whole book'}`;
-  $('to-publisher').hidden = PUB; $('row-publisher').textContent = unsent().length ? 'Publish your changes here first, then move to the publishers’ own link' : 'The publishers’ own link, so this one can stay signed in as a member';
+  $('to-publisher').hidden = PUB; $('row-publisher').textContent = 'The publishers’ own link. This one is for members only';
   $('row-about').textContent = `${$('ver').textContent.replace('App version', 'Version')}, updates and sign out`;
   $('sees').value = g?.sees || 'all';
   $('me').hidden = !(page === 'about' && counted()); fillMe('my'); if (page === 'join') $('join-name').value ||= state.name || '';
@@ -714,6 +715,8 @@ async function refresh(pass, all) {
   state.who ||= W.newId(); // for the count of devices
   const r = await (book ? (...x) => group.ask('get', ...x) : firstTime)(pass, { ...aboutMe(), book: book?.from === 'group' ? g?.bookVersion : 0, lists: all || state.lists.some(l => l.dirty) && member() ? 0 : g?.listsVersion });
   if (PUB && r.role !== 'publisher') throw Object.assign(new Error('member'), { code: 'wrong-code', friendly: 'That’s the members’ passcode. This link needs the publisher password.' });
+  // The members' link is for members. A publisher is sent to the publisher page.
+  if (!PUB && r.role === 'publisher') throw Object.assign(new Error('moved'), { code: 'moved', friendly: MOVED });
   // A newer script tells every publisher device the passcode, unless this one has just changed it.
   const code = r.passcode !== undefined && g?.passcode === had ? group.shown(r.passcode) || undefined : g?.pass === pass ? g.passcode : undefined;
   state.group = { pass, role: r.role, guest: !!r.guest, sees: r.sees, counts: r.counts || false, details: !!r.details, hides: !!r.hides, passcode: code, shared: r.passcode !== undefined, bh: r.bhagavatham, bookVersion: r.bookVersion, listsVersion: r.listsVersion };
@@ -1026,9 +1029,9 @@ async function look() {
   looked = Date.now();
   try { if (publisher()) { await refresh(state.group.pass, true); if (!state.group.shared) checkPasscode(); } else await refresh(state.group.pass, true); }
   catch (e) {
-    if (e.code !== 'wrong-code') return;
+    if (e.code !== 'wrong-code' && e.code !== 'moved') return;
     await leave(); openBook();
-    say(PUB ? 'The publisher password was changed. Type the new one.' : 'There’s a new passcode. Type the newest one from your group.');
+    say(e.code === 'moved' ? MOVED : PUB ? 'The publisher password was changed. Type the new one.' : 'There’s a new passcode. Type the newest one from your group.');
   }
 }
 if (!scannedIn) look();

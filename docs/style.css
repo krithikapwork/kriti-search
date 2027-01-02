@@ -262,3 +262,4 @@ a.row{text-decoration:none;color:inherit}
 #areas{flex:none;display:flex;gap:4px;background:var(--band);padding:var(--top) max(10px,3vw) 0}#areas a{display:flex;align-items:center;justify-content:center;min-height:42px;padding:3px 14px 0;color:#fff;text-decoration:none;font-size:16px;border-bottom:3px solid transparent;opacity:.85}#areas [aria-current]{border-color:#ffd84d;font-weight:700;opacity:1}
 #areas:not([hidden])~header{--top:0px}@media(max-width:760px){#areas a{flex:1 1 auto}.reading #areas{display:none}}
 [data-app=publisher] #areas{--top:0px}
+#say a{color:var(--red);font-weight:700}
