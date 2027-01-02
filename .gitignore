@@ -3,3 +3,6 @@ private/
 *.pdf
 songs.json
 *collection*.json
+__pycache__/
+.ipynb_checkpoints/
+tools/line-up/env/
