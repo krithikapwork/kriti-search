@@ -1,6 +1,7 @@
 import { prepare, mark, sound, words } from '../search.js';
 import { makeGroups, findGroups, inOrder, hasVideo, FACETS } from '../groups.js';
 import { makeScroller } from '../scroll.js';
+import { makeShruthi } from '../shruthi.js';
 import { makePlayer, tunesOf } from '../player.js';
 import { makeSeries, beside } from '../series.js';
 import * as V from '../verses.js';
@@ -231,6 +232,7 @@ const ticks = () => { for (const i of $('list').querySelectorAll('.box1 input'))
 $('list').onchange = e => { e.target.checked ? chosen.add(e.target.value) : chosen.delete(e.target.value); drawChosen(); };
 
 // ---- A song ----
+const shruthi = makeShruthi(el); $('more').after(shruthi.button('♪ Shruthi box'));
 const roomy = matchMedia('(min-width:761px) and (min-height:560px)');
 const bar = el('div', { className: 'bar' }), sizes = el('div', { className: 'sizes' }), foot = $('foot');
 const scroller = makeScroller($('read'), store, el, on => foot.classList.toggle('rolling', on));
@@ -291,7 +293,7 @@ function show(stay) {
   if (!kinds.length) lyrics.append(el('p', { textContent: `No English words could be read for this song. They may be on page ${s.page} of the PDF.` }));
   steps.open(s[kind], ps);
   sizes.replaceChildren(el('button', { textContent: 'A−', ariaLabel: 'Smaller text', onclick: size(-2) }), el('button', { textContent: 'A+', ariaLabel: 'Larger text', onclick: size(2) }));
-  foot.replaceChildren(el('div', { id: 'nav' }, el('button', { id: 'back', textContent: 'Back', onclick: () => go('') }), scroller.start, scroller.bar, el('i'), step('Previous', -1), step('Next', 1)));
+  foot.replaceChildren(el('div', { id: 'nav' }, el('button', { id: 'back', textContent: 'Back', onclick: () => go('') }), scroller.start, shruthi.button(), scroller.bar, el('i'), step('Previous', -1), step('Next', 1)));
   const tunes = tunesOf(s); dock.hidden = false; bar.remove();
   stick.replaceChildren(...letters);
   fill(el('h2', { id: 'title', textContent: s.title }), facts, ...(run ? [el('p', { id: 'in-series', className: 'facts' }, 'Part of ', el('button', { textContent: run.name, title: 'Show all of them', onclick: () => pick(groups.byKey.get(run.key), true) }), `, ${count(run.songs.length, 'song')}`)] : []), ...(tunes.length ? [el('button', { id: 'listen', className: 'listen', textContent: '🎧 Listen to this song', hidden: player.busy, onclick: () => player.open(s) })] : []), ...(hasVideo(s) ? [el('a', { className: 'watch', href: s.video, target: '_blank', rel: 'noopener', textContent: (tunes.length ? 'Open in' : '🎧 Listen on') + ' YouTube' })] : []), el('div', { className: 'own' }, el('span', { id: 'marks' }), el('button', { id: 'copy-one', textContent: 'Copy to Kriti Search', onclick: () => openCopy([s]) })), ...(letters.length ? [stick] : []), lyrics);

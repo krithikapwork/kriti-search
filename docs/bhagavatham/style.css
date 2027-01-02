@@ -31,3 +31,6 @@
 .sloka #ribbon{margin:0 0 6px;padding:0;text-indent:0;color:var(--red);font-size:16px;font-weight:700}#ribbon button{min-height:36px;padding:0 8px;border:0;background:none;color:inherit;font:inherit;text-decoration:underline}
 @media(max-width:374px){#steps{gap:5px}#steps button{width:48px}#steps #mark{width:44px}}
 #steps .which{white-space:nowrap}@media(min-width:900px){#steps button{width:46px}#steps #mark{width:46px}#steps .which{padding:0 6px}}
+[data-app=bhagavatham] header .top{display:flex;gap:8px}header .shruthi-open[aria-pressed=true]{background:#fff;color:#2a1218}
+@media(max-width:420px){#nav{gap:4px}#nav #home,#nav #back{padding:0 7px;font-size:15px}#nav .go{width:58px;font-size:14px}#nav .step:first-of-type{min-width:40px}#nav .step:last-child{min-width:80px}#nav .shruthi-open{min-width:40px;padding:0 5px;font-size:15px}}
+@media(max-width:374px){#nav{gap:3px}#nav #home,#nav #back{padding:0 4px;font-size:14px}#nav .go{width:50px;font-size:13px}#nav .step{min-width:34px;padding:0 4px}#nav .step:last-child{min-width:60px}#nav .shruthi-open{min-width:36px;padding:0 4px;font-size:14px}}

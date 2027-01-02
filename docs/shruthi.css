@@ -1,0 +1,8 @@
+/* The shruthi box. Used by all the apps, in their own colours. */
+#shruthi .notes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0 14px}#shruthi .notes button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;min-height:58px;margin:0;border-color:var(--soft)}
+#shruthi .notes b{font-size:20px;line-height:1.2}#shruthi .notes small{font-size:13px;color:var(--soft)}#shruthi [aria-pressed=true]{background:var(--band);border-color:var(--band);color:#fff;font-weight:700}#shruthi [aria-pressed=true] small{color:#fff}
+#shruthi .firsts2,#shruthi .loud{display:flex;align-items:center;gap:8px;min-height:48px}#shruthi span{flex:0 0 96px}#shruthi .firsts2 button{margin:0;flex:1;width:auto;min-height:44px}#shruthi input[type=range]{flex:1;min-width:0;width:auto;height:44px;padding:0;border:0;margin:0;accent-color:var(--band)}#shruthi .main{margin-top:12px}
+/* It opens from the bar under a song, or from the top when no song is open. */
+#nav .shruthi-open{padding:0 6px;min-width:44px;white-space:nowrap}#nav .shruthi-open[aria-pressed=true]{background:var(--band);border-color:var(--band);color:#fff;font-weight:700}#foot.rolling .shruthi-open{display:none}
+header .links .shruthi-open{border:0;background:none;color:#fff;font-size:15px;text-decoration:underline;text-underline-offset:3px;padding:0 4px;margin:4px 0 -8px;min-height:0}header .shruthi-open[aria-pressed=true]{font-weight:700}
+.reading header .shruthi-open{display:none}@media(min-width:761px){header .links .shruthi-open{margin:0}}
