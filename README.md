@@ -112,4 +112,4 @@ A page of its own at `docs/bhagavatham/`, opened from the tabs at the top of the
 - **Members** can open it only after a publisher allows it: on that page, ☰ > **Who can open the Srimad Bhagavatham**. They then see the tab too.
 - **On the device:** one canto is fetched at a time and kept up to a limit. The one unused for longest is removed first.
 - **Recordings of the chapters** are for publishers only, even when members can read the text. On that page, ☰ > **Recordings**, paste the link to their Google Drive folder. They are matched by names such as `SK 08 AD 03` (canto 8, chapter 3), and stay in that folder. It must be shared, as a Viewer, with the Google account the script is in. Each can be up to 45 MB; where a chapter has several, the smallest is used.
-- **When each sloka starts in its recording** can be worked out on your own computer: see [tools/line-up](tools/line-up/README.md). The app doesn’t use these times yet.
+- **When each sloka starts in its recording** can be worked out on your own computer: see [tools/line-up](tools/line-up/README.md). The app then marks the sloka being chanted.
