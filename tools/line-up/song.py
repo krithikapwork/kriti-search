@@ -21,7 +21,8 @@ L.forEach(l=>{const p=document.createElement('p'),t=document.createElement('smal
 setInterval(()=>{let n=-1;L.forEach((l,i)=>{if(l.from<=a.currentTime+.25)n=i});[...box.children].forEach((p,i)=>{const on=i===n;if(on&&!p.classList.contains('now'))p.scrollIntoView({block:'center',behavior:'smooth'});p.classList.toggle('now',on)})},150)</script>"""
 
 
-AGAIN, JUMP = 3, 12  # how sure it must be that a line is sung again, or that the singer went to some other line
+AGAIN, JUMP = 8, 20  # how sure it must be that a line is sung again, or that the singer went to some other line
+HEARD = 4  # what each letter found is worth. Singing is heard faintly, and without this a line sung again can pass for one long line
 
 
 def follow(p, lines, loose=0.5):
@@ -37,9 +38,10 @@ def follow(p, lines, loose=0.5):
     cost = np.full((m, m), float(JUMP)); k = np.arange(m - 1); cost[k, k + 1] = 0; cost[k, k] = AGAIN; cost[m - 1] = 1e9  # from, to
     best = np.full(n, -1e9); start = np.full(m, -float(JUMP)); start[0] = 0; best[begins] = start + p[0, 0]
     how, came = np.zeros((frames, n), 'uint8'), np.zeros((frames, m), 'uint16')
+    worth = np.where((says != 0) & (says != ANY), HEARD, 0.0)
     for t in range(1, frames):
         leave = ends - (best[ends - 1] > best[ends]); over = best[leave][:, None] - cost; pick = over.argmax(axis=0); came[t] = leave[pick]
-        one = np.full(n, -1e9); one[1:] = best[:-1]; one[begins] = over[pick, np.arange(m)]; two = np.full(n, -1e9); two[2:] = best[:-2]; two[~skip] = -1e9
+        one = np.full(n, -1e9); one[1:] = best[:-1]; one[begins] = over[pick, np.arange(m)]; two = np.full(n, -1e9); two[2:] = best[:-2]; two[~skip] = -1e9; one += worth; two += worth
         top = best.copy(); w = one > top; top[w] = one[w]; how[t][w] = 1; w = two > top; top[w] = two[w]; how[t][w] = 2; best = top + p[t, says]
     at = ends[-1] - int(best[ends[-1] - 1] > best[ends[-1]]); out, now = [], None
     for t in range(frames - 1, -1, -1):  # back from the end, noting each time a line was sung
@@ -76,13 +78,13 @@ def main():
     if not found: sys.exit('None of these words were heard. Is it the right recording?')
     subprocess.run([FFMPEG, '-v', 'error', '-y', '-i', str(recording), '-vn', '-map_metadata', '-1', '-ac', '1', '-b:a', '64k', str(out / f'{name}.small.mp3')], check=True)
     rows, seen = [], set()
-    for f in found: rows.append({**f, 'text': lines[f['line']]['text'], 'again': f['line'] in seen}); seen.add(f['line'])
-    missed = [l['text'] for i, l in enumerate(lines) if i not in seen]
+    for f in found: t = lines[f['line']]['text']; rows.append({**f, 'text': t, 'again': t in seen}); seen.add(t)  # a refrain may be written many times
+    missed = [l['text'] for l in lines if l['text'] not in seen]
     safe = json.dumps(rows, ensure_ascii=False).replace('<', '\\u003c')
     page = out / f'{name}.html'; page.write_text(PAGE.replace('NAME', html.escape(name)).replace('SOUND', quote(f'{name}.small.mp3')).replace('LINES', safe, 1), 'utf-8')
     (out / f'{name}.json').write_text(json.dumps(rows, ensure_ascii=False, indent=1), 'utf-8')
     odd = sum(f['check'] for f in found); mean = sum(f['score'] for f in found) / len(found)
-    print(f'{sum(r["again"] for r in rows)} lines were sung again.' + (f' Not heard: {"; ".join(missed)}' if missed else ''))
+    print(f'{sum(r["again"] for r in rows)} lines are repeats.' + (f' Not heard: {"; ".join(missed)}' if missed else ''))
     print(f'{len(found) - odd} of {len(found)} look right; {odd} worth checking. Average match {mean:.2f} (0 is perfect; Bhagavatham chanting is about -0.9).')
     print(f'Open {page}'); webbrowser.open(page.as_uri())
 
