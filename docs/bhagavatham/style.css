@@ -30,3 +30,8 @@
 .tools{display:flex;flex-wrap:wrap;gap:0 8px;text-indent:0}.fix{flex:1;margin-top:8px;padding:10px 12px;border:1px solid var(--soft);border-radius:10px;background:var(--bg);font-size:16px}.sloka .fix p{padding:0;text-indent:0}.fix>div{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .fix button{flex:1 1 auto;min-height:44px;padding:0 10px;border:1px solid var(--soft);border-radius:8px;background:none;color:inherit;font:inherit;font-weight:600}.fix .main{background:var(--band);border-color:var(--band);color:#fff}.fix button:disabled{opacity:.5}.fix [role=status]:empty{display:none}.fix [hidden]{display:none}
 .fix{scroll-margin:12px}
+/* One bookmark, kept on this device. */
+#steps #mark{width:50px;font-size:18px}#steps #mark[aria-pressed=true]{background:var(--band);border-color:var(--band)}
+.sloka #ribbon{margin:0 0 6px;padding:0;text-indent:0;color:var(--red);font-size:16px;font-weight:700}#ribbon button{min-height:36px;padding:0 8px;border:0;background:none;color:inherit;font:inherit;text-decoration:underline}
+@media(max-width:374px){#steps{gap:5px}#steps button{width:48px}#steps #mark{width:44px}}
+#steps .which{white-space:nowrap}@media(min-width:900px){#steps button{width:46px}#steps #mark{width:46px}#steps .which{padding:0 6px}}

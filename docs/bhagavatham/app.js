@@ -11,7 +11,7 @@ import * as F from './find.js';
 const $ = id => document.getElementById(id), root = document.documentElement;
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const FROM = (/[?&]from=(master|publisher)\b/.exec(location.search) || [])[1] || '';
-const store = { get: k => { try { return localStorage.getItem('bh-' + k); } catch { return null; } }, clear: () => { try { for (const k of Object.keys(localStorage)) if (k.startsWith('bh-')) localStorage.removeItem(k); } catch {} }, set: (k, v) => { try { localStorage.setItem('bh-' + k, v); } catch {} } };
+const store = { get: k => { try { return localStorage.getItem('bh-' + k); } catch { return null; } }, clear: () => { try { for (const k of Object.keys(localStorage)) if (k.startsWith('bh-') && k !== 'bh-mark') localStorage.removeItem(k); } catch {} }, set: (k, v) => { try { localStorage.setItem('bh-' + k, v); } catch {} } };
 const plural = (n, one) => `${n.toLocaleString()} ${one}${n === 1 ? '' : 's'}`, mb = n => n < 1e5 ? `${Math.ceil(n / 1000)} KB` : `${(n / 1e6).toFixed(1)} MB`;
 let info = {}, pass = '', at = {}, shown = '', open = false, steps, scroller, busy = false, pair = null, sent = '';
 const mem = new Map(); // the cantos in use, until the page is closed
@@ -117,7 +117,8 @@ function draw() {
   const all = info.about.slokas;
   if (at.c && all[at.c - 1]) return list(`Canto ${at.c}: ${plural(all[at.c - 1].length, 'chapter')}`, el('li', {}, el('button', { type: 'button', onclick: () => go('home') }, el('span', { textContent: '‹ All cantos' }))),
     ...all[at.c - 1].map((n, i) => row(`${at.c}.${i + 1}`, `${at.c}.${i + 1}`, (names.get(`${at.c}.${i + 1}`) || [`Chapter ${i + 1}`]).join(' · '), plural(n, 'sloka'))));
-  list('12 cantos', ...all.map((chs, i) => row(`${i + 1}`, String(i + 1), `Canto ${i + 1}`, `${plural(chs.length, 'chapter')}, ${plural(chs.reduce((a, b) => a + b, 0), 'sloka')}`)));
+  const m = mark(), go1 = m && row(title(m), '🔖', `Continue from ${title(m)}`, [...(names.get(`${m.c}.${m.ch}`) || []), `bookmarked ${day(m.t)}`].join(' · '));
+  list('12 cantos', ...(m ? [go1] : []), ...all.map((chs, i) => row(`${i + 1}`, String(i + 1), `Canto ${i + 1}`, `${plural(chs.length, 'chapter')}, ${plural(chs.reduce((a, b) => a + b, 0), 'sloka')}`)));
 }
 let first = '';
 function found(q) {
@@ -163,7 +164,7 @@ async function chapter(top) {
   }
   $('way').replaceChildren(...backTo(), tree());
   steps.jump(n ? x0.findIndex(v => v[0] === n) + 1 : 0); if (top != null) read.scrollTop = top; // as it was left
-  if (document.activeElement !== $('q')) read.focus({ preventScroll: true }); remember();
+  pressed(); if (document.activeElement !== $('q')) read.focus({ preventScroll: true }); remember();
 }
 let x0 = [];
 const stick = el('div', { id: 'stick' }); // the letters, A− A+ and the arrows, always in view
@@ -178,8 +179,30 @@ function page(all) {
   stick.replaceChildren(pick);
   const body = el('div', { id: 'lyrics' }, ...parts, ...end);
   steps.set(x0.map(v => ({ n: v[0], line: v[s === 'sa' ? 2 : 1].split('\n').find((l, i, L) => !/(?:uvaacha|oochu|उवाच|ऊचु):?$/i.test(l) || i === L.length - 1) })), parts.map(p => [p]));
-  $('read').replaceChildren(dock, el('div', { id: 'way' }), el('h2', { textContent: name ? name.join(' · ') : `Chapter ${ch}` }), el('button', { type: 'button', id: 'listen', className: 'listen', hidden: true, onclick: () => player.open(tune(`${at.c}.${at.ch}`)) }), el('p', { id: 'tip', className: 'facts', hidden: true, textContent: 'Tap a sloka’s number to hear it from there.' }), stick, body); $('read').scrollTop = 0; steps.put(); foot(); scroller.open('bhagavatham'); player.move(tune(`${c}.${ch}`)); drawListen();
+  $('read').replaceChildren(dock, el('div', { id: 'way' }), el('h2', { textContent: name ? name.join(' · ') : `Chapter ${ch}` }), el('button', { type: 'button', id: 'listen', className: 'listen', hidden: true, onclick: () => player.open(tune(`${at.c}.${at.ch}`)) }), el('p', { id: 'tip', className: 'facts', hidden: true, textContent: 'Tap a sloka’s number to hear it from there.' }), stick, body); $('read').scrollTop = 0; steps.put(); steps.box.append(marker); was = undefined; drawMark(); foot(); scroller.open('bhagavatham'); player.move(tune(`${c}.${ch}`)); drawListen();
 }
+// The bookmark: one place, kept on this device only, for going on with the chanting another day.
+const mark = () => { try { const m = JSON.parse(store.get('mark')); return info.about.slokas[m.c - 1][m.ch - 1] >= m.n ? m : null; } catch { return null; } };
+const day = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+let was; // the bookmark before the last change, for Undo
+const reading = () => x0[Math.max(0, steps.now - 1)]?.[0]; // the sloka at the top
+const marker = el('button', { type: 'button', id: 'mark', textContent: '🔖', onclick() {
+  const n = reading(), m = mark(), same = m && m.c === at.c && m.ch === at.ch && m.n === n; was = m; if (!n) return;
+  store.set('mark', same ? '' : JSON.stringify({ c: at.c, ch: at.ch, n, t: Date.now() })); drawMark(same ? 'Bookmark removed' : ''); seen(); } });
+// Marked partway through a sloka, its note would be out of sight above.
+const seen = () => { const gap = ribbon.getBoundingClientRect().top - $('stick').getBoundingClientRect().bottom - 12; if (ribbon.isConnected && gap < 0) $('read').scrollBy({ top: gap, behavior: 'instant' }); };
+const ribbon = el('p', { id: 'ribbon', role: 'status' });
+function drawMark(text) {
+  const m = at.ch && mark(), i = m && m.c === at.c && m.ch === at.ch ? x0.findIndex(v => v[0] === m.n) : -1;
+  if (i < 0 && !text) ribbon.remove();
+  else {
+    const undo = was !== undefined ? [' ', el('button', { type: 'button', textContent: 'Undo', onclick() { store.set('mark', was ? JSON.stringify(was) : ''); was = undefined; drawMark(); } })] : [];
+    ribbon.replaceChildren(text || `🔖 Your bookmark, ${day(m.t)}`, ...undo); $('lyrics').querySelectorAll('.sloka')[i < 0 ? Math.max(0, steps.now - 1) : i].querySelector(':scope>div').prepend(ribbon);
+  }
+  pressed();
+}
+function pressed() { const m = at.ch && mark(), on = !!m && m.c === at.c && m.ch === at.ch && m.n === reading(); marker.setAttribute('aria-pressed', on); marker.title = marker.ariaLabel = on ? 'Remove the bookmark' : 'Bookmark this sloka'; }
+$('read').addEventListener('scroll', () => { requestAnimationFrame(() => { if (at.ch && shown) pressed(); }); }, { passive: true });
 // Where reading goes on the next time.
 const remember = () => { if (at.ch && shown) store.set('last', `${at.c}.${at.ch}${steps.now ? '.' + x0[steps.now - 1][0] : ''}`); };
 function beside(d, from = at) { let { c, ch } = from; const all = info.about.slokas; ch += d; if (ch < 1) { c--; ch = all[c - 1]?.length; } else if (ch > all[c - 1].length) { c++; ch = 1; } return all[c - 1] ? `${c}.${ch}` : ''; }
