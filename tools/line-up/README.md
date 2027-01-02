@@ -38,6 +38,14 @@ node to-app.mjs
 
 This writes `docs/bhagavatham/times.js`, which holds only numbers. Raise the version in `docs/bhagavatham/index.html` and `docs/bhagavatham/sw.js` by one, then commit and push. The times fit only the recording they were found in, so the app leaves them out if a chapter's recording has another length.
 
+## Trying another song
+
+```
+python song.py ../../downloads/song.mp3 ../../downloads/song.txt
+```
+
+The text file has the words in English letters, a line for each line, **in the order they are sung**: write a line again where it is sung again. Headings such as *pallavi* are passed over. It opens a page where tapping a line plays it. One voice without loud instruments works best.
+
 ## How it works
 
 1. **Text.** `text.mjs` reads the slokas from the PDF with the app's own reader.
