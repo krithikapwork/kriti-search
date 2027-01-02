@@ -1,0 +1,4 @@
+numpy
+onnxruntime
+imageio-ffmpeg
+notebook
