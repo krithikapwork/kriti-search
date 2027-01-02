@@ -257,7 +257,7 @@ function seesBhagavatham(role, props) { return role === 'publisher' || !!props.g
 function bhagavatham(ask, role, props) {
   if (!seesBhagavatham(role, props)) return reply({ ok: false, error: 'not-allowed' });
   const version = Number(props.getProperty('bhVersion') || 0);
-  if (ask.action === 'bh') return reply({ ok: true, role: role, version: version }, { about: version ? props.getProperty('bhAbout') : '' });
+  if (ask.action === 'bh') return reply({ ok: true, role: role, version: version, sees: role === 'publisher' ? !!props.getProperty('bhSees') : undefined }, { about: version ? props.getProperty('bhAbout') : '' });
   const id = version && JSON.parse(props.getProperty('bhFiles'))[Number(ask.n)];
   if (!id) return reply({ ok: false, error: 'no-canto' });
   return reply({ ok: true, version: version }, { canto: DriveApp.getFileById(id).getBlob().getDataAsString('UTF-8') });

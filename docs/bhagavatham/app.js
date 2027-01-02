@@ -13,7 +13,7 @@ let info = {}, pass = '', at = {}, shown = '', open = false, steps, scroller, bu
 const mem = new Map(); // the cantos in use, until the page is closed
 const names = new Map(); for (const x of F.NAMES) { const k = `${x.c}.${x.ch}`; names.set(k, [...(names.get(k) || []), x.name]); }
 
-$('home').href = FROM ? `../${FROM}/` : '../'; $('home').textContent = { master: '‹ Kriti Search - Master Copy', publisher: '‹ Kriti Search - Publisher' }[FROM] || '‹ Kriti Search';
+$('songs').href = FROM ? `../${FROM}/` : '../'; // the same songs page this was opened from
 const say = text => { $('say').textContent = text || ''; };
 const bar = p => { $('bar').hidden = p == null; if (p != null) $('bar').value = p; };
 
@@ -46,7 +46,7 @@ async function check() {
     return problem(e.code === 'old-script' ? 'The Srimad Bhagavatham needs the newer Kriti Search script in your Google project.' : e.code === 'not-allowed' ? 'Your publishers haven’t opened the Srimad Bhagavatham to members.' : e.friendly);
   }
   const fresh = r.version !== info.version || !info.about && r.about; if (r.version !== info.version) { mem.clear(); await K.dropCantos(); }
-  Object.assign(info, { version: r.version, about: r.about || null, role: r.role }); await K.saveInfo(info); open = true;
+  Object.assign(info, { version: r.version, about: r.about || null, role: r.role, sees: r.sees ?? info.sees }); await K.saveInfo(info); open = true; drawShare();
   if (fresh || !info.about) { shown = ''; route(); }
 }
 async function forget() { mem.clear(); await K.dropCantos(); info = { ...info, version: 0, about: null, role: '' }; await K.saveInfo(info); shown = ''; at = {}; scroller.open(null); document.body.classList.remove('reading'); welcome(); draw(); }
@@ -167,8 +167,10 @@ $('q').onkeydown = e => { if (e.key !== 'Enter') return; clearTimeout(wait); sea
 $('clear').onclick = () => { $('q').value = ''; search(); $('q').focus(); };
 
 // ---- The menu ----
+// An older script doesn't say whether it's open to members; then the choice starts empty.
+function drawShare() { $('share').hidden = !info.about; $('sees').value = info.sees === undefined ? '?' : info.sees ? '1' : ''; }
 async function openMenu(join = false) {
-  $('join').hidden = !join; $('inside').hidden = join; $('menu-title').textContent = join ? 'Sign in' : 'Menu'; if (!busy) say('');
+  $('join').hidden = !join; $('inside').hidden = join; $('menu-title').textContent = join ? 'Sign in' : 'Menu'; if (!busy) say(''); drawShare();
   const kept = await K.kept(); $('used').textContent = kept.length ? `${mb(kept.reduce((a, x) => a + x.size, 0))}: canto${kept.length > 1 ? 's' : ''} ${kept.map(x => x.n).sort((a, b) => a - b).join(', ')}` : 'Nothing yet. A canto is saved when you open it.';
   $('publish').hidden = info.role !== 'publisher';
   const a = info.about; $('now').textContent = a ? `Published: ${plural(a.slokas.reduce((s, c) => s + c.length, 0), 'chapter')}, ${plural(a.count, 'sloka')}.` : 'Nothing has been published yet.';
@@ -182,7 +184,7 @@ $('reset').onclick = async () => {
 async function job(f) { if (busy) return; busy = true; try { say(await f()); } catch (e) { if (!e.friendly) console.error(e); say(e.friendly || 'Something went wrong. Please try again.'); } finally { busy = false; bar(); } }
 $('join').onsubmit = e => { e.preventDefault(); const p = typedCode($('pass').value.trim()); if (!p) return; job(async () => {
   say('Opening…'); const had = pass; pass = p; let r; try { r = await ask('bh', p); } catch (x) { pass = had; if (x.code === 'not-allowed') x.friendly = 'Your publishers haven’t opened the Srimad Bhagavatham to members.'; throw x; }
-  Object.assign(info, { pass: p, version: r.version, about: r.about || null, role: r.role }); await K.saveInfo(info); open = true; $('pass').value = ''; $('menu').close(); route(); return ''; }); };
+  Object.assign(info, { pass: p, version: r.version, about: r.about || null, role: r.role, sees: r.sees }); await K.saveInfo(info); open = true; $('pass').value = ''; $('menu').close(); route(); return ''; }); };
 
 // ---- Publishing ----
 const friendly = text => Object.assign(new Error(text), { friendly: text });
@@ -195,7 +197,10 @@ $('send').onclick = () => job(async () => {
   for (const [c, data] of pair.cantos) { say(`Publishing canto ${c} of 12. Please keep this page open.`); bar(n++ / 12); await patiently('bh-put', { upload, n: c, data }); }
   const r = await ask('bh-done', pass, { upload, about: pair.about });
   mem.clear(); await K.dropCantos(); Object.assign(info, { version: r.version, about: pair.about }); await K.saveInfo(info); pair = null; $('send').hidden = true; $('found').textContent = ''; shown = ''; route(); await openMenu();
-  return 'Published. Publishers can read it now. Members can’t, until you open it to them: Publisher app, ☰, Members.'; });
+  return 'Published. Publishers can read it now. Members can’t, until you choose “Members too” above.'; });
+$('sees').onchange = e => { const on = e.target.value === '1'; job(async () => {
+  try { await ask('bh-see', pass, { on }); } catch (x) { drawShare(); throw x; }
+  info.sees = on; await K.saveInfo(info); return on ? 'Members can now read it. They see its tab the next time they open the app.' : 'Only publishers can open it now. It comes off members’ devices the next time they open it.'; }); };
 
 // ---- Starting ----
 const view = window.visualViewport, fit = () => { root.style.setProperty('--vt', Math.max(0, view.offsetTop) + 'px'); root.style.setProperty('--vh', view.height + 'px'); };

@@ -105,9 +105,9 @@ It shares the search, PDF and scrolling code in `docs/`. After changing any of t
 
 ## Srimad Bhagavatham
 
-A page of its own at `docs/bhagavatham/`, opened from **Open ▾** in the publisher app and the Master Copy. It finds slokas by number (`10.31.5`), by the name of a well-known part (`docs/bhagavatham/names.js`), or by their words.
+A page of its own at `docs/bhagavatham/`, opened from the tabs at the top of the publisher app and the Master Copy. It finds slokas by number (`10.31.5`), by the name of a well-known part (`docs/bhagavatham/names.js`), or by their words.
 
 - **Publishing:** on that page, ☰ > **Choose the two PDFs**, one in English letters and one in Devanagari. Both must have the same chapters and slokas.
 - **Where it is kept:** 12 files in a "Srimad Bhagavatham" folder in the publisher's Drive, apart from the songs. It uses the same Google script (`google/Code.gs`) and the same passwords.
-- **Members** can open it only after a publisher allows it: publisher app, ☰ > Members.
+- **Members** can open it only after a publisher allows it: on that page, ☰ > **Who can open the Srimad Bhagavatham**. They then see the tab too.
 - **On the device:** one canto is fetched at a time and kept up to a limit. The one unused for longest is removed first.

@@ -219,5 +219,7 @@ a.pick{color:var(--ink);font-weight:700}a.pick[hidden]{display:none}
 .firsts button{justify-content:flex-start;gap:12px;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;margin:0;padding:10px 6px}.firsts b{flex:none;min-width:24px;color:var(--red)}
 #verses [aria-current]{background:var(--band);color:#fff;border-color:var(--band)}#verses [aria-current] b{color:#fff}#verses .head{position:sticky;top:-22px;background:var(--bg);padding:10px 0;margin-top:-10px}
 #foot.rolling .step span{display:none}
-.apps{position:relative}.apps summary{list-style:none;cursor:pointer;min-height:40px;display:flex;align-items:center;padding:0 4px;font-weight:700;text-decoration:underline;text-underline-offset:3px}.apps summary::-webkit-details-marker{display:none}
-.apps div{position:absolute;right:0;top:100%;z-index:5;width:max-content;max-width:86vw;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px #0005;overflow:hidden}#where .apps a{min-height:50px;padding:0 18px;font-size:16px;text-align:left;text-decoration:none}#where .apps a+a{border-top:1px solid var(--line)}
+/* The parts of the app, as tabs at the very top: the songs, and the Srimad Bhagavatham. */
+#areas{flex:none;display:flex;gap:4px;background:var(--band);padding:var(--top) max(10px,3vw) 0}#areas a{display:flex;align-items:center;justify-content:center;min-height:42px;padding:3px 14px 0;color:#fff;text-decoration:none;font-size:16px;border-bottom:3px solid transparent;opacity:.85}#areas [aria-current]{border-color:#ffd84d;font-weight:700;opacity:1}
+#areas:not([hidden])~header{--top:0px}@media(max-width:760px){#areas a{flex:1 1 auto}.reading #areas{display:none}}
+#areas{--top:0px}

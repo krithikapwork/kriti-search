@@ -8,7 +8,8 @@ export const page = () => swap(read('index.html').replace(/<meta name="claude:se
   ['<title>Kriti Search</title>', '<meta name="robots" content="noindex,nofollow">\n<title>Kriti Search - Publisher</title>'],
   ['name="apple-mobile-web-app-title" content="Kriti Search"', 'name="apple-mobile-web-app-title" content="Kriti Publisher"'],
   ['"./style.css"', '"../style.css"'], ['"./app.js"', '"../app.js"'],
-  ['<body>', '<body>\n<div id="where"><span><b>PUBLISHER</b></span><details class="apps"><summary>Open ▾</summary><div><a href="../bhagavatham/?from=publisher">Srimad Bhagavatham</a><a href="../">Kriti Search, the members’ app</a></div></details></div>'],
+  ['<body>', '<body>\n<div id="where"><span><b>PUBLISHER</b></span><a href="../">Open the members’ app ›</a></div>'],
+  ['aria-label="Parts of the app" hidden>', 'aria-label="Parts of the app">'], ['"./bhagavatham/"', '"../bhagavatham/?from=publisher"'],
   ['<label for="pass">Passcode</label>', '<label for="pass">Publisher password</label>']);
 export const worker = () => {
   const s = read('sw.js'), list = s.match(/const FILES = \[(.*?)\];/s)[1];
