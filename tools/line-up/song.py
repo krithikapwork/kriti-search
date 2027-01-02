@@ -55,9 +55,11 @@ def follow(p, lines, loose=0.5):
             if b < m and begins[b] == at: at = int(came[t, b]); now = None
             else: at -= 1
     out.reverse(); pace = float(np.median([(x['to'] - x['from']) / len(plain(lines[x['line']]['text'])) for x in out])) if out else 1
+    before = -1
     for x in out:
         mean = sum(x['score']) / len(x['score']); usual = (x['to'] - x['from']) / len(plain(lines[x['line']]['text'])) / (pace or 1)
-        x.update({'from': round(x['from'] / 50, 2), 'to': round(x['to'] / 50, 2), 'score': round(mean, 2), 'check': bool(mean < -1.6 or not 0.4 < usual < 2.5)})
+        x.update({'from': round(x['from'] / 50, 2), 'to': round(x['to'] / 50, 2), 'score': round(mean, 2), 'check': bool(not 0.4 < usual < 2.5 or mean < -1.6 and not (x['line'] == before + 1 and 0.6 < usual < 1.7))})  # singing is often heard faintly, so a faint line is only doubted if its place or length is odd too
+        before = x['line']
     return out
 
 
