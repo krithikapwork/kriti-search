@@ -14,6 +14,8 @@ source env/bin/activate        # on Windows: env\Scripts\activate
 pip install -r requirements.txt
 ```
 
+A folder named `downloads` at the top of the repository is a good place for the recordings and the PDF: git leaves it out.
+
 **Try one chapter**, with the places of your own folder and PDF:
 
 ```
