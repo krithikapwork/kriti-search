@@ -44,7 +44,7 @@ This writes `docs/bhagavatham/times.js`, which holds only numbers. Raise the ver
 python song.py ../../downloads/song.mp3 ../../downloads/song.txt
 ```
 
-The text file has the words in English letters, a line for each line, **in the order they are sung**: write a line again where it is sung again. Headings such as *pallavi* are passed over. It opens a page where tapping a line plays it. One voice without loud instruments works best.
+The text file has the words in English letters, a line for each line, once each and in order. Lines sung again (marked ↻ on the page), and going back to the pallavi, are found by themselves. Headings such as *pallavi* are passed over. It opens a page where tapping a line plays it. One voice without loud instruments works best.
 
 ## How it works
 
