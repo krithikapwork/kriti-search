@@ -6,6 +6,7 @@ import { makeGroups, findGroups, inOrder, FACETS, hasVideo, hasAudio, withAudio 
 import { makeSeries, beside } from './series.js';
 import * as V from './verses.js';
 import { makeSteps } from './steps.js';
+import { sameLine } from './lines.js';
 import { makeScroller } from './scroll.js';
 import * as W from './who.js';
 import { compare, choose, asNew, fill, missing, take } from './compare.js';
@@ -328,22 +329,33 @@ const bar = el('div', { className: 'bar' }), sizes = el('div', { className: 'siz
 const foot = el('div', { id: 'foot' }); $('read').after(foot); // moving between songs, and auto scroll
 function arrange() {
   const title = $('title');
-  if (roomy.matches) { bar.replaceChildren(title, sizes); dock.prepend(bar); } else { bar.remove(); dock.after(title); }
-  if (letters) roomy.matches ? title.after(letters) : $('lead').after(letters);
-  if (note) roomy.matches ? aside.prepend(note) : (steps.box.isConnected ? steps.box : $('lyrics')).before(note);
-  if (!roomy.matches) (steps.box.isConnected ? steps.box : $('lyrics')).before(sizes); // below the note, right at the words
+  // On a laptop the title's line always shows, so the letters and A− A+ are in it. On a phone they are in the strip.
+  if (roomy.matches) { bar.replaceChildren(title, ...(letters ? [letters] : []), sizes); dock.prepend(bar); stick.replaceChildren(); }
+  else { bar.remove(); dock.after(title); stick.replaceChildren(...(letters ? [letters] : []), sizes); }
+  if (roomy.matches && !steps.on) stick.remove(); else $('lyrics').before(stick);
+  if (note) roomy.matches ? aside.prepend(note) : stick.before(note);
+  steps.put();
 }
 roomy.addEventListener('change', () => { if (open) { arrange(); scroller.measure(); } });
-const steps = makeSteps(el, $('read'), () => !!scroller?.playing); // from verse to verse in a long song
+const stick = el('div', { id: 'stick' });
+const steps = makeSteps(el, $('read'), () => !!scroller?.playing, stick); // from verse to verse in a long song
 const dock = el('div', { id: 'dock' }); // stays in place when a song is drawn again, so a recording plays on
 
-function show() {
+// The first line that can be read in full now, and how far down the page it is.
+let landed = null; // the line the last change of letters went to. Until the page is moved it's still the one being read, so changing back and forth doesn't drift.
+function reading(ps) {
+  if (landed && ps[landed.line] === landed.p && Math.abs($('read').scrollTop - landed.top) < 2) return landed;
+  const from = (stick.isConnected ? stick : bar).getBoundingClientRect().bottom, line = ps.findIndex(p => p && p.getBoundingClientRect().top >= from);
+  return line < 0 ? null : { line, y: ps[line].getBoundingClientRect().top };
+}
+// `stay` is the line to put where the eye already is, after changing the letters.
+function show(stay) {
   if (!ix) return;
   scroller ||= makeScroller($('read'), store, el, on => foot.classList.toggle('rolling', on));
   if (!player) {
     player = makePlayer(el, jump => { const b = $('listen'); if (b) b.hidden = player.busy; scroller.measure();
       // On a phone the player covers half the screen, so bring the words up to it.
-      if (jump && !roomy.matches && getComputedStyle(dock).position === 'sticky') $('read').scrollTop += Math.max(0, $('lyrics').getBoundingClientRect().top - dock.getBoundingClientRect().bottom - 8);
+      if (jump && !roomy.matches && getComputedStyle(dock).position === 'sticky') $('read').scrollTop += Math.max(0, $('lyrics').getBoundingClientRect().top - dock.getBoundingClientRect().bottom - stick.offsetHeight - 8);
     }, getSound);
     new ResizeObserver(() => { root.style.setProperty('--play', aside.offsetHeight + 'px'); if (player.busy && roomy.matches) $('list').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }); }).observe(aside);
     aside.append(player.box);
@@ -392,9 +404,9 @@ function show() {
   steps.open(s[kind], ps);
   const goal = target && getList(target);
   const add = goal ? [addButton(s)] : [];
-  if (goal) { add[0].className = ''; add[0].addEventListener('click', show); }
+  if (goal) { add[0].className = ''; add[0].addEventListener('click', () => show()); }
   letters?.remove(); note?.remove();
-  letters = kinds.length > 1 ? el('div', { id: 'script', role: 'group', ariaLabel: 'Letters' }, ...kinds.map(([k, name]) => { const b = el('button', { textContent: name, onclick() { store.set('kirtan-script', k); if (steps.now) verse = { id: s.id, n: steps.now, ch: 0, k: 0 }; show(); } }); b.setAttribute('aria-pressed', k === kind); return b; })) : null;
+  letters = kinds.length > 1 ? el('div', { id: 'script', role: 'group', ariaLabel: 'Letters' }, ...kinds.map(([k, name]) => { const b = el('button', { textContent: name, onclick() { if (k === kind) return; const spot = reading(ps); store.set('kirtan-script', k); show(spot && { line: sameLine(s[kind], s[k], spot.line), y: spot.y }); } }); b.setAttribute('aria-pressed', k === kind); return b; })) : null;
   sizes.replaceChildren(el('button', { textContent: 'A−', ariaLabel: 'Smaller text', onclick: size(-2) }), el('button', { textContent: 'A+', ariaLabel: 'Larger text', onclick: size(2) }));
   foot.replaceChildren(el('div', { id: 'nav' }, el('button', { id: 'back', textContent: 'Back', onclick: () => go('') }), scroller.start, scroller.bar, el('i'), ...add, step('Previous', -1), step('Next', 1)));
   dock.hidden = false; bar.remove(); // it holds the last song's title
@@ -404,7 +416,6 @@ function show() {
   const tunes = tunesOf(s);
   if (tunes.length) read.append(el('button', { id: 'listen', className: 'listen', textContent: '🎧 Listen to this song', hidden: player.busy, onclick: () => player.open(s) }));
   else if (hasVideo(s)) read.append(el('a', { className: 'watch', href: s.video, target: '_blank', rel: 'noopener', textContent: 'Listen on YouTube' }));
-  read.append(el('i', { id: 'lead', hidden: true }));
   if (mayAdd()) read.append(el('div', { className: 'own' }, el('button', { textContent: eventsOf(s).length ? `★ In ${count(eventsOf(s).length, 'folder')}` : '☆ Add to folder', onclick: () => openStar(s) }), el('button', { textContent: 'Edit song', onclick: () => editSong(s) }), el('button', { textContent: s.note || hasAudio(s) ? 'Edit note or audio' : 'Add note or audio', onclick: () => editSong(s, true) }),
     ...(s.was ? [el('p', { textContent: 'You’ve edited this song.' })] : []),
     ...((s.mine || s.was || s.note) && state.group?.sees === 'lists' && !state.lists.some(l => !l.dirty && !l.hidden && l.songs.some(x => x.id === s.id)) ? [el('p', { textContent: 'Members can’t see this song yet. Add it to a folder and publish it.' })] : [])));
@@ -419,8 +430,11 @@ function show() {
   const cats = mine.filter(g => g.facet === 'category' || g.facet === 'album');
   if (cats.length) read.append(el('div', { className: 'gap' }), el('p', { className: 'facts', textContent: 'Found in' }), el('div', { className: 'cats' }, ...cats.map(g => el('button', { textContent: g.name, onclick: () => pick(g, true) }))));
   scroller.open(s.id); player.move(s);
-  if (steps.on) steps.put($('lyrics'));
-  if (first) { if (spot && steps.on) steps.jump(verse.n); else { if (spot) first.style.scrollMarginTop = (dock.offsetHeight + 12) + 'px'; first.scrollIntoView({ block: spot ? 'start' : 'center' }); } }
+  if (stay && ps[stay.line]) {
+    const p = ps[stay.line]; read.scrollTop += p.getBoundingClientRect().top - stay.y; p.classList.add('same');
+    landed = { p, line: stay.line, y: stay.y, top: read.scrollTop };
+    $('script').querySelector('[aria-pressed=true]').focus({ preventScroll: true });
+  } else if (first) { if (spot && steps.on) steps.jump(verse.n); else { if (spot) first.style.scrollMarginTop = (dock.offsetHeight + (stick.isConnected ? stick.offsetHeight : 0) + 12) + 'px'; first.scrollIntoView({ block: spot ? 'start' : 'center' }); } }
   // After an update, carry on from the same place.
   let was = null; try { was = JSON.parse(sessionStorage.getItem(TAB + '-at')); sessionStorage.removeItem(TAB + '-at'); } catch {}
   if (was?.id === s.id) read.scrollTop = was.top;

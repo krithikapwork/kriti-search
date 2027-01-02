@@ -7,7 +7,7 @@
 [data-app=bhagavatham]>body>header,[data-app=bhagavatham]>body>main{--top:0px}
 #list .no{display:flex;gap:14px;align-items:baseline}#list .no i{font-style:normal;font-weight:700;color:var(--red);flex:none;min-width:52px;font-size:17px;font-variant-numeric:tabular-nums}#list .no>span{flex:1;color:var(--ink)}
 #list .ask{padding:14px 16px;border-top:1px solid var(--line)}#list .ask button{border:0;border-radius:10px;background:var(--band);color:#fff;font-weight:700;text-align:center;min-height:50px}
-#letters{display:flex;gap:6px;margin:12px 0 4px}#letters button{border:1px solid var(--line);border-radius:8px;background:none;padding:0 14px}#letters [aria-pressed=true]{background:var(--band);border-color:var(--band);color:#fff;font-weight:700}
+#letters{display:flex;flex:1 1 330px;gap:6px}#letters button{min-height:38px;border:1px solid var(--line);border-radius:8px;background:none;padding:0 14px}#letters [aria-pressed=true]{background:var(--band);border-color:var(--band);color:#fff;font-weight:700}
 .sloka{display:grid;grid-template-columns:2.1em 1fr;padding:12px 0;border-top:1px solid var(--line);scroll-margin-top:80px}.sloka:first-child{border-top:0}
 .sloka>b{color:var(--red);font-variant-numeric:tabular-nums}.sloka p{margin:0;padding-left:1em;text-indent:-1em}.sloka [lang=sa]+[lang=en]{margin-top:.6em}
 .sloka.here{background:var(--pick);box-shadow:-10px 0 0 var(--pick),10px 0 0 var(--pick)}

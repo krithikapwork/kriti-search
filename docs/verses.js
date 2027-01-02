@@ -42,8 +42,13 @@ export const whereIs = (text, { n, ch, k }) => { const all = verses(text).filter
 export const verseName = v => `Go to verse ${v.ch ? v.ch + '-' : ''}${v.n}: `;
 // The verses of a song long enough to need an index: numbered 1, 2, 3 and so on, ten or more, and usually five lines or longer. Otherwise none.
 export function indexed(text) {
-  const L = text.split('\n'), all = verses(text).filter(v => !v.ch);
+  const L = text.split('\n'); let all = verses(text).filter(v => !v.ch);
   if (all.length < 10 || all.some((v, i) => v.n !== i + 1)) return [];
-  const long = all.map(v => v.to - v.from + 1).sort((a, b) => a - b);
-  return long[all.length >> 1] < 5 ? [] : all.map(v => ({ ...v, line: L[v.from].replace(/^\s*\(?\d{1,3}[.)]\s*/, '').replace(/[\s*]+$/, '') }));
+  const middle = list => list.map(v => L.slice(v.from, v.to + 1).filter(l => l.trim()).length).sort((a, b) => a - b)[list.length >> 1];
+  if (middle(all) < 5) {
+    // Some books have stray blank lines inside their verses, so each is taken to go on until the next one. The last ends where it did.
+    all = all.map((v, i) => { let to = all[i + 1] ? all[i + 1].from - 1 : v.to; while (to > v.from && !L[to].trim()) to--; return { ...v, to }; });
+    if (middle(all) < 5) return [];
+  }
+  return all.map(v => ({ ...v, line: L[v.from].replace(/^\s*\(?\d{1,3}[.)]\s*/, '').replace(/[\s*]+$/, '') }));
 }

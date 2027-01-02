@@ -246,7 +246,11 @@ a.row{text-decoration:none;color:inherit}
 #picks button{background:var(--pick);border-color:var(--soft)}#picks #back-to{background:none}
 ::placeholder{color:var(--soft);opacity:1}
 /* From verse to verse in a long song. */
-#steps{position:sticky;top:0;z-index:1;clear:both;display:flex;gap:8px;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 0;margin:8px 0 10px}
+#steps{display:flex;flex:1 1 220px;gap:8px}
+/* The strip with the letters, A− A+ and the arrows, always in view. */
+#stick{position:sticky;top:0;z-index:1;clear:both;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;background:var(--bg);border-bottom:1px solid var(--line);padding:6px 0;margin:8px 0 10px;box-shadow:-12px 0 0 var(--bg),12px 0 0 var(--bg)}
+#stick .sizes{margin-left:auto}#stick .sizes button{min-height:38px;min-width:42px}#stick #script{flex:none;margin:0}#stick #script button{min-height:38px;padding:0 11px;font-size:15px}
+#lyrics .same{animation:same 2s}@keyframes same{from,50%{background:var(--hit);box-shadow:-10px 0 0 var(--hit),10px 0 0 var(--hit)}to{background:none}}
 #steps button{flex:none;width:56px;min-height:44px;border:1px solid var(--soft);border-radius:10px;background:none;font-weight:700}#steps .which{flex:1;width:auto;max-width:320px}#steps button:disabled{opacity:.35}
 .numbers{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:6px 0 12px}.numbers button{margin:0;min-height:44px;font-weight:700}
 .firsts button{justify-content:flex-start;gap:12px;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;margin:0;padding:10px 6px}.firsts b{flex:none;min-width:24px;color:var(--red)}

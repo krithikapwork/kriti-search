@@ -1,6 +1,7 @@
 // ▲ Verse 15 of 30 ▼ above the words of a long song, with an index of its verses. Also for the slokas of a chapter of the Srimad Bhagavatham.
 import { indexed } from './verses.js';
-export function makeSteps(el, read, rolling, { one = 'verse', many = 'verses', whole = 'song' } = {}) {
+// `bar` is the strip that stays in view while the words scroll, with the letters and A− A+. The arrows go in it too.
+export function makeSteps(el, read, rolling, bar, { one = 'verse', many = 'verses', whole = 'song' } = {}) {
   const One = one[0].toUpperCase() + one.slice(1);
   let all = [], now = 0, still = 0, lines = [];
   const arrow = (text, name, d) => el('button', { type: 'button', textContent: text, ariaLabel: `${name} ${one}`, title: `${name} ${one}`, onclick: () => jump(now + d) });
@@ -9,10 +10,10 @@ export function makeSteps(el, read, rolling, { one = 'verse', many = 'verses', w
   const box = el('div', { id: 'steps', role: 'group', ariaLabel: many[0].toUpperCase() + many.slice(1) }, up, middle, down);
   const list = el('dialog', { id: 'verses' }); list.setAttribute('aria-labelledby', 'verses-title'); document.body.append(list);
   list.onclick = e => { if (e.target === list) list.close(); };
-  // What already stays at the top of the page, such as the recording on a phone or the title on a laptop. This sits under it.
+  // What already stays at the top of the page, such as the recording on a phone or the title on a laptop. The strip sits under it.
   const above = () => Math.max(0, ...[...read.querySelectorAll('#dock,#dock .bar')].filter(x => getComputedStyle(x).position === 'sticky').map(x => x.offsetHeight));
-  const place = () => { box.style.top = above() + 'px'; };
-  const cover = () => above() + box.offsetHeight + 10;
+  const place = () => { bar.style.top = above() + 'px'; };
+  const cover = () => above() + bar.offsetHeight + 10;
   new ResizeObserver(place).observe(read);
   const watch = new ResizeObserver(place);
   function draw() {
@@ -54,6 +55,6 @@ export function makeSteps(el, read, rolling, { one = 'verse', many = 'verses', w
     // For a chapter: `list` has the number and first words of each sloka, and `ps` what shows it on the page.
     set(list, ps) { box.remove(); watch.disconnect(); all = list; now = 0; lines = ps; draw(); },
     // Once the page is laid out.
-    put(before) { before.before(box); for (const x of read.querySelectorAll('#dock,#dock .bar')) watch.observe(x); place(); },
+    put() { if (all.length) bar.append(box); watch.disconnect(); for (const x of read.querySelectorAll('#dock,#dock .bar')) watch.observe(x); place(); },
   };
 }

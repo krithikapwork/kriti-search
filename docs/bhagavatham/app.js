@@ -78,7 +78,7 @@ async function getSound(id, tell) {
 }
 const roomy = matchMedia('(min-width:761px) and (min-height:560px)'), aside = el('div', { id: 'aside' }), dock = el('div', { id: 'dock' }, aside);
 const player = makePlayer(el, jump => { drawListen(); scroller?.measure();
-  if (jump && !roomy.matches && getComputedStyle(dock).position === 'sticky' && $('lyrics')) $('read').scrollTop += Math.max(0, $('lyrics').getBoundingClientRect().top - dock.getBoundingClientRect().bottom - 64);
+  if (jump && !roomy.matches && getComputedStyle(dock).position === 'sticky' && $('lyrics')) $('read').scrollTop += Math.max(0, $('lyrics').getBoundingClientRect().top - dock.getBoundingClientRect().bottom - stick.offsetHeight - 8);
 }, getSound);
 aside.append(player.box); new ResizeObserver(() => root.style.setProperty('--play', aside.offsetHeight + 'px')).observe(aside);
 const follow = makeFollow(el, { read: $('read'), lyrics: () => $('lyrics'), player, steps: () => steps, scroller: () => scroller, key: () => at.ch ? `${at.c}.${at.ch}` : '', play: () => player.open(tune(`${at.c}.${at.ch}`)) });
@@ -153,6 +153,7 @@ async function chapter(top) {
   if (document.activeElement !== $('q')) read.focus({ preventScroll: true }); remember();
 }
 let x0 = [];
+const stick = el('div', { id: 'stick' }); // the letters, A− A+ and the arrows, always in view
 function page(all) {
   const { c, ch } = at, s = script(), name = names.get(`${c}.${ch}`); x0 = all.filter(v => v[0]);
   const words = (lang, text) => el('div', { lang }, ...text.split('\n').map(t => el('p', { textContent: t })));
@@ -161,9 +162,10 @@ function page(all) {
   const pick = el('div', { id: 'letters', role: 'group', ariaLabel: 'Letters' }, ...SCRIPTS.map(([k, t]) => { const b = el('button', { type: 'button', textContent: t, onclick() { const now = steps.now; store.set('script', k); page(all); shown = `${c}.${ch}${k}`; steps.jump(now); $('letters').querySelector('[aria-pressed=true]').focus({ preventScroll: true }); } }); b.setAttribute('aria-pressed', k === s); return b; }));
   const size = d => () => { const v = Math.min(36, Math.max(14, (+store.get('size') || 20) + d)); store.set('size', v); root.style.setProperty('--size', v + 'px'); };
   pick.append(el('i', { style: 'flex:1' }), el('button', { type: 'button', textContent: 'A−', ariaLabel: 'Smaller letters', onclick: size(-2) }), el('button', { type: 'button', textContent: 'A+', ariaLabel: 'Bigger letters', onclick: size(2) }));
+  stick.replaceChildren(pick);
   const body = el('div', { id: 'lyrics' }, ...parts, ...end);
   steps.set(x0.map(v => ({ n: v[0], line: v[s === 'sa' ? 2 : 1].split('\n').find((l, i, L) => !/(?:uvaacha|oochu|उवाच|ऊचु):?$/i.test(l) || i === L.length - 1) })), parts.map(p => [p]));
-  $('read').replaceChildren(dock, el('h2', { textContent: name ? name.join(' · ') : `Chapter ${ch}` }), el('p', { className: 'facts', textContent: `Canto ${c}, chapter ${ch}` }), el('button', { type: 'button', id: 'listen', className: 'listen', hidden: true, onclick: () => player.open(tune(`${at.c}.${at.ch}`)) }), el('p', { id: 'tip', className: 'facts', hidden: true, textContent: 'Tap a sloka’s number to hear it from there.' }), pick, body); $('read').scrollTop = 0; steps.put(body); foot(); scroller.open('bhagavatham'); player.move(tune(`${c}.${ch}`)); drawListen();
+  $('read').replaceChildren(dock, el('h2', { textContent: name ? name.join(' · ') : `Chapter ${ch}` }), el('p', { className: 'facts', textContent: `Canto ${c}, chapter ${ch}` }), el('button', { type: 'button', id: 'listen', className: 'listen', hidden: true, onclick: () => player.open(tune(`${at.c}.${at.ch}`)) }), el('p', { id: 'tip', className: 'facts', hidden: true, textContent: 'Tap a sloka’s number to hear it from there.' }), stick, body); $('read').scrollTop = 0; steps.put(); foot(); scroller.open('bhagavatham'); player.move(tune(`${c}.${ch}`)); drawListen();
 }
 // Where reading goes on the next time.
 const remember = () => { if (at.ch && shown) store.set('last', `${at.c}.${at.ch}${steps.now ? '.' + x0[steps.now - 1][0] : ''}`); };
@@ -186,7 +188,7 @@ function route(top) {
   scroller.open(null); document.body.classList.remove('reading'); welcome(); draw(); $('left').scrollTop = top || 0;
 }
 scroller = makeScroller($('read'), store, el, on => $('foot').classList.toggle('rolling', on)); // the same as in the songs, with one speed for the whole book
-steps = makeSteps(el, $('read'), () => scroller.playing, { one: 'sloka', many: 'slokas', whole: 'chapter' });
+steps = makeSteps(el, $('read'), () => scroller.playing, stick, { one: 'sloka', many: 'slokas', whole: 'chapter' });
 addEventListener('popstate', e => route(e.state?.top));
 // Typing goes to the results. Each further letter changes that same page, but a search something was opened from is kept for Back.
 function search() {

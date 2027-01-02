@@ -3,8 +3,8 @@ import { makeGroups, findGroups, inOrder, hasVideo, FACETS } from '../groups.js'
 import { makeScroller } from '../scroll.js';
 import { makePlayer, tunesOf } from '../player.js';
 import { makeSeries, beside } from '../series.js';
-import * as V from './verses.js';
-import { makeSteps } from './steps.js';
+import * as V from '../verses.js';
+import { makeSteps } from '../steps.js';
 import { sameLine } from '../lines.js';
 import { makeSplit } from '../split.js';
 import { load, save, clearAll, convert } from './book.js';
@@ -238,12 +238,12 @@ const aside = el('div', { id: 'aside' }), dock = el('div', { id: 'dock', hidden:
 const player = makePlayer(el, jump => {
   const b = $('listen'); if (b) b.hidden = player.busy; scroller.measure();
   // On a phone the player covers half the screen, so bring the words up to it.
-  if (jump && !roomy.matches && getComputedStyle(dock).position === 'sticky') $('read').scrollTop += Math.max(0, $('lyrics').getBoundingClientRect().top - dock.getBoundingClientRect().bottom - 8);
+  if (jump && !roomy.matches && getComputedStyle(dock).position === 'sticky') $('read').scrollTop += Math.max(0, $('lyrics').getBoundingClientRect().top - dock.getBoundingClientRect().bottom - stick.offsetHeight - 8);
 }, () => Promise.reject(new Error('no recordings here'))); // the master copy only has YouTube ones
 aside.append(player.box); $('read').append(dock);
 new ResizeObserver(() => { root.style.setProperty('--play', aside.offsetHeight + 'px'); if (player.busy && roomy.matches) $('list').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }); }).observe(aside);
 const fill = (...kids) => { for (const x of [...$('read').children]) if (x !== dock) x.remove(); $('read').append(...kids); };
-function arrange() { const t = $('title'); if (roomy.matches) { bar.replaceChildren(t, sizes); dock.prepend(bar); } else { bar.remove(); dock.after(t); if ($('script')) $('script').after(sizes); else (stick.isConnected ? stick : $('lyrics')).before(sizes); } }
+function arrange() { const t = $('title'); if (roomy.matches) { bar.replaceChildren(t, sizes); dock.prepend(bar); } else { bar.remove(); dock.after(t); stick.prepend(...($('script') ? [$('script')] : []), sizes); } if (stick.childNodes.length || steps.on) $('lyrics').before(stick); else stick.remove(); steps.put(); }
 roomy.addEventListener('change', () => { if (open) { arrange(); scroller.measure(); } });
 const stick = el('div', { id: 'stick' }); // the letters to read in, and the arrows, always in view
 const steps = makeSteps(el, $('read'), () => scroller.playing, stick); // from verse to verse in a long song
@@ -294,12 +294,11 @@ function show(stay) {
   foot.replaceChildren(el('div', { id: 'nav' }, el('button', { id: 'back', textContent: 'Back', onclick: () => go('') }), scroller.start, scroller.bar, el('i'), step('Previous', -1), step('Next', 1)));
   const tunes = tunesOf(s); dock.hidden = false; bar.remove();
   stick.replaceChildren(...letters);
-  fill(el('h2', { id: 'title', textContent: s.title }), facts, ...(run ? [el('p', { id: 'in-series', className: 'facts' }, 'Part of ', el('button', { textContent: run.name, title: 'Show all of them', onclick: () => pick(groups.byKey.get(run.key), true) }), `, ${count(run.songs.length, 'song')}`)] : []), ...(tunes.length ? [el('button', { id: 'listen', className: 'listen', textContent: '🎧 Listen to this song', hidden: player.busy, onclick: () => player.open(s) })] : []), ...(hasVideo(s) ? [el('a', { className: 'watch', href: s.video, target: '_blank', rel: 'noopener', textContent: (tunes.length ? 'Open in' : '🎧 Listen on') + ' YouTube' })] : []), el('div', { className: 'own' }, el('span', { id: 'marks' }), el('button', { id: 'copy-one', textContent: 'Copy to Kriti Search', onclick: () => openCopy([s]) })), ...(letters.length || steps.on ? [stick] : []), lyrics);
+  fill(el('h2', { id: 'title', textContent: s.title }), facts, ...(run ? [el('p', { id: 'in-series', className: 'facts' }, 'Part of ', el('button', { textContent: run.name, title: 'Show all of them', onclick: () => pick(groups.byKey.get(run.key), true) }), `, ${count(run.songs.length, 'song')}`)] : []), ...(tunes.length ? [el('button', { id: 'listen', className: 'listen', textContent: '🎧 Listen to this song', hidden: player.busy, onclick: () => player.open(s) })] : []), ...(hasVideo(s) ? [el('a', { className: 'watch', href: s.video, target: '_blank', rel: 'noopener', textContent: (tunes.length ? 'Open in' : '🎧 Listen on') + ' YouTube' })] : []), el('div', { className: 'own' }, el('span', { id: 'marks' }), el('button', { id: 'copy-one', textContent: 'Copy to Kriti Search', onclick: () => openCopy([s]) })), ...(letters.length ? [stick] : []), lyrics);
   arrange(); drawMarks();
   const cats = mine.filter(g => g.facet === 'category' || g.facet === 'album');
   if (cats.length) read.append(el('div', { className: 'gap' }), el('p', { className: 'facts', textContent: 'Found in' }), el('div', { className: 'cats' }, ...cats.map(g => el('button', { textContent: g.name, onclick: () => pick(g, true) }))));
   scroller.open(s.id); player.move(s);
-  steps.put();
   if (stay && ps[stay.line]) {
     const p = ps[stay.line]; read.scrollTop += p.getBoundingClientRect().top - stay.y; p.classList.add('same');
     landed = { p, line: stay.line, y: stay.y, top: read.scrollTop };
