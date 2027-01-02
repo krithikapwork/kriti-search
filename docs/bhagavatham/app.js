@@ -2,6 +2,8 @@
 import { ask, typedCode, ready } from '../group.js';
 import { makeSteps } from '../steps.js';
 import { makeScroller } from '../scroll.js';
+import { makePlayer } from '../player.js';
+import { audioLink } from '../edits.js';
 import * as K from './keep.js';
 import * as F from './find.js';
 const $ = id => document.getElementById(id), root = document.documentElement;
@@ -47,11 +49,38 @@ async function check() {
   }
   const fresh = r.version !== info.version || !info.about && r.about; if (r.version !== info.version) { mem.clear(); await K.dropCantos(); }
   Object.assign(info, { version: r.version, about: r.about || null, role: r.role, sees: r.sees ?? info.sees }); await K.saveInfo(info); open = true; drawShare();
+  if (r.role !== 'publisher') { if (info.sounds) { info.sounds = null; info.soundVersion = 0; await K.saveInfo(info); await K.dropSounds(); } } else if (r.sounds && r.sounds !== info.soundVersion) try { const s = (await patiently('bh-sounds', {})).sounds; await heard(r.sounds, s); } catch {}
   if (fresh || !info.about) { shown = ''; route(); }
 }
-async function forget() { mem.clear(); await K.dropCantos(); info = { ...info, version: 0, about: null, role: '' }; await K.saveInfo(info); shown = ''; at = {}; scroller.open(null); document.body.classList.remove('reading'); welcome(); draw(); }
+async function forget() { mem.clear(); player.close(); await K.dropCantos(); await K.dropSounds(); info = { ...info, version: 0, about: null, role: '', soundVersion: 0, sounds: null }; await K.saveInfo(info); shown = ''; at = {}; scroller.open(null); document.body.classList.remove('reading'); welcome(); draw(); }
 function problem(text) { $('count').textContent = text; $('list').replaceChildren(); }
 function signInFirst(text) { problem(text); $('why').textContent = text; openMenu(true); }
+
+// ---- Recordings of the chapters, for publishers only ----
+const hasSound = key => info.role === 'publisher' && info.sounds?.[key] || 0;
+async function heard(version, sounds) { await K.dropSounds(); Object.assign(info, { soundVersion: version, sounds }); await K.saveInfo(info); drawListen(); }
+const getting = new Map(); // a chapter on its way, so it's never asked for twice
+function getChapter(key, tell = () => {}) {
+  if (!getting.has(key)) { const g = { tell }; getting.set(key, g); g.come = (async () => {
+    const kept = await K.loadSound(key); if (kept) return kept;
+    const bits = []; let type = '', parts = 1;
+    for (let part = 0; part < parts; part++) { const r = await patiently('bh-sound', { chapter: key, part }); bits.push(Uint8Array.from(atob(r.data), x => x.charCodeAt(0))); type = r.type; parts = r.parts; g.tell(Math.round((part + 1) / parts * 100)); }
+    const blob = new Blob(bits, { type }); await K.saveSound(key, type, await blob.arrayBuffer()); return blob;
+  })().finally(() => getting.delete(key)); } else getting.get(key).tell = tell;
+  return getting.get(key).come;
+}
+const keyOf = id => id.replace('bhagavatham-', '').replace('-', '.'), tune = key => ({ id: key, video: hasSound(key) ? audioLink('bhagavatham-' + key.replace('.', '-')) : '' });
+async function getSound(id, tell) {
+  const key = keyOf(id), blob = await getChapter(key, tell), [c, ch] = key.split('.').map(Number), to = beside(1, { c, ch });
+  if (to && hasSound(to) && hasSound(to) < 8e6) getChapter(to).catch(() => {}); // the next one is fetched meanwhile, if it's small
+  return blob;
+}
+const roomy = matchMedia('(min-width:761px) and (min-height:560px)'), aside = el('div', { id: 'aside' }), dock = el('div', { id: 'dock' }, aside);
+const player = makePlayer(el, jump => { drawListen(); scroller?.measure();
+  if (jump && !roomy.matches && getComputedStyle(dock).position === 'sticky' && $('lyrics')) $('read').scrollTop += Math.max(0, $('lyrics').getBoundingClientRect().top - dock.getBoundingClientRect().bottom - 64);
+}, getSound);
+aside.append(player.box); new ResizeObserver(() => root.style.setProperty('--play', aside.offsetHeight + 'px')).observe(aside);
+function drawListen() { const b = $('listen'), size = at.ch && hasSound(`${at.c}.${at.ch}`); if (b) { b.hidden = !size || player.busy; b.textContent = `🎧 Listen to this chapter${size ? ' · ' + mb(size) : ''}`; } }
 
 // ---- The left side: cantos, chapters, or what was found ----
 const row = (to, no, title, sub, line) => { const b = el('button', { type: 'button', className: 'no', onclick: () => go(to) }, el('i', { textContent: no }), el('span', {}, el('b', { textContent: title }), ...(line ? [el('span', { className: 'ln', textContent: line })] : []), ...(sub ? [el('span', { textContent: sub })] : []))); if (at.ch && to === `${at.c}.${at.ch}`) b.setAttribute('aria-current', 'true'); return el('li', {}, b); };
@@ -132,11 +161,11 @@ function page(all) {
   pick.append(el('i', { style: 'flex:1' }), el('button', { type: 'button', textContent: 'A−', ariaLabel: 'Smaller letters', onclick: size(-2) }), el('button', { type: 'button', textContent: 'A+', ariaLabel: 'Bigger letters', onclick: size(2) }));
   const body = el('div', { id: 'lyrics' }, ...parts, ...end);
   steps.set(x0.map(v => ({ n: v[0], line: v[s === 'sa' ? 2 : 1].split('\n').find((l, i, L) => !/(?:uvaacha|oochu|उवाच|ऊचु):?$/i.test(l) || i === L.length - 1) })), parts.map(p => [p]));
-  $('read').replaceChildren(el('h2', { textContent: name ? name.join(' · ') : `Chapter ${ch}` }), el('p', { className: 'facts', textContent: `Canto ${c}, chapter ${ch}` }), pick, body); $('read').scrollTop = 0; steps.put(body); foot(); scroller.open('bhagavatham');
+  $('read').replaceChildren(dock, el('h2', { textContent: name ? name.join(' · ') : `Chapter ${ch}` }), el('p', { className: 'facts', textContent: `Canto ${c}, chapter ${ch}` }), el('button', { type: 'button', id: 'listen', className: 'listen', hidden: true, onclick: () => player.open(tune(`${at.c}.${at.ch}`)) }), pick, body); $('read').scrollTop = 0; steps.put(body); foot(); scroller.open('bhagavatham'); player.move(tune(`${c}.${ch}`)); drawListen();
 }
 // Where reading goes on the next time.
 const remember = () => { if (at.ch && shown) store.set('last', `${at.c}.${at.ch}${steps.now ? '.' + x0[steps.now - 1][0] : ''}`); };
-function beside(d) { let { c, ch } = at; const all = info.about.slokas; ch += d; if (ch < 1) { c--; ch = all[c - 1]?.length; } else if (ch > all[c - 1].length) { c++; ch = 1; } return all[c - 1] ? `${c}.${ch}` : ''; }
+function beside(d, from = at) { let { c, ch } = from; const all = info.about.slokas; ch += d; if (ch < 1) { c--; ch = all[c - 1]?.length; } else if (ch > all[c - 1].length) { c++; ch = 1; } return all[c - 1] ? `${c}.${ch}` : ''; }
 function foot() {
   const step = (d, text) => { const to = beside(d); return el('button', { type: 'button', className: 'step', textContent: text, ariaLabel: d < 0 ? 'Previous chapter' : 'Next chapter', disabled: !to, onclick: () => go(to, true) }); };
   $('foot').replaceChildren(el('div', { id: 'nav' }, el('button', { type: 'button', id: 'home', textContent: 'Home', onclick: () => go('home') }), el('button', { type: 'button', id: 'back', textContent: 'Back', disabled: !history.state?.i, onclick: back }), scroller.start, scroller.bar, el('i'), step(-1, '‹'), step(1, 'Next ›')));
@@ -170,8 +199,9 @@ $('clear').onclick = () => { $('q').value = ''; search(); $('q').focus(); };
 // An older script doesn't say whether it's open to members; then the choice starts empty.
 function drawShare() { $('share').hidden = !info.about; $('sees').value = info.sees === undefined ? '?' : info.sees ? '1' : ''; }
 async function openMenu(join = false) {
-  $('join').hidden = !join; $('inside').hidden = join; $('menu-title').textContent = join ? 'Sign in' : 'Menu'; if (!busy) say(''); drawShare();
+  $('join').hidden = !join; $('inside').hidden = join; $('menu-title').textContent = join ? 'Sign in' : 'Menu'; if (!busy) say(''); drawShare(); drawHear();
   const kept = await K.kept(); $('used').textContent = kept.length ? `${mb(kept.reduce((a, x) => a + x.size, 0))}: canto${kept.length > 1 ? 's' : ''} ${kept.map(x => x.n).sort((a, b) => a - b).join(', ')}` : 'Nothing yet. A canto is saved when you open it.';
+  const sounds = await K.keptSounds(); if (sounds.length) $('used').textContent += `. ${plural(sounds.length, 'recording')}, ${mb(sounds.reduce((a, x) => a + x.size, 0))}`;
   $('publish').hidden = info.role !== 'publisher';
   const a = info.about; $('now').textContent = a ? `Published: ${plural(a.slokas.reduce((s, c) => s + c.length, 0), 'chapter')}, ${plural(a.count, 'sloka')}.` : 'Nothing has been published yet.';
   if (!$('menu').open) $('menu').showModal();
@@ -179,12 +209,12 @@ async function openMenu(join = false) {
 $('update').onclick = () => openMenu(!pass); $('close').onclick = () => $('menu').close(); $('menu').onclick = e => { if (e.target === $('menu')) $('menu').close(); };
 $('show-pass').onchange = e => { $('pass').type = e.target.checked ? 'text' : 'password'; };
 $('reset').onclick = async () => {
-  await K.dropCantos(); store.clear(); mem.clear(); wide = false; shown = ''; $('q').value = ''; root.style.removeProperty('--size'); history.replaceState({ i: 0 }, '', '#1.1'); await route(); await openMenu(); say('Done. Everything is back to how it was at first.');
+  player.close(); await K.dropSounds(); await K.dropCantos(); store.clear(); mem.clear(); wide = false; shown = ''; $('q').value = ''; root.style.removeProperty('--size'); history.replaceState({ i: 0 }, '', '#1.1'); await route(); await openMenu(); say('Done. Everything is back to how it was at first.');
 };
 async function job(f) { if (busy) return; busy = true; try { say(await f()); } catch (e) { if (!e.friendly) console.error(e); say(e.friendly || 'Something went wrong. Please try again.'); } finally { busy = false; bar(); } }
 $('join').onsubmit = e => { e.preventDefault(); const p = typedCode($('pass').value.trim()); if (!p) return; job(async () => {
   say('Opening…'); const had = pass; pass = p; let r; try { r = await ask('bh', p); } catch (x) { pass = had; if (x.code === 'not-allowed') x.friendly = 'Your publishers haven’t opened the Srimad Bhagavatham to members.'; throw x; }
-  Object.assign(info, { pass: p, version: r.version, about: r.about || null, role: r.role, sees: r.sees }); await K.saveInfo(info); open = true; $('pass').value = ''; $('menu').close(); route(); return ''; }); };
+  Object.assign(info, { pass: p, version: r.version, about: r.about || null, role: r.role, sees: r.sees }); await K.saveInfo(info); open = true; $('pass').value = ''; $('menu').close(); route(); if (r.sounds) check(); return ''; }); };
 
 // ---- Publishing ----
 const friendly = text => Object.assign(new Error(text), { friendly: text });
@@ -202,6 +232,17 @@ $('sees').onchange = e => { const on = e.target.value === '1'; job(async () => {
   try { await ask('bh-see', pass, { on }); } catch (x) { drawShare(); throw x; }
   info.sees = on; await K.saveInfo(info); return on ? 'Members can now read it. They see its tab the next time they open the app.' : 'Only publishers can open it now. It comes off members’ devices the next time they open it.'; }); };
 
+function drawHear() {
+  $('hear').hidden = !info.about; const s = info.sounds, all = info.about?.slokas || []; if (!s) { $('heard').textContent = 'Publishers can listen to the chapters. Members never can, even when they can read it.'; return; }
+  const none = all.map((chs, i) => [i + 1, chs.filter((_, k) => !s[`${i + 1}.${k + 1}`]).length, chs.length]).filter(x => x[1]);
+  $('heard').textContent = `Found for ${Object.keys(s).length} of ${plural(all.reduce((t, c) => t + c.length, 0), 'chapter')}.` + (none.length ? ' Missing: ' + none.map(([c, n, of]) => `canto ${c}${n < of ? ` (${n})` : ''}`).join(', ') + '.' : '') + ' Members can’t hear them.';
+}
+const TROUBLE = { 'no-folder': 'Google couldn’t open that folder. In Drive, share it as a Viewer with the Google account your Kriti Search script is in, then try again.', 'no-sounds': 'No recordings were found there. Their names need the canto and chapter, such as “SK 08 AD 03”.' };
+$('hear').onsubmit = e => { e.preventDefault(); const link = $('folder').value.trim(), id = /\/folders\/([\w-]{10,})/.exec(link)?.[1], key = /[?&]resourcekey=([\w-]+)/.exec(link)?.[1]; job(async () => {
+  if (!id) throw friendly('Paste the link to a folder: in Google Drive, open the folder’s menu, then Share, then Copy link.');
+  say('Looking through the folder. This can take a minute or two…'); let r; try { r = await ask('bh-folder', pass, { id, key }); } catch (x) { x.friendly = TROUBLE[x.code] || x.friendly; throw x; }
+  await heard(r.version, r.sounds); $('folder').value = ''; drawHear(); return 'Done.' + (r.big ? ` ${plural(r.big, 'recording')} over 45 MB can’t be used.` : ''); }); };
+
 // ---- Starting ----
 const view = window.visualViewport, fit = () => { root.style.setProperty('--vt', Math.max(0, view.offsetTop) + 'px'); root.style.setProperty('--vh', view.height + 'px'); };
 if (view) { view.addEventListener('resize', fit); view.addEventListener('scroll', fit); fit(); }
@@ -215,4 +256,4 @@ $('newer').onclick = () => location.reload();
 info = await K.loadInfo(); open = !!info.about; route();
 if (ready) await check();
 addEventListener('pagehide', remember);
-document.addEventListener('visibilitychange', () => { if (document.hidden) remember(); else if (!busy && !scroller.playing) check(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) remember(); else if (!busy && !scroller.playing && !player.playing) check(); });

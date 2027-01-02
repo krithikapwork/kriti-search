@@ -31,10 +31,11 @@
 <form id="join" hidden><p id="why"></p><label for="pass">Passcode or publisher password</label><input id="pass" type="password" autocomplete="current-password" autocapitalize="off"><label class="tick"><input id="show-pass" type="checkbox"> Show what I type</label><button class="main">Open</button></form>
 <div id="inside">
 <div id="space"><h3>Saved on this device</h3><p id="used"></p><button id="reset">Clear saved pages and settings</button><p class="small">Everything goes back to how it was at first. You stay signed in, and pages are saved again as you read.</p></div>
-<div id="publish" hidden><h3>For publishers</h3><div id="share" hidden><label for="sees">Who can open the Srimad Bhagavatham</label><select id="sees"><option value="?" hidden>Choose…</option><option value="">Publishers only</option><option value="1">Members too</option></select></div><p id="now"></p><label class="pick"><span>Choose the two PDFs, English and Sanskrit</span><input id="file" type="file" accept="application/pdf,.pdf" multiple></label><p id="found"></p><button id="send" class="main" hidden>Publish to the server</button></div>
+<div id="publish" hidden><h3>For publishers</h3><div id="share" hidden><label for="sees">Who can open the Srimad Bhagavatham</label><select id="sees"><option value="?" hidden>Choose…</option><option value="">Publishers only</option><option value="1">Members too</option></select></div><p id="now"></p><label class="pick"><span>Choose the two PDFs, English and Sanskrit</span><input id="file" type="file" accept="application/pdf,.pdf" multiple></label><p id="found"></p><button id="send" class="main" hidden>Publish to the server</button>
+<form id="hear" hidden><label for="folder">Recordings, for publishers only</label><p id="heard" class="small"></p><input id="folder" type="text" inputmode="url" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Link to the Google Drive folder"><button>Find the recordings</button></form></div>
 </div>
 <p id="say" role="status"></p><progress id="bar" max="1" hidden></progress>
-<p id="ver" class="small">App version 3</p>
+<p id="ver" class="small">App version 4</p>
 </dialog>
 <script type="module" src="./app.js"></script>
 </body>

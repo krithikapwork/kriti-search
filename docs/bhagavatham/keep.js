@@ -43,6 +43,19 @@ export async function saveCanto(n, canto) {
   } catch {} // no room: it is still shown, and fetched again next time
 }
 export const dropCantos = () => turn(() => tx('readwrite', s => { for (let n = 1; n <= 12; n++) s.delete('canto:' + n); return s.delete('kept'); })).catch(() => {});
+// Recordings are kept apart from the cantos, with room of their own. Only publishers have them.
+const SOUND_ROOM = 60e6;
+export const keptSounds = async () => (await get('sounds') || []).sort((a, b) => b.used - a.used); // [{ n: '10.31', size, used }]
+export async function loadSound(n) {
+  try { const x = await get('sound:' + n); if (!x) return null; turn(async () => { const list = await keptSounds(), mine = list.find(k => k.n === n); if (mine) { mine.used = Date.now(); await put('sounds', list); } }); return new Blob([x.bytes], { type: x.type }); } catch { return null; }
+}
+export async function saveSound(n, type, bytes) {
+  try {
+    await turn(async () => { const list = [{ n, size: bytes.byteLength, used: Date.now() }, ...(await keptSounds()).filter(k => k.n !== n)], stay = fits(list, SOUND_ROOM);
+      await tx('readwrite', s => { for (const x of list) if (!stay.includes(x)) s.delete('sound:' + x.n); s.put({ type, bytes }, 'sound:' + n); return s.put(stay, 'sounds'); }); });
+  } catch {}
+}
+export const dropSounds = () => turn(async () => { const all = await keptSounds(); await tx('readwrite', s => { for (const x of all) s.delete('sound:' + x.n); return s.delete('sounds'); }); }).catch(() => {});
 export const dropAll = () => tx('readwrite', s => s.clear()).catch(() => {});
 
 // The sign-in of the app this was opened from, so nobody types it twice. Publishers' comes first, except for the members' app.

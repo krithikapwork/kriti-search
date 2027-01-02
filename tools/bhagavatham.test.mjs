@@ -45,3 +45,19 @@ test('the script keeps it apart from the songs, and from members until it is ope
   put('b'.repeat(16)); assert.ok(P({ action: 'bh-canto', n: 1 }).canto[1][0][1] === 'first'); P({ action: 'bh-done', upload: 'b'.repeat(16), about }); assert.equal(P({ action: 'bh' }).version, 2);
   assert.equal(Object.values(g.files).filter(f => /^canto-/.test(f.name) && !f.trashed).length, 12); assert.deepEqual(Object.values(g.folders).sort(), ['Srimad Bhagavatham']);
 });
+test('recordings of the chapters are found by their names, and only publishers get them', () => {
+  const g = fakeGoogle('publisher-secret'), ask = (pass, o) => JSON.parse(g.post(JSON.stringify({ pass, ...o }))), P = o => ask('publisher-secret', o), U = o => ask('kirtan4321', o), upload = 'c'.repeat(16), root = 'shared-recordings', link = { action: 'bh-folder', id: root, key: 'key-1' };
+  P({ action: 'passcode', passcode: 'kirtan4321' }); assert.equal(P(link).error, 'bad-request'); // the text comes first
+  for (let n = 1; n <= 12; n++) P({ action: 'bh-put', upload, n, data: { 1: [[1, 'a', 'b']] } }); P({ action: 'bh-done', upload, about }); P({ action: 'bh-see', on: true });
+  const put = (id, name, size, folder = root, mime = 'audio/mpeg') => { g.files[id] = { name, mime, folder, bytes: Buffer.alloc(size, id) }; }; g.inside['d-small'] = root;
+  assert.equal(P(link).error, 'no-sounds');
+  put('a', '157 SBM SK 08 AD 03.mp3', 900); put('b', '205 SBM SK 10  AD 03.mp3', 900); put('c', '003_SBM_SK_10__AD_03.mp3', 90, 'd-small'); put('d', 'SBM SK 13 AD 01.mp3', 9); put('e', 'SBM SK 08 AD 04.pdf', 9, root, 'application/pdf'); put('f', 'SBM SK 01 AD 02.mp3', 17e6); put('g', 'SBM SK 01 AD 03.mp3', 45e6 + 1); put('h', 'other.mp3', 9);
+  const r = P(link); assert.deepEqual(r.sounds, { '8.3': 900, '10.3': 90, '1.2': 17e6 }); assert.equal(r.big, 1); assert.equal(P({ action: 'bh' }).sounds, 1); assert.deepEqual(P({ action: 'bh-sounds' }).sounds, r.sounds);
+  assert.equal(Buffer.from(P({ action: 'bh-sound', chapter: '10.3' }).data, 'base64').toString(), 'c'.repeat(90));
+  assert.deepEqual([0, 1, 2].map(part => { const x = P({ action: 'bh-sound', chapter: '1.2', part }); return [x.parts, Buffer.from(x.data, 'base64').length]; }), [[3, 8e6], [3, 8e6], [3, 1e6]]);
+  assert.equal(P({ action: 'bh-sound', chapter: '9.9' }).error, 'no-audio');
+  // Members read the text, and learn nothing of the recordings.
+  const m = U({ action: 'bh' }); assert.ok(m.ok); assert.ok(!('sounds' in m)); assert.ok(!/recording|sound/i.test(JSON.stringify(U({ action: 'get' }))));
+  for (const o of [link, { action: 'bh-sounds' }, { action: 'bh-sound', chapter: '10.3' }]) assert.equal(U(o).error, 'not-allowed'); assert.equal(U({ action: 'audio', id: 'c' }).error, 'no-audio');
+  assert.equal(P({ ...link, key: 'wrong' }).error, 'no-folder'); assert.equal(P({ action: 'bh' }).sounds, 1); assert.equal(P(link).version, 2); assert.equal(Object.values(g.files).filter(f => f.name === 'recordings.json' && !f.trashed).length, 1);
+});

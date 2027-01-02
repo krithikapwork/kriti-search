@@ -25,6 +25,9 @@ function doPost(e) {
     if (ask.action === 'bh' || ask.action === 'bh-canto') return bhagavatham(ask, role, fast);
     if (role !== 'publisher') return reply({ ok: false, error: 'not-allowed' });
     if (ask.action === 'who') return reply({ ok: true, who: who(props) });
+    if (ask.action === 'bh-folder') return findSounds(ask, props);
+    if (ask.action === 'bh-sounds') return reply({ ok: true, sounds: soundSizes(props) });
+    if (ask.action === 'bh-sound') return chapterSound(ask, props);
 
     const lock = LockService.getScriptLock();
     lock.waitLock(20000);
@@ -257,7 +260,7 @@ function seesBhagavatham(role, props) { return role === 'publisher' || !!props.g
 function bhagavatham(ask, role, props) {
   if (!seesBhagavatham(role, props)) return reply({ ok: false, error: 'not-allowed' });
   const version = Number(props.getProperty('bhVersion') || 0);
-  if (ask.action === 'bh') return reply({ ok: true, role: role, version: version, sees: role === 'publisher' ? !!props.getProperty('bhSees') : undefined }, { about: version ? props.getProperty('bhAbout') : '' });
+  if (ask.action === 'bh') return reply({ ok: true, role: role, version: version, sees: role === 'publisher' ? !!props.getProperty('bhSees') : undefined, sounds: role === 'publisher' ? Number(props.getProperty('bhSoundVersion') || 0) : undefined }, { about: version ? props.getProperty('bhAbout') : '' });
   const id = version && JSON.parse(props.getProperty('bhFiles'))[Number(ask.n)];
   if (!id) return reply({ ok: false, error: 'no-canto' });
   return reply({ ok: true, version: version }, { canto: DriveApp.getFileById(id).getBlob().getDataAsString('UTF-8') });
@@ -285,6 +288,38 @@ function finishBhagavatham(ask, props) {
   return reply({ ok: true, version: version });
 }
 function trash(files) { Object.keys(files).forEach(k => { try { DriveApp.getFileById(files[k]).setTrashed(true); } catch (err) { console.error(err); } }); }
+
+// Recordings of its chapters, for publishers only: members are refused them, and never told they exist.
+// They stay in the publisher's own folder, and are known by names such as "157 SBM SK 08 AD 03.mp3" for canto 8, chapter 3.
+const MOST_CHAPTER = 45e6; // bytes. Google lets a script read files up to 50 MB.
+function findSounds(ask, props) {
+  const id = String(ask.id || ''), about = JSON.parse(props.getProperty('bhAbout') || 'null'), had = props.getProperty('bhFolder');
+  if (!/^[\w-]{10,}$/.test(id) || !about || !had) return reply({ ok: false, error: 'bad-request' });
+  const found = {}; let big = 0;
+  const look = (folder, deep) => {
+    const files = folder.getFiles();
+    while (files.hasNext()) {
+      const f = files.next(), m = /SK[\s_]*(\d{1,2})[\s_]+AD[\s_]*(\d{1,3})/i.exec(f.getName()); if (!m) continue;
+      const c = Number(m[1]), ch = Number(m[2]), key = c + '.' + ch; if (!(about.slokas[c - 1] || [])[ch - 1] || !audioType(f)) continue;
+      const size = f.getSize(); if (size > MOST_CHAPTER) { big++; continue; }
+      if (!found[key] || size < found[key][1]) found[key] = [f.getId(), size]; // the smallest copy of a chapter starts soonest
+    }
+    if (deep) { const inside = folder.getFolders(); while (inside.hasNext()) look(inside.next(), deep - 1); }
+  };
+  try { look(ask.key ? DriveApp.getFolderByIdAndResourceKey(id, String(ask.key)) : DriveApp.getFolderById(id), 2); } catch (err) { console.error(err); return reply({ ok: false, error: 'no-folder' }); }
+  if (!Object.keys(found).length) return reply({ ok: false, error: 'no-sounds' });
+  const old = props.getProperty('bhSounds'), version = Number(props.getProperty('bhSoundVersion') || 0) + 1;
+  props.setProperty('bhSounds', DriveApp.getFolderById(had).createFile('recordings.json', JSON.stringify(found), 'application/json').getId()); props.setProperty('bhSoundVersion', String(version));
+  if (old) trash([old]);
+  return reply({ ok: true, version: version, sounds: soundSizes(props), big: big });
+}
+function allSounds(props) { const id = props.getProperty('bhSounds'); return id ? JSON.parse(DriveApp.getFileById(id).getBlob().getDataAsString('UTF-8')) : {}; }
+function soundSizes(props) { const all = allSounds(props), out = {}; Object.keys(all).forEach(k => { out[k] = all[k][1]; }); return out; }
+function chapterSound(ask, props) {
+  const one = allSounds(props)[String(ask.chapter || '')]; if (!one) return reply({ ok: false, error: 'no-audio' });
+  let file; try { file = DriveApp.getFileById(one[0]); } catch (err) { return reply({ ok: false, error: 'no-audio' }); }
+  return sendPart(file, ask);
+}
 
 // Recordings. Each one is copied into an "Audio" folder inside "Kriti Search App", and only those copies are ever sent out.
 const MOST = 25e6, PART = 8e6; // bytes: the biggest recording, and how much is sent at a time
@@ -321,6 +356,9 @@ function audio(ask, props) {
   if (!props.getProperty('audio:' + id)) return reply({ ok: false, error: 'no-audio' });
   let file; try { file = DriveApp.getFileById(id); if (file.isTrashed()) file = null; } catch (err) { file = null; }
   if (!file) return reply({ ok: false, error: 'no-audio' });
+  return sendPart(file, ask);
+}
+function sendPart(file, ask) {
   const bytes = file.getBlob().getBytes(), parts = Math.max(1, Math.ceil(bytes.length / PART)), part = Math.min(parts - 1, Math.max(0, Number(ask.part) || 0));
   return reply({ ok: true, type: audioType(file), parts: parts, data: Utilities.base64Encode(parts === 1 ? bytes : bytes.slice(part * PART, (part + 1) * PART)) });
 }
