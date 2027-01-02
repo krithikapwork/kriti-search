@@ -1,6 +1,6 @@
 // Keeps the page itself available offline: newest version when online, saved copy when not. The cantos are kept apart from it: see keep.js.
-const MINE = 'kriti-bhagavatham-', CACHE = MINE + '4';
-const FILES = ['./', 'app.js', 'style.css', 'keep.js', 'find.js', 'names.js', 'manifest.webmanifest', ...['style.css', 'group.js', 'config.js', 'steps.js', 'scroll.js', 'player.js', 'edits.js', 'own.js', 'verses.js', 'series.js', 'search.js', 'icons/icon-48.png', 'icons/icon-192.png'].map(f => '../' + f)];
+const MINE = 'kriti-bhagavatham-', CACHE = MINE + '5';
+const FILES = ['./', 'app.js', 'style.css', 'keep.js', 'find.js', 'names.js', 'follow.js', 'times.js', 'manifest.webmanifest', ...['style.css', 'group.js', 'config.js', 'steps.js', 'scroll.js', 'player.js', 'edits.js', 'own.js', 'verses.js', 'series.js', 'search.js', 'icons/icon-48.png', 'icons/icon-192.png'].map(f => '../' + f)];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith(MINE) && k !== CACHE).map(k => caches.delete(k)))).then(() => clients.claim())));
 self.addEventListener('fetch', e => {

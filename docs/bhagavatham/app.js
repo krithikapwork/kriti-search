@@ -4,6 +4,7 @@ import { makeSteps } from '../steps.js';
 import { makeScroller } from '../scroll.js';
 import { makePlayer } from '../player.js';
 import { audioLink } from '../edits.js';
+import { makeFollow } from './follow.js';
 import * as K from './keep.js';
 import * as F from './find.js';
 const $ = id => document.getElementById(id), root = document.documentElement;
@@ -80,7 +81,8 @@ const player = makePlayer(el, jump => { drawListen(); scroller?.measure();
   if (jump && !roomy.matches && getComputedStyle(dock).position === 'sticky' && $('lyrics')) $('read').scrollTop += Math.max(0, $('lyrics').getBoundingClientRect().top - dock.getBoundingClientRect().bottom - 64);
 }, getSound);
 aside.append(player.box); new ResizeObserver(() => root.style.setProperty('--play', aside.offsetHeight + 'px')).observe(aside);
-function drawListen() { const b = $('listen'), size = at.ch && hasSound(`${at.c}.${at.ch}`); if (b) { b.hidden = !size || player.busy; b.textContent = `🎧 Listen to this chapter${size ? ' · ' + mb(size) : ''}`; } }
+const follow = makeFollow(el, { read: $('read'), lyrics: () => $('lyrics'), player, steps: () => steps, scroller: () => scroller, key: () => at.ch ? `${at.c}.${at.ch}` : '', play: () => player.open(tune(`${at.c}.${at.ch}`)) });
+function drawListen() { const b = $('listen'), size = at.ch && hasSound(`${at.c}.${at.ch}`); if (b) { b.hidden = !size || player.busy; b.textContent = `🎧 Listen to this chapter${size ? ' · ' + mb(size) : ''}`; } if (b) follow.dress(!!size); }
 
 // ---- The left side: cantos, chapters, or what was found ----
 const row = (to, no, title, sub, line) => { const b = el('button', { type: 'button', className: 'no', onclick: () => go(to) }, el('i', { textContent: no }), el('span', {}, el('b', { textContent: title }), ...(line ? [el('span', { className: 'ln', textContent: line })] : []), ...(sub ? [el('span', { textContent: sub })] : []))); if (at.ch && to === `${at.c}.${at.ch}`) b.setAttribute('aria-current', 'true'); return el('li', {}, b); };
@@ -161,7 +163,7 @@ function page(all) {
   pick.append(el('i', { style: 'flex:1' }), el('button', { type: 'button', textContent: 'A−', ariaLabel: 'Smaller letters', onclick: size(-2) }), el('button', { type: 'button', textContent: 'A+', ariaLabel: 'Bigger letters', onclick: size(2) }));
   const body = el('div', { id: 'lyrics' }, ...parts, ...end);
   steps.set(x0.map(v => ({ n: v[0], line: v[s === 'sa' ? 2 : 1].split('\n').find((l, i, L) => !/(?:uvaacha|oochu|उवाच|ऊचु):?$/i.test(l) || i === L.length - 1) })), parts.map(p => [p]));
-  $('read').replaceChildren(dock, el('h2', { textContent: name ? name.join(' · ') : `Chapter ${ch}` }), el('p', { className: 'facts', textContent: `Canto ${c}, chapter ${ch}` }), el('button', { type: 'button', id: 'listen', className: 'listen', hidden: true, onclick: () => player.open(tune(`${at.c}.${at.ch}`)) }), pick, body); $('read').scrollTop = 0; steps.put(body); foot(); scroller.open('bhagavatham'); player.move(tune(`${c}.${ch}`)); drawListen();
+  $('read').replaceChildren(dock, el('h2', { textContent: name ? name.join(' · ') : `Chapter ${ch}` }), el('p', { className: 'facts', textContent: `Canto ${c}, chapter ${ch}` }), el('button', { type: 'button', id: 'listen', className: 'listen', hidden: true, onclick: () => player.open(tune(`${at.c}.${at.ch}`)) }), el('p', { id: 'tip', className: 'facts', hidden: true, textContent: 'Tap a sloka’s number to hear it from there.' }), pick, body); $('read').scrollTop = 0; steps.put(body); foot(); scroller.open('bhagavatham'); player.move(tune(`${c}.${ch}`)); drawListen();
 }
 // Where reading goes on the next time.
 const remember = () => { if (at.ch && shown) store.set('last', `${at.c}.${at.ch}${steps.now ? '.' + x0[steps.now - 1][0] : ''}`); };

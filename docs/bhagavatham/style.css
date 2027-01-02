@@ -18,3 +18,7 @@
 @media(max-width:420px){#nav #home,#nav #back{padding:0 9px}}
 @media(max-width:374px){#letters{gap:4px}#letters button{padding:0 9px}#nav #home,#nav #back{padding:0 5px;font-size:15px}#nav .go{width:54px;font-size:14px}#nav .step{min-width:38px;padding:0 6px}#nav .step:last-child{min-width:66px}}
 #read:focus{outline:0}
+/* With a recording whose times are known, the numbers are buttons and the sloka being chanted is marked. */
+.sloka>b button{min-width:36px;min-height:36px;margin:-3px 0 0 -6px;padding:0;border:1px solid var(--line);border-radius:18px;background:none;color:inherit;font:inherit;font-size:.9em}
+.sloka:has(>b button){grid-template-columns:max(2.3em,40px) 1fr}.sloka.chanted>b button{background:var(--band);border-color:var(--band);color:#fff}
+.again{min-height:40px;margin-top:8px;padding:0 14px;border:1px solid var(--soft);border-radius:8px;background:none;color:inherit;font-size:15px;font-weight:600;text-indent:0}.again[aria-pressed=true]{background:var(--band);border-color:var(--band);color:#fff}
