@@ -22,3 +22,7 @@
 .sloka>b button{min-width:36px;min-height:36px;margin:-3px 0 0 -6px;padding:0;border:1px solid var(--line);border-radius:18px;background:none;color:inherit;font:inherit;font-size:.9em}
 .sloka:has(>b button){grid-template-columns:max(2.3em,40px) 1fr}.sloka.chanted>b button{background:var(--band);border-color:var(--band);color:#fff}
 .again{min-height:40px;margin-top:8px;padding:0 14px;border:1px solid var(--soft);border-radius:8px;background:none;color:inherit;font-size:15px;font-weight:600;text-indent:0}.again[aria-pressed=true]{background:var(--band);border-color:var(--band);color:#fff}
+/* The way back to a search, and where a chapter belongs: cantos, canto, chapter. */
+.back-to{color:var(--red);font-weight:700}#list .back-to{color:var(--red)}#way .back-to{display:block;max-width:100%;min-height:44px;padding:0;border:0;background:none;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tree{color:var(--soft);font-size:16px}.tree button{min-height:40px;padding:0 2px;border:0;background:none;color:var(--red);font:inherit;text-decoration:underline;text-underline-offset:3px}.tree b{color:var(--ink)}#way+h2{margin-top:2px}
+#list li:has(>.back-to){position:sticky;top:0;z-index:1;background:var(--bg);border-bottom:1px solid var(--line)}

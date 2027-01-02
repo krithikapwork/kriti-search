@@ -73,3 +73,5 @@ test('a recording that doesn’t say its length gets a true one, and its sound s
   const other = new Blob([new Uint8Array(5000).fill(7)], { type: 'audio/mp4' }); assert.equal(await steady(other), other); // anything else is left alone
   all.fill(0, 9000, 20000); assert.equal(steadied(all), null);
 });
+
+test('of two names that are nearly right, the closer one comes first', () => { assert.deepEqual([names('gopika geethama')[0].c, names('gopika geethama')[0].ch], [10, 31]); });

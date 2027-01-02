@@ -40,8 +40,9 @@ function canto(n) {
   return coming.get(n);
 }
 // Looks for a newer version, and whether this person may still read it.
+let checked = false;
 async function check() {
-  const had = pass; pass = await K.signIn(FROM) || info.pass || '';
+  const had = checked; checked = true; pass = await K.signIn(FROM) || info.pass || '';
   if (!pass) { if (info.about) await forget(); return signInFirst('Sign in to read the Srimad Bhagavatham.'); }
   let r; try { r = await patiently('bh', {}); } catch (e) {
     if (['offline', 'script-failed'].includes(e.code)) { if (!info.about) problem(e.friendly); return; }
@@ -86,17 +87,25 @@ const follow = makeFollow(el, { read: $('read'), lyrics: () => $('lyrics'), play
 function drawListen() { const b = $('listen'), size = at.ch && hasSound(`${at.c}.${at.ch}`); if (b) { b.hidden = !size || player.busy; b.textContent = `🎧 Listen to this chapter${size ? ' · ' + mb(size) : ''}`; } if (b) follow.dress(!!size); }
 
 // ---- The left side: cantos, chapters, or what was found ----
-const row = (to, no, title, sub, line) => { const b = el('button', { type: 'button', className: 'no', onclick: () => go(to) }, el('i', { textContent: no }), el('span', {}, el('b', { textContent: title }), ...(line ? [el('span', { className: 'ln', textContent: line })] : []), ...(sub ? [el('span', { textContent: sub })] : []))); if (at.ch && to === `${at.c}.${at.ch}`) b.setAttribute('aria-current', 'true'); return el('li', {}, b); };
+const row = (to, no, title, sub, line) => { const b = el('button', { type: 'button', className: 'no', onclick: () => go(to) }, el('i', { textContent: no }), el('span', {}, el('b', { textContent: title }), ...(line ? [el('span', { className: 'ln', textContent: line })] : []), ...(sub ? [el('span', { textContent: sub })] : []))); b.dataset.to = to; if (at.ch && to === `${at.c}.${at.ch}`) b.setAttribute('aria-current', 'true'); return el('li', {}, b); };
 // Back goes through the pages and searches of this visit. Going on through the text takes the place of the page it was on, so Back still leads to the search or list it came from.
 const side = () => document.body.classList.contains('reading') ? $('read') : $('left');
 function go(to, instead = false) {
   if (location.hash.slice(1) === to) return route();
-  const i = history.state?.i || 0;
-  if (!instead) history.replaceState({ i, top: side().scrollTop, used: true }, '');
-  history[instead ? 'replaceState' : 'pushState']({ i: instead ? i : i + 1 }, '', '#' + to); route();
+  const { i = 0, from } = history.state || {}, here = called();
+  if (!instead) history.replaceState({ i, from, top: side().scrollTop, used: true }, '');
+  history[instead ? 'replaceState' : 'pushState'](instead ? { i, from } : { i: i + 1, from: here }, '', '#' + to); route();
+}
+// What the page being left is called, for the way back to it.
+const called = () => { const to = location.hash.slice(1); if (to.startsWith('q=')) { try { return `“${decodeURIComponent(to.slice(2))}”`; } catch { return 'the search'; } } return at.ch ? (names.get(`${at.c}.${at.ch}`) || [`Canto ${at.c}, chapter ${at.ch}`])[0] : at.c ? `Canto ${at.c}` : 'All cantos'; };
+const backTo = () => history.state?.i && history.state.from ? [el('button', { type: 'button', className: 'back-to', onclick: back }, `‹ Back to ${history.state.from}`)] : [];
+// Where a chapter belongs: every step of it can be opened.
+function tree() {
+  const { c, ch } = at, up = (text, to, then) => el('button', { type: 'button', textContent: text, onclick: () => { go(to); then?.(); } });
+  return el('nav', { className: 'tree', ariaLabel: 'Where this is' }, up('All cantos', 'home'), ' › ', up(`Canto ${c}`, String(c), () => $('list').querySelector(`[data-to="${c}.${ch}"]`)?.scrollIntoView({ block: 'center' })), ' › ', el('b', { textContent: `Chapter ${ch}` }));
 }
 const back = () => { if (history.state?.i) history.back(); else go('home', true); };
-function list(text, ...rows) { $('count').replaceChildren(text); $('list').replaceChildren(...rows); }
+function list(text, ...rows) { $('count').replaceChildren(text); const b = at.ch ? [] : backTo(); $('list').replaceChildren(...b.map(x => el('li', {}, x)), ...rows); }
 const title = x => `${x.c}.${x.ch}${x.n ? '.' + x.n : ''}`;
 let wide = false; // whether all the cantos were asked for, to search their words
 function draw() {
@@ -150,6 +159,7 @@ async function chapter(top) {
     if (at.c !== c || at.ch !== ch) return; // moved on meanwhile
     page(x[ch]); shown = key + script();
   }
+  $('way').replaceChildren(...backTo(), tree());
   steps.jump(n ? x0.findIndex(v => v[0] === n) + 1 : 0); if (top != null) read.scrollTop = top; // as it was left
   if (document.activeElement !== $('q')) read.focus({ preventScroll: true }); remember();
 }
@@ -166,7 +176,7 @@ function page(all) {
   stick.replaceChildren(pick);
   const body = el('div', { id: 'lyrics' }, ...parts, ...end);
   steps.set(x0.map(v => ({ n: v[0], line: v[s === 'sa' ? 2 : 1].split('\n').find((l, i, L) => !/(?:uvaacha|oochu|उवाच|ऊचु):?$/i.test(l) || i === L.length - 1) })), parts.map(p => [p]));
-  $('read').replaceChildren(dock, el('h2', { textContent: name ? name.join(' · ') : `Chapter ${ch}` }), el('p', { className: 'facts', textContent: `Canto ${c}, chapter ${ch}` }), el('button', { type: 'button', id: 'listen', className: 'listen', hidden: true, onclick: () => player.open(tune(`${at.c}.${at.ch}`)) }), el('p', { id: 'tip', className: 'facts', hidden: true, textContent: 'Tap a sloka’s number to hear it from there.' }), stick, body); $('read').scrollTop = 0; steps.put(); foot(); scroller.open('bhagavatham'); player.move(tune(`${c}.${ch}`)); drawListen();
+  $('read').replaceChildren(dock, el('div', { id: 'way' }), el('h2', { textContent: name ? name.join(' · ') : `Chapter ${ch}` }), el('button', { type: 'button', id: 'listen', className: 'listen', hidden: true, onclick: () => player.open(tune(`${at.c}.${at.ch}`)) }), el('p', { id: 'tip', className: 'facts', hidden: true, textContent: 'Tap a sloka’s number to hear it from there.' }), stick, body); $('read').scrollTop = 0; steps.put(); foot(); scroller.open('bhagavatham'); player.move(tune(`${c}.${ch}`)); drawListen();
 }
 // Where reading goes on the next time.
 const remember = () => { if (at.ch && shown) store.set('last', `${at.c}.${at.ch}${steps.now ? '.' + x0[steps.now - 1][0] : ''}`); };
@@ -185,7 +195,7 @@ function route(top) {
   if (!to && all) { to = F.place(store.get('last') || '', info.about)?.ch ? store.get('last') : '1.1'; history.replaceState({ i: 0 }, '', '#' + to); }
   if (to.startsWith('q=')) { let q = ''; try { q = decodeURIComponent(to.slice(2)); } catch {} if ($('q').value.trim() !== q) $('q').value = q; at = {}; }
   else { const [c = 0, ch = 0, n = 0] = to.split('.').map(Number); at = all?.[c - 1] ? { c, ch: all[c - 1][ch - 1] ? ch : 0, n } : {}; if (!at.ch) $('q').value = ''; }
-  if (at.ch) { draw(); if (had !== at.c) $('left').scrollTop = 0; return chapter(top); }
+  if (at.ch) { draw(); const row = $('list').querySelector('[aria-current]'); if (row && roomy.matches) row.scrollIntoView({ block: 'nearest' }); else if (had !== at.c) $('left').scrollTop = 0; return chapter(top); }
   scroller.open(null); document.body.classList.remove('reading'); welcome(); draw(); $('left').scrollTop = top || 0;
 }
 scroller = makeScroller($('read'), store, el, on => $('foot').classList.toggle('rolling', on)); // the same as in the songs, with one speed for the whole book
@@ -258,7 +268,7 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
 }
 $('newer').onclick = () => location.reload();
-info = await K.loadInfo(); open = !!info.about; route();
+info = await K.loadInfo(); open = !!info.about; if (ready) pass = await K.signIn(FROM) || info.pass || ''; route(); // the page may be one that has to be fetched
 if (ready) await check();
 addEventListener('pagehide', remember);
 document.addEventListener('visibilitychange', () => { if (document.hidden) remember(); else if (!busy && !scroller.playing && !player.playing) check(); });

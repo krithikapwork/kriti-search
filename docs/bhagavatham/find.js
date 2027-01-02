@@ -29,7 +29,7 @@ export function names(q) {
   for (const a of named) {
     if (a.f === f) put(a.i, 100);
     else if (a.f.startsWith(f)) put(a.i, 90);
-    else if (f.length > 5 && near(f, a.f, Math.max(1, Math.floor(f.length / 4)))) put(a.i, 75);
+    else if (f.length > 5 && near(f, a.f, Math.max(1, Math.floor(f.length / 4)))) { let d = 1; while (!near(f, a.f, d)) d++; put(a.i, Math.max(75, 80 - d)); } // the closest first
     else if (ws.length && ws.every(w => a.ws.some(b => starts(w, b)))) put(a.i, 70);
     else if (ws.length && ws.every(w => a.ws.some(b => like(w, b)))) put(a.i, 60);
   }
