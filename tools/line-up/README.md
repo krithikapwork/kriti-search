@@ -2,7 +2,7 @@
 
 Finds when each sloka of the Srimad Bhagavatham starts in its recording, and makes small copies that open quickly on phones. It runs on your own computer: the recordings, the PDF and the results never leave it, and git leaves the results out.
 
-You need [Python](https://www.python.org/downloads/) 3.11 or newer and [Node](https://nodejs.org).
+You need [Python](https://www.python.org/downloads/) 3.9 or newer and [Node](https://nodejs.org).
 
 **Set up, once**
 

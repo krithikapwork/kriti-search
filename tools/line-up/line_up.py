@@ -28,8 +28,10 @@ def get_model(folder):
                 f.write(piece); came += len(piece); now = came * 100 // total
                 if now > shown: shown = now; print(f'\rGetting the speech model, once: {now}% of {total // 10**6} MB', end='', flush=True)
         print()
-        with open(part, 'rb') as f: found = hashlib.file_digest(f, 'sha256').hexdigest()
-        if found != SHA: part.unlink(); sys.exit('The speech model didn’t arrive whole. Run this again.')
+        found = hashlib.sha256()
+        with open(part, 'rb') as f:
+            while piece := f.read(1 << 20): found.update(piece)
+        if found.hexdigest() != SHA: part.unlink(); sys.exit('The speech model didn’t arrive whole. Run this again.')
         part.rename(path)
     return ort.InferenceSession(str(path), providers=['CPUExecutionProvider'])
 
@@ -133,7 +135,7 @@ def main():
         except (subprocess.CalledProcessError, OSError, MemoryError, ValueError) as e: print(f' couldn’t be done: {e}')
     ready = [json.loads(f.read_text('utf-8')) for f in times.glob('*.json')]
     (o.out / 'times.json').write_text(json.dumps({r['chapter']: [[s['n'], s['from']] for s in r['slokas']] for r in ready}), 'utf-8')
-    print(f'{len(ready)} chapter{'' if len(ready) == 1 else 's'} ready in {o.out}')
+    print(f'{len(ready)} {"chapter" if len(ready) == 1 else "chapters"} ready in {o.out}')
 
 
 if __name__ == '__main__':
