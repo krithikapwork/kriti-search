@@ -327,7 +327,7 @@ const roomy = matchMedia('(min-width:761px) and (min-height:560px)'); // a lapto
 let letters = null, note = null; // of the song being shown
 const aside = el('div', { id: 'aside' });
 const bar = el('div', { className: 'bar' }), sizes = el('div', { className: 'sizes' }); // a laptop's top line, and A− A+
-const shruthi = makeShruthi(el); $('more').after(shruthi.button('♪ Shruthi box'));
+const shruthi = PUB && makeShruthi(el); if (shruthi) $('more').after(shruthi.button('♪ Shruthi box')); // for publishers only
 const foot = el('div', { id: 'foot' }); $('read').after(foot); // moving between songs, and auto scroll
 function arrange() {
   const title = $('title');
@@ -410,7 +410,7 @@ function show(stay) {
   letters?.remove(); note?.remove();
   letters = kinds.length > 1 ? el('div', { id: 'script', role: 'group', ariaLabel: 'Letters' }, ...kinds.map(([k, name]) => { const b = el('button', { textContent: name, onclick() { if (k === kind) return; const spot = reading(ps); store.set('kirtan-script', k); show(spot && { line: sameLine(s[kind], s[k], spot.line), y: spot.y }); } }); b.setAttribute('aria-pressed', k === kind); return b; })) : null;
   sizes.replaceChildren(el('button', { textContent: 'A−', ariaLabel: 'Smaller text', onclick: size(-2) }), el('button', { textContent: 'A+', ariaLabel: 'Larger text', onclick: size(2) }));
-  foot.replaceChildren(el('div', { id: 'nav' }, el('button', { id: 'back', textContent: 'Back', onclick: () => go('') }), scroller.start, shruthi.button(), scroller.bar, el('i'), ...add, step('Previous', -1), step('Next', 1)));
+  foot.replaceChildren(el('div', { id: 'nav' }, el('button', { id: 'back', textContent: 'Back', onclick: () => go('') }), scroller.start, ...(shruthi ? [shruthi.button()] : []), scroller.bar, el('i'), ...add, step('Previous', -1), step('Next', 1)));
   dock.hidden = false; bar.remove(); // it holds the last song's title
   if (dock.parentNode === read) { for (const x of [...read.children]) if (x !== dock) x.remove(); }
   else { dock.replaceChildren(aside); read.replaceChildren(dock); }

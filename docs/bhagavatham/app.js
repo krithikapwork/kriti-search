@@ -79,7 +79,7 @@ async function getSound(id, tell) {
   if (to && hasSound(to) && hasSound(to) < 8e6) getChapter(to).catch(() => {}); // the next one is fetched meanwhile, if it's small
   return steady(blob);
 }
-const shruthi = makeShruthi(el); $('update').before(shruthi.button());
+const shruthi = !!FROM && makeShruthi(el); if (shruthi) $('update').before(shruthi.button()); // for publishers only
 const roomy = matchMedia('(min-width:761px) and (min-height:560px)'), aside = el('div', { id: 'aside' }), dock = el('div', { id: 'dock' }, aside);
 const player = makePlayer(el, jump => { drawListen(); scroller?.measure();
   if (jump && !roomy.matches && getComputedStyle(dock).position === 'sticky' && $('lyrics')) $('read').scrollTop += Math.max(0, $('lyrics').getBoundingClientRect().top - dock.getBoundingClientRect().bottom - stick.offsetHeight - 8);
@@ -208,7 +208,7 @@ const remember = () => { if (at.ch && shown) store.set('last', `${at.c}.${at.ch}
 function beside(d, from = at) { let { c, ch } = from; const all = info.about.slokas; ch += d; if (ch < 1) { c--; ch = all[c - 1]?.length; } else if (ch > all[c - 1].length) { c++; ch = 1; } return all[c - 1] ? `${c}.${ch}` : ''; }
 function foot() {
   const step = (d, text) => { const to = beside(d); return el('button', { type: 'button', className: 'step', textContent: text, ariaLabel: d < 0 ? 'Previous chapter' : 'Next chapter', disabled: !to, onclick: () => go(to, true) }); };
-  $('foot').replaceChildren(el('div', { id: 'nav' }, el('button', { type: 'button', id: 'home', textContent: 'Home', onclick: () => go('home') }), el('button', { type: 'button', id: 'back', textContent: 'Back', disabled: !history.state?.i, onclick: back }), scroller.start, shruthi.button(), scroller.bar, el('i'), step(-1, '‹'), step(1, 'Next ›')));
+  $('foot').replaceChildren(el('div', { id: 'nav' }, el('button', { type: 'button', id: 'home', textContent: 'Home', onclick: () => go('home') }), el('button', { type: 'button', id: 'back', textContent: 'Back', disabled: !history.state?.i, onclick: back }), scroller.start, ...(shruthi ? [shruthi.button()] : []), scroller.bar, el('i'), step(-1, '‹'), step(1, 'Next ›')));
 }
 function welcome() {
   shown = ''; $('foot').replaceChildren();
