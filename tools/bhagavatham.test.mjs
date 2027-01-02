@@ -61,3 +61,15 @@ test('recordings of the chapters are found by their names, and only publishers g
   for (const o of [link, { action: 'bh-sounds' }, { action: 'bh-sound', chapter: '10.3' }]) assert.equal(U(o).error, 'not-allowed'); assert.equal(U({ action: 'audio', id: 'c' }).error, 'no-audio');
   assert.equal(P({ ...link, key: 'wrong' }).error, 'no-folder'); assert.equal(P({ action: 'bh' }).sounds, 1); assert.equal(P(link).version, 2); assert.equal(Object.values(g.files).filter(f => f.name === 'recordings.json' && !f.trashed).length, 1);
 });
+
+test('a recording that doesn’t say its length gets a true one, and its sound stays as it was', async () => {
+  const { steadied, steady } = await import('../docs/bhagavatham/steady.js');
+  const one = new Uint8Array(208); one.set([0xFF, 0xE3, 0x40, 0xC0]); const all = new Uint8Array(208 * 200); for (let i = 0; i < 200; i++) all.set(one, i * 208); // 32 kb/s, 11025 Hz, mono
+  const tag = new Uint8Array(10 + 50); tag.set([73, 68, 51, 3, 0, 0, 0, 0, 0, 50]);
+  const r = steadied(new Uint8Array([...tag, ...all])), head = r.parts[0], view = new DataView(head.buffer);
+  assert.ok(Math.abs(r.length - 200 * 576 / 11025) < 1e-9); assert.deepEqual([...r.parts[1]], [...all]);
+  assert.equal(String.fromCharCode(...head.subarray(13, 17)), 'Info'); assert.equal(view.getUint32(21), 200); assert.equal(view.getUint32(25), head.length + all.length);
+  const whole = new Uint8Array([...head, ...all]); assert.equal(steadied(whole), null); // not twice
+  const other = new Blob([new Uint8Array(5000).fill(7)], { type: 'audio/mp4' }); assert.equal(await steady(other), other); // anything else is left alone
+  all.fill(0, 9000, 20000); assert.equal(steadied(all), null);
+});

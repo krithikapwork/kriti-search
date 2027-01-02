@@ -5,6 +5,7 @@ import { makeScroller } from '../scroll.js';
 import { makePlayer } from '../player.js';
 import { audioLink } from '../edits.js';
 import { makeFollow } from './follow.js';
+import { steady } from './steady.js';
 import * as K from './keep.js';
 import * as F from './find.js';
 const $ = id => document.getElementById(id), root = document.documentElement;
@@ -74,7 +75,7 @@ const keyOf = id => id.replace('bhagavatham-', '').replace('-', '.'), tune = key
 async function getSound(id, tell) {
   const key = keyOf(id), blob = await getChapter(key, tell), [c, ch] = key.split('.').map(Number), to = beside(1, { c, ch });
   if (to && hasSound(to) && hasSound(to) < 8e6) getChapter(to).catch(() => {}); // the next one is fetched meanwhile, if it's small
-  return blob;
+  return steady(blob);
 }
 const roomy = matchMedia('(min-width:761px) and (min-height:560px)'), aside = el('div', { id: 'aside' }), dock = el('div', { id: 'dock' }, aside);
 const player = makePlayer(el, jump => { drawListen(); scroller?.measure();
