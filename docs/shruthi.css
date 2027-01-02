@@ -6,3 +6,4 @@
 #nav .shruthi-open{padding:0 6px;min-width:44px;white-space:nowrap}#nav .shruthi-open[aria-pressed=true]{background:var(--band);border-color:var(--band);color:#fff;font-weight:700}#foot.rolling .shruthi-open{display:none}
 header .links .shruthi-open{border:0;background:none;color:#fff;font-size:15px;text-decoration:underline;text-underline-offset:3px;padding:0 4px;margin:4px 0 -8px;min-height:0}header .shruthi-open[aria-pressed=true]{font-weight:700}
 .reading header .shruthi-open{display:none}@media(min-width:761px){header .links .shruthi-open{margin:0}}
+#shruthi .small:empty{display:none}#shruthi .small{margin:6px 0 0}#shruthi .credit{margin:14px 0 0;font-size:13px;color:var(--soft)}#shruthi .credit a{color:inherit}

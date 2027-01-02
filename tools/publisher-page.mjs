@@ -15,7 +15,7 @@ export const worker = () => {
   const s = read('sw.js'), list = s.match(/const FILES = \[(.*?)\];/s)[1];
   const mine = f => f === './' || /^(manifest|icons\/)/.test(f);
   return swap(s, [list, list.replace(/'([^']+)'/g, (q, f) => mine(f) ? q : `'../${f}'`)], ["'kriti-app-", "'kriti-publisher-"],
-    ["k !== CACHE && !/^kriti-(master|publisher|bhagavatham)-/.test(k)", "k !== CACHE && k.startsWith('kriti-publisher-')"],
+    ["k !== CACHE && !/^kriti-(master|publisher|bhagavatham|tambura)-/.test(k)", "k !== CACHE && k.startsWith('kriti-publisher-')"],
     [/const OTHERS = .*\n/.exec(s)[0], ''], [/ {2}if \(OTHERS.*\n/.exec(s)[0], '']);
 };
 if (process.argv[1]?.endsWith('publisher-page.mjs')) { fs.writeFileSync(new URL('publisher/index.html', DOCS), page()); fs.writeFileSync(new URL('publisher/sw.js', DOCS), worker()); }
