@@ -52,11 +52,10 @@ async function check() {
   }
   const fresh = r.version !== info.version || !info.about && r.about; if (r.version !== info.version) { mem.clear(); await K.dropCantos(); }
   Object.assign(info, { version: r.version, about: r.about || null, role: r.role, sees: r.sees ?? info.sees }); await K.saveInfo(info); open = true; drawShare();
-  if (r.role !== 'publisher') { if (info.sounds || info.fixes) { info.sounds = info.fixes = null; info.soundVersion = info.fixVersion = 0; await K.saveInfo(info); await K.dropSounds(); } } else if (r.sounds && r.sounds !== info.soundVersion) try { const s = (await patiently('bh-sounds', {})).sounds; await heard(r.sounds, s); } catch {}
-  if (r.role === 'publisher' && (r.fixes || 0) !== (info.fixVersion || 0)) try { const f = (await patiently('bh-fixes', {})).fixes; Object.assign(info, { fixes: f, fixVersion: r.fixes }); await K.saveInfo(info); if (!player.busy) drawListen(); } catch {}
+  if (r.role !== 'publisher') { if (info.sounds) { info.sounds = null; info.soundVersion = 0; await K.saveInfo(info); await K.dropSounds(); } } else if (r.sounds && r.sounds !== info.soundVersion) try { const s = (await patiently('bh-sounds', {})).sounds; await heard(r.sounds, s); } catch {}
   if (fresh || !info.about) { shown = ''; route(); }
 }
-async function forget() { mem.clear(); player.close(); await K.dropCantos(); await K.dropSounds(); info = { ...info, version: 0, about: null, role: '', soundVersion: 0, sounds: null, fixVersion: 0, fixes: null }; await K.saveInfo(info); shown = ''; at = {}; scroller.open(null); document.body.classList.remove('reading'); welcome(); draw(); }
+async function forget() { mem.clear(); player.close(); await K.dropCantos(); await K.dropSounds(); info = { ...info, version: 0, about: null, role: '', soundVersion: 0, sounds: null }; await K.saveInfo(info); shown = ''; at = {}; scroller.open(null); document.body.classList.remove('reading'); welcome(); draw(); }
 function problem(text) { $('count').textContent = text; $('list').replaceChildren(); }
 function signInFirst(text) { problem(text); $('why').textContent = text; openMenu(true); }
 
@@ -84,8 +83,7 @@ const player = makePlayer(el, jump => { drawListen(); scroller?.measure();
   if (jump && !roomy.matches && getComputedStyle(dock).position === 'sticky' && $('lyrics')) $('read').scrollTop += Math.max(0, $('lyrics').getBoundingClientRect().top - dock.getBoundingClientRect().bottom - stick.offsetHeight - 8);
 }, getSound);
 aside.append(player.box); new ResizeObserver(() => root.style.setProperty('--play', aside.offsetHeight + 'px')).observe(aside);
-const follow = makeFollow(el, { read: $('read'), lyrics: () => $('lyrics'), player, steps: () => steps, scroller: () => scroller, key: () => at.ch ? `${at.c}.${at.ch}` : '', play: () => player.open(tune(`${at.c}.${at.ch}`)),
-  fixes: () => info.fixes || {}, saveFix: async (chapter, n, at, length) => { let r; try { r = await patiently('bh-fix', { chapter, n, at, length }); } catch (e) { if (e.code === 'not-allowed') e.friendly = 'Only publishers can change this.'; throw e; } Object.assign(info, { fixes: r.fixes, fixVersion: r.version }); await K.saveInfo(info); } });
+const follow = makeFollow(el, { read: $('read'), lyrics: () => $('lyrics'), player, steps: () => steps, scroller: () => scroller, key: () => at.ch ? `${at.c}.${at.ch}` : '', play: () => player.open(tune(`${at.c}.${at.ch}`)) });
 function drawListen() { const b = $('listen'), size = at.ch && hasSound(`${at.c}.${at.ch}`); if (b) { b.hidden = !size || player.busy; b.textContent = `🎧 Listen to this chapter${size ? ' · ' + mb(size) : ''}`; } if (b) follow.dress(!!size); }
 
 // ---- The left side: cantos, chapters, or what was found ----
