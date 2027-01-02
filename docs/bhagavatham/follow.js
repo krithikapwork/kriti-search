@@ -9,7 +9,7 @@ export function makeFollow(el, { read, lyrics, player, steps, scroller, key, pla
   const wrong = new Set(), EARLY = .2; // a little before the first letter, so that it isn't cut
   let now = -1, loop = -1, wish = -1, hand = 0;
   const times = () => key() && !wrong.has(key()) ? TIMES[key()] : null;
-  const loaded = () => player.song === key() && sound && sound.duration > 5 ? sound : null; // not the moment of silence before it
+  const loaded = () => player.song === key() && sound && sound.src.startsWith('blob:') && sound.duration > 5 && Number.isFinite(sound.duration) ? sound : null; // not the moment of silence before it, whose length can come out as endless
   const place = i => lyrics().querySelectorAll('.sloka')[i];
   function to(i) { now = loop = -1; hand = 0; const a = loaded(), t = times(); if (!a || !t) return; a.currentTime = Math.max(0, t.slokas[i][1] - EARLY); a.play().catch(() => {}); look(); }
   function tap(i) { if (loaded()) return to(i); wish = i; if (player.song !== key()) play(); }
