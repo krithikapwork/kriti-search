@@ -28,6 +28,7 @@ function doPost(e) {
     if (ask.action === 'bh-folder') return findSounds(ask, props);
     if (ask.action === 'bh-sounds') return reply({ ok: true, sounds: soundSizes(props) });
     if (ask.action === 'bh-sound') return chapterSound(ask, props);
+    if (ask.action === 'bh-fixes') return reply({ ok: true, fixes: allFixes(props) });
 
     const lock = LockService.getScriptLock();
     lock.waitLock(20000);
@@ -50,6 +51,7 @@ function doPost(e) {
       }
       if (ask.action === 'bh-put') return putCanto(ask, props);
       if (ask.action === 'bh-done') return finishBhagavatham(ask, props);
+      if (ask.action === 'bh-fix') return fixTime(ask, props);
       if (ask.action === 'qr') {
         // One QR code works at a time. A fresh one stops the last one.
         const code = !ask.fresh && qr || Utilities.getUuid().replace(/-/g, '').slice(0, 20);
@@ -260,7 +262,7 @@ function seesBhagavatham(role, props) { return role === 'publisher' || !!props.g
 function bhagavatham(ask, role, props) {
   if (!seesBhagavatham(role, props)) return reply({ ok: false, error: 'not-allowed' });
   const version = Number(props.getProperty('bhVersion') || 0);
-  if (ask.action === 'bh') return reply({ ok: true, role: role, version: version, sees: role === 'publisher' ? !!props.getProperty('bhSees') : undefined, sounds: role === 'publisher' ? Number(props.getProperty('bhSoundVersion') || 0) : undefined }, { about: version ? props.getProperty('bhAbout') : '' });
+  if (ask.action === 'bh') return reply({ ok: true, role: role, version: version, sees: role === 'publisher' ? !!props.getProperty('bhSees') : undefined, sounds: role === 'publisher' ? Number(props.getProperty('bhSoundVersion') || 0) : undefined, fixes: role === 'publisher' ? Number(props.getProperty('bhFixVersion') || 0) : undefined }, { about: version ? props.getProperty('bhAbout') : '' });
   const id = version && JSON.parse(props.getProperty('bhFiles'))[Number(ask.n)];
   if (!id) return reply({ ok: false, error: 'no-canto' });
   return reply({ ok: true, version: version }, { canto: DriveApp.getFileById(id).getBlob().getDataAsString('UTF-8') });
@@ -319,6 +321,20 @@ function chapterSound(ask, props) {
   const one = allSounds(props)[String(ask.chapter || '')]; if (!one) return reply({ ok: false, error: 'no-audio' });
   let file; try { file = DriveApp.getFileById(one[0]); } catch (err) { return reply({ ok: false, error: 'no-audio' }); }
   return sendPart(file, ask);
+}
+
+// Where a sloka starts in its chapter's recording, when a publisher has put the worked-out time right. Kept for each chapter as { length, t: { sloka: seconds } }; 0 is the closing prayer.
+function allFixes(props) { const all = props.getProperties(), out = {}; Object.keys(all).forEach(k => { if (k.indexOf('bhFix:') === 0) out[k.slice(6)] = JSON.parse(all[k]); }); return out; }
+function fixTime(ask, props) {
+  const chapter = String(ask.chapter || ''), m = /^(\d{1,2})\.(\d{1,3})$/.exec(chapter), about = JSON.parse(props.getProperty('bhAbout') || 'null'), n = ask.n, at = ask.at, length = ask.length, key = 'bhFix:' + chapter;
+  const most = m && about && (about.slokas[m[1] - 1] || [])[m[2] - 1], number = x => typeof x === 'number' && isFinite(x);
+  if (!most || !number(n) || n % 1 || n < 0 || n > most || !number(length) || length < 5 || length > 36000 || at !== null && (!number(at) || at < 0 || at > length)) return reply({ ok: false, error: 'bad-request' });
+  let one = JSON.parse(props.getProperty(key) || 'null');
+  if (!one || Math.abs(one.length - length) > 2) one = { length: length, t: {} }; // another recording of the chapter: the old ones don't fit it
+  if (at === null) delete one.t[n]; else one.t[n] = Math.round(at * 100) / 100;
+  if (Object.keys(one.t).length) props.setProperty(key, JSON.stringify(one)); else props.deleteProperty(key);
+  const version = Number(props.getProperty('bhFixVersion') || 0) + 1; props.setProperty('bhFixVersion', String(version));
+  return reply({ ok: true, version: version, fixes: allFixes(props) });
 }
 
 // Recordings. Each one is copied into an "Audio" folder inside "Kriti Search App", and only those copies are ever sent out.

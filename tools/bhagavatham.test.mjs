@@ -75,3 +75,16 @@ test('a recording that doesn’t say its length gets a true one, and its sound s
 });
 
 test('of two names that are nearly right, the closer one comes first', () => { assert.deepEqual([names('gopika geethama')[0].c, names('gopika geethama')[0].ch], [10, 31]); });
+
+test('publishers put right where a sloka starts, for each other and never for members', async () => {
+  const g = fakeGoogle('publisher-secret'), ask = (pass, o) => JSON.parse(g.post(JSON.stringify({ pass, ...o }))), P = o => ask('publisher-secret', o), U = o => ask('kirtan4321', o), upload = 'd'.repeat(16), fix = (chapter, n, at, length = 442.25) => P({ action: 'bh-fix', chapter, n, at, length });
+  P({ action: 'passcode', passcode: 'kirtan4321' }); assert.equal(fix('10.3', 1, 5).error, 'bad-request');
+  for (let n = 1; n <= 12; n++) P({ action: 'bh-put', upload, n, data: { 1: [[1, 'a', 'b']] } }); P({ action: 'bh-done', upload, about }); P({ action: 'bh-see', on: true });
+  assert.equal(P({ action: 'bh' }).fixes, 0); assert.deepEqual(P({ action: 'bh-fixes' }).fixes, {});
+  assert.deepEqual(fix('10.3', 1, 5.123).fixes, { '10.3': { length: 442.25, t: { 1: 5.12 } } }); assert.equal(fix('10.3', 0, 400).version, 2); assert.equal(P({ action: 'bh' }).fixes, 2);
+  assert.deepEqual(fix('10.3', 1, null).fixes, { '10.3': { length: 442.25, t: { 0: 400 } } });
+  assert.deepEqual(fix('10.3', 1, 7, 500).fixes, { '10.3': { length: 500, t: { 1: 7 } } }); // another recording
+  assert.deepEqual(fix('10.3', 1, null, 500).fixes, {});
+  for (const bad of [['99.1', 1, 5], ['10.3', 1.5, 5], ['10.3', 9999, 5], ['10.3', 1, -1], ['10.3', 1, 443], ['10.3', 1, '5'], ['__proto__', 1, 5], ['10.3', 1, 5, 1e9]]) assert.equal(fix(...bad).error, 'bad-request');
+  for (const o of [{ action: 'bh-fixes' }, { action: 'bh-fix', chapter: '10.3', n: 1, at: 5, length: 442 }]) assert.equal(U(o).error, 'not-allowed'); assert.ok(!('fixes' in U({ action: 'bh' })));
+});
